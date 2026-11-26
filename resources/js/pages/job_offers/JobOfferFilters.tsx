@@ -1,8 +1,19 @@
 import { useState, useEffect } from "react";
 import { router } from "@inertiajs/react";
+import axios from "axios";
 import { Check, ChevronDown, X, Filter } from "lucide-react";
 
-export default function JobOfferFilters({ filters, combos }) {
+// Opciones de los filtros: se piden una vez a /job-offers/filter-options (no viajan con la página, ~1,6 MB) y se
+// reutilizan al filtrar o paginar.
+const EMPTY_COMBOS = { companies: [], countries: [], cities: [], sources: [], modalities: [], job_types: [], remote_types: [], workloads: [], years: [] };
+let cachedCombos = null;
+
+export default function JobOfferFilters({ filters }) {
+    const [combos, setCombos] = useState(cachedCombos ?? EMPTY_COMBOS);
+    useEffect(() => {
+        if (cachedCombos) return;
+        axios.get("/job-offers/filter-options").then(({ data }) => { cachedCombos = { ...EMPTY_COMBOS, ...data }; setCombos(cachedCombos); });
+    }, []);
 
     // ================================
     // 🚀 Estados internos

@@ -3,6 +3,7 @@
 namespace App\Services\AiClassification;
 
 use App\Services\Indicators\IndicatorScope;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -20,18 +21,22 @@ class ModuleService
 
     public function summary(): array
     {
-        $offers = DB::table('job_offers')->selectRaw('ti_status s, ti_origin o, COUNT(*) n')->groupBy('ti_status', 'ti_origin')->get();
-        $trends = DB::table('entity_trends')->selectRaw('relevance_status s, relevance_origin o, COUNT(*) n')->groupBy('relevance_status', 'relevance_origin')->get();
+        $settings = AiSettings::row();
+        $counts = self::counts();
+        [$offers, $trends, $pendingNew] = [$counts['offers'], $counts['trends'], $counts['pending_new']];
+        $lastRun = DB::table('ai_runs')->where('dry_run', false)->whereNotNull('finished_at')->orderByDesc('id')->value('finished_at');
         $runs = DB::table('ai_runs')->orderByDesc('id')->limit(15)->get()->map(fn ($r) => [
             'id' => $r->id, 'command' => $r->command, 'kind' => $r->kind, 'dry_run' => (bool) $r->dry_run, 'status' => $r->status,
             'processed' => $r->processed, 'inherited' => $r->inherited, 'by_rule' => $r->by_rule, 'calls' => $r->calls,
             'tokens_in' => $r->tokens_in, 'tokens_out' => $r->tokens_out, 'cost_usd' => (float) $r->cost_usd,
             'errors' => $r->errors, 'started_at' => $r->started_at, 'finished_at' => $r->finished_at,
         ]);
-        $settings = AiSettings::row();
 
         return [
             'offers' => $offers, 'trends' => $trends, 'runs' => $runs,
+            'last_run_label' => $lastRun ? self::peru($lastRun) : null,
+            'pending_new' => $pendingNew,
+            'counts_label' => self::peru($counts['at']),
             'cost_month' => (float) DB::table('ai_runs')->where('started_at', '>=', now()->startOfMonth())->sum('cost_usd'),
             'cost_total' => (float) DB::table('ai_runs')->sum('cost_usd'),
             'batches' => DB::table('ai_batches')->orderByDesc('id')->limit(10)
@@ -41,11 +46,63 @@ class ModuleService
                 'enabled' => (bool) ($settings->enabled ?? false),
                 'trends_filter_enabled' => (bool) ($settings->trends_filter_enabled ?? false),
                 'history_submitted_at' => $settings->history_submitted_at ?? null,
+                'history_submitted_label' => self::peru($settings->history_submitted_at ?? null),
                 'offers_history_max_id' => (int) ($settings->offers_history_max_id ?? 0),
                 'trends_history_max_id' => (int) ($settings->trends_history_max_id ?? 0),
                 'updated_by' => $settings->updated_by ?? null, 'updated_at' => $settings->updated_at ?? null,
             ],
         ];
+    }
+
+    public const COUNTS_KEY = 'ai_classification:counts';
+
+    /**
+     * Conteos por estado y origen (índices (ti_status, ti_origin) y (relevance_status, relevance_origin)). Contar
+     * 420 mil ofertas tarda 1-16 s según el buffer pool, así que la página nunca espera: usa el último conteo
+     * guardado y, si quedó viejo (cambió la versión de los datos o pasaron 10 min), lo recalcula después de
+     * responder. Solo cuenta en la petición la primera vez (caché vacía). ai:classify y ai:classify-history lo
+     * recalculan al terminar.
+     */
+    public static function counts(): array
+    {
+        $c = Cache::get(self::COUNTS_KEY);
+        if (! is_array($c)) {
+            return self::refreshCounts();
+        }
+        if (($c['version'] ?? null) !== IndicatorScope::cacheVersion() || strtotime($c['at']) < time() - 600) {
+            defer(fn () => self::refreshCounts(), 'ai_classification_counts');
+        }
+
+        return $c;
+    }
+
+    public static function refreshCounts(): array
+    {
+        $settings = AiSettings::row();
+        $version = IndicatorScope::cacheVersion();
+        $c = [
+            'version' => $version, 'at' => now()->toDateTimeString(),
+            'offers' => DB::table('job_offers')->selectRaw('ti_status s, ti_origin o, COUNT(*) n')->groupBy('ti_status', 'ti_origin')->get()->all(),
+            'trends' => DB::table('entity_trends')->selectRaw('relevance_status s, relevance_origin o, COUNT(*) n')->groupBy('relevance_status', 'relevance_origin')->get()->all(),
+            // Pendientes llegados después del despliegue (los clasifica ai:classify); el resto es histórico
+            'pending_new' => [
+                'offers' => DB::table('job_offers')->where('ti_status', 'pendiente')->where('id', '>', (int) ($settings->offers_history_max_id ?? 0))->count(),
+                'trends' => DB::table('entity_trends')->where('relevance_status', 'pendiente')->where('id', '>', (int) ($settings->trends_history_max_id ?? 0))->count(),
+            ],
+        ];
+        Cache::forever(self::COUNTS_KEY, $c);
+
+        return $c;
+    }
+
+    /** Fecha en hora de Perú, "26/11/2026 07:15 a. m.", igual que los rankings (mismo formato que los rankings). */
+    public static function peru(?string $at): ?string
+    {
+        if (! $at) {
+            return null;
+        }
+        return \Carbon\Carbon::parse($at, config('app.timezone'))->setTimezone('America/Lima')
+            ->locale('es')->translatedFormat('d/m/Y h:i a');
     }
 
     public function setEnabled(bool $on, string $by): void
@@ -66,6 +123,7 @@ class ModuleService
             $q->where('title', 'like', '%' . $search . '%');
         }
         $total = (clone $q)->distinct()->count('title_key');
+        $offersTotal = (clone $q)->count();
         $groups = $q->groupBy('title_key')->selectRaw('title_key, MIN(title) AS title, COUNT(*) AS offers, SUM(ti_origin = \'manual\') AS manual')
             ->orderByDesc('offers')->orderBy('title_key')->offset(($page - 1) * $per)->limit($per)->get();
         $keys = $groups->pluck('title_key')->all();
@@ -93,7 +151,7 @@ class ModuleService
             ];
         }
 
-        return ['total' => $total, 'page' => $page, 'per' => $per, 'groups' => $out];
+        return ['total' => $total, 'offers_total' => $offersTotal, 'page' => $page, 'per' => $per, 'groups' => $out];
     }
 
     /**

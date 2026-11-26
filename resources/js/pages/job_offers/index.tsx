@@ -69,7 +69,7 @@ function cleanFilters(filters: any) {
 }
 
 export default function JobOffersIndex() {
-    const { offers: initialPagination, filters, combos, lastExport } = usePage().props as any;
+    const { offers: initialPagination, filters, lastExport } = usePage().props as any;
 
     // Export en cola: el proceso se sondea y al terminar se descarga el archivo
     const downloadUrl = (p: JobOfferProcess) => `/job-offers/exports/${p.id}/download`;
@@ -168,7 +168,7 @@ export default function JobOffersIndex() {
     <div className="p-8 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen transition-colors">
 
       {/* 🔎 FILTROS */}
-      <JobOfferFilters filters={filters} combos={combos} />
+      <JobOfferFilters filters={filters} />
 
       {/* 📊 Exportar (en cola, con los filtros aplicados) */}
       <div className="flex flex-wrap items-center gap-3 my-4">

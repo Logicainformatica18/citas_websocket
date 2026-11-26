@@ -769,6 +769,9 @@ Route::get(
     Route::get('/job-offers', [JobOfferController::class, 'index'])
         ->name('job_offers.index')->middleware('permission:administrar');
 
+    Route::get('/job-offers/filter-options', [JobOfferController::class, 'filterOptions'])
+        ->name('job_offers.filter_options')->middleware('permission:administrar');
+
     Route::delete('/job-offers/{id}', [JobOfferController::class, 'destroy'])->whereNumber('id')
         ->name('job_offers.destroy')->middleware('permission:administrar');
 

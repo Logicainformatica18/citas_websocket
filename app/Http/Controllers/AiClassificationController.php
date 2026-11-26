@@ -105,7 +105,7 @@ class AiClassificationController extends Controller
         $data = $request->validate(['title_key' => 'required|string|size:32', 'from' => ['required', Rule::in(ModuleService::REVIEW_STATUSES)], 'to' => ['required', Rule::in(['ti', 'no_ti'])]]);
         $n = $this->attempt(fn () => $this->service->decideGroup($data['title_key'], $data['from'], $data['to'], $this->user($request)));
 
-        return response()->json(['message' => "{$n} ofertas marcadas como " . ($data['to'] === 'ti' ? 'TI' : 'No TI') . ' (manual)']);
+        return response()->json(['message' => ($n === 1 ? '1 oferta marcada' : "{$n} ofertas marcadas") . ' como ' . ($data['to'] === 'ti' ? 'de TI' : 'no TI')]);
     }
 
     public function decideOffer(Request $request, int $offer)
@@ -113,7 +113,7 @@ class AiClassificationController extends Controller
         $data = $request->validate(['to' => ['required', Rule::in(['ti', 'no_ti'])]]);
         $this->attempt(fn () => $this->service->decideOffer($offer, $data['to'], $this->user($request)));
 
-        return response()->json(['message' => 'Oferta marcada como ' . ($data['to'] === 'ti' ? 'TI' : 'No TI') . ' (manual)']);
+        return response()->json(['message' => 'Oferta marcada como ' . ($data['to'] === 'ti' ? 'de TI' : 'no TI')]);
     }
 
     public function trends(Request $request)
@@ -128,7 +128,7 @@ class AiClassificationController extends Controller
         $data = $request->validate(['to' => ['required', Rule::in(['relevante', 'ruido'])]]);
         $this->attempt(fn () => $this->service->decideTrend($trend, $data['to'], $this->user($request)));
 
-        return response()->json(['message' => 'Reporte marcado como ' . $data['to'] . ' (manual)']);
+        return response()->json(['message' => 'Artículo marcado como ' . $data['to']]);
     }
 
     /** Errores de validación del servicio (RuntimeException) → 422 con el mensaje. */

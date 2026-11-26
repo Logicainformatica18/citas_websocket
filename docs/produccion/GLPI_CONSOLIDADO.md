@@ -65,13 +65,13 @@ Mismos pasos en **QA** y luego en **PROD**. Anotar los tiempos en QA.
 
 ### Migraciones
 
-4. Revisar (solo lectura): deben figurar como **Pending** las 10 del paso 5, además de las antiguas que no se ejecutan.
+4. Revisar (solo lectura): deben figurar como **Pending** las 11 del paso 5, además de las antiguas que no se ejecutan.
    ```sh
    php artisan migrate:status
    ```
-5. Ejecutar SOLO estas 10 migraciones, en un único comando (prueba: **5 min 43 s**):
+5. Ejecutar SOLO estas 11 migraciones, en un único comando (prueba: **5 min 43 s** las 10 primeras + **59 s** la última):
    ```sh
-   php artisan migrate --path=database/migrations/2026_11_17_000001_add_functions_to_job_offers_table.php --path=database/migrations/2026_11_17_000002_add_functions_origin_to_job_offers_table.php --path=database/migrations/2026_11_23_000001_create_job_title_exclusions.php --path=database/migrations/2026_11_24_000001_add_indicator_indexes_to_job_offers.php --path=database/migrations/2026_11_25_000001_create_indicator_facts.php --path=database/migrations/2026_11_25_000002_add_mentions_to_job_offer_alignment.php --path=database/migrations/2026_11_25_000003_add_filter_indexes_to_job_offers.php --path=database/migrations/2026_11_25_000004_add_ti_status_to_job_offers.php --path=database/migrations/2026_11_25_000005_add_relevance_to_entity_trends.php --path=database/migrations/2026_11_25_000006_create_ai_classification_tables.php --force
+   php artisan migrate --path=database/migrations/2026_11_17_000001_add_functions_to_job_offers_table.php --path=database/migrations/2026_11_17_000002_add_functions_origin_to_job_offers_table.php --path=database/migrations/2026_11_23_000001_create_job_title_exclusions.php --path=database/migrations/2026_11_24_000001_add_indicator_indexes_to_job_offers.php --path=database/migrations/2026_11_25_000001_create_indicator_facts.php --path=database/migrations/2026_11_25_000002_add_mentions_to_job_offer_alignment.php --path=database/migrations/2026_11_25_000003_add_filter_indexes_to_job_offers.php --path=database/migrations/2026_11_25_000004_add_ti_status_to_job_offers.php --path=database/migrations/2026_11_25_000005_add_relevance_to_entity_trends.php --path=database/migrations/2026_11_25_000006_create_ai_classification_tables.php --path=database/migrations/2026_11_26_000001_add_status_origin_indexes.php --force
    ```
 
    | Migración | Qué hace | Prueba |
@@ -86,9 +86,10 @@ Mismos pasos en **QA** y luego en **PROD**. Anotar los tiempos en QA.
    | `2026_11_25_000004_add_ti_status_to_job_offers` | Estado único (`ti_status`, `ti_origin`, `title_key`…), índices nuevos; los `*_excl` quedan invisibles | 2 min 19 s |
    | `2026_11_25_000005_add_relevance_to_entity_trends` | Estado de los reportes de tendencia y `source_snippet` | 1 s |
    | `2026_11_25_000006_create_ai_classification_tables` | 9 tablas `ai_*`, prompts v1 activos, configuración | < 1 s |
+   | `2026_11_26_000001_add_status_origin_indexes` | 2 índices para contar por estado y origen (página del módulo); en línea, no bloquea | 59 s |
 
    Idempotentes: si se ejecuta dos veces, la segunda dice "Nothing to migrate" (prueba: 3 s). Al terminar,
-   `migrate:status` debe mostrar las 10 como **Ran**.
+   `migrate:status` debe mostrar las 11 como **Ran**.
 
 ### Caché y colas
 
@@ -216,7 +217,7 @@ IA; las decisiones tomadas no cambian.
 
 - Desplegar el código anterior y revertir las migraciones de la más nueva a la más vieja, siempre con `--path`:
   ```sh
-  php artisan migrate:rollback --path=database/migrations/2026_11_25_000006_create_ai_classification_tables.php --path=database/migrations/2026_11_25_000005_add_relevance_to_entity_trends.php --path=database/migrations/2026_11_25_000004_add_ti_status_to_job_offers.php --force
+  php artisan migrate:rollback --path=database/migrations/2026_11_26_000001_add_status_origin_indexes.php --path=database/migrations/2026_11_25_000006_create_ai_classification_tables.php --path=database/migrations/2026_11_25_000005_add_relevance_to_entity_trends.php --path=database/migrations/2026_11_25_000004_add_ti_status_to_job_offers.php --force
   ```
   (devuelve visibles los índices `*_excl` que usa el código anterior). Las demás, una por una con
   `php artisan migrate:rollback --path=database/migrations/<archivo> --force` o con el SQL de

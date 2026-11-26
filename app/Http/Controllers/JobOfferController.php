@@ -33,20 +33,6 @@ class JobOfferController extends Controller
 
     $offers = $query->paginate(10)->appends(JobOfferFilters::compact($filters));
 
-    // === Datos de combos ===
-    $comboData = [
-        'companies'    => JobOffer::whereNotNull('company')->select('company')->distinct()->orderBy('company')->pluck('company'),
-        'countries'    => JobOffer::whereNotNull('country')->select('country')->distinct()->orderBy('country')->pluck('country'),
-        'cities'       => JobOffer::whereNotNull('city')->select('city')->distinct()->orderBy('city')->pluck('city'),
-        'sources'      => JobOffer::select('source')->distinct()->orderBy('source')->pluck('source'),
-        'modalities'   => JobOffer::select('modality')->distinct()->orderBy('modality')->pluck('modality'),
-        'job_types'    => JobOffer::select('job_type')->distinct()->orderBy('job_type')->pluck('job_type'),
-        'remote_types' => JobOffer::select('remote_type')->distinct()->orderBy('remote_type')->pluck('remote_type'),
-        'workloads'    => JobOffer::select('workload')->distinct()->orderBy('workload')->pluck('workload'),
-        // Años con ofertas publicadas (lee solo el índice de published_at)
-        'years'        => collect(DB::select('SELECT DISTINCT YEAR(published_at) AS y FROM job_offers WHERE published_at IS NOT NULL ORDER BY y DESC'))
-            ->pluck('y')->map(fn ($y) => (string) $y),
-    ];
 
     return Inertia::render('job_offers/index', [
        'offers' => $offers->through(fn($offer) => [
@@ -95,15 +81,36 @@ class JobOfferController extends Controller
         // filtros activos
         'filters' => $filters,
 
-        // combos para selects
-        'combos' => $comboData,
-
         // export en curso o terminado (último del usuario)
         'lastExport' => Schema::hasTable('job_offer_processes')
             ? JobOfferProcess::where('type', 'export')->where('user_id', auth()->id())->latest('id')->first()?->toApi()
             : null,
     ]);
 }
+
+    /**
+     * Opciones de los filtros (empresas, países, ciudades, fuentes…). Aparte de la página: son ~1,6 MB (18 mil
+     * empresas) y antes viajaban en cada carga de /job-offers. El navegador las guarda 30 min.
+     */
+    public function filterOptions()
+    {
+        // En caché 30 min: los DISTINCT de empresa, ciudad y año leen la tabla completa (5-7 s cada uno en frío)
+        $combos = \Illuminate\Support\Facades\Cache::remember('job_offers:combos', 1800, fn () => [
+            'companies'    => JobOffer::whereNotNull('company')->select('company')->distinct()->orderBy('company')->pluck('company'),
+            'countries'    => JobOffer::whereNotNull('country')->select('country')->distinct()->orderBy('country')->pluck('country'),
+            'cities'       => JobOffer::whereNotNull('city')->select('city')->distinct()->orderBy('city')->pluck('city'),
+            'sources'      => JobOffer::select('source')->distinct()->orderBy('source')->pluck('source'),
+            'modalities'   => JobOffer::select('modality')->distinct()->orderBy('modality')->pluck('modality'),
+            'job_types'    => JobOffer::select('job_type')->distinct()->orderBy('job_type')->pluck('job_type'),
+            'remote_types' => JobOffer::select('remote_type')->distinct()->orderBy('remote_type')->pluck('remote_type'),
+            'workloads'    => JobOffer::select('workload')->distinct()->orderBy('workload')->pluck('workload'),
+            // Años con ofertas publicadas (lee solo el índice de published_at)
+            'years'        => collect(DB::select('SELECT DISTINCT YEAR(published_at) AS y FROM job_offers WHERE published_at IS NOT NULL ORDER BY y DESC'))
+                ->pluck('y')->map(fn ($y) => (string) $y)->all(),
+        ]);
+
+        return response()->json($combos)->header('Cache-Control', 'private, max-age=1800');
+    }
 
     public function fetchPaginated()
     {

@@ -547,6 +547,20 @@ Bloque 10 (clasificación con IA de ofertas y tendencias, desde 2026-11-25; ver 
   - Diferencias con `observatorio_2`: 20 lenguajes activos y 220 reglas (no existen Perl, Ruby, VBA, Lua, COBOL ni F# como
     entidades en producción); Certificaciones lidera PMP (251 vacantes); el módulo de clasificación tarda 4-9 s en cargar
     (los `GROUP BY` del resumen sobre `job_offers` con 128 MB de buffer pool).
+- **Rediseño del módulo para usuarios no técnicos (2026-11-26)**. Estilo de los rankings (cabecera teal, tarjetas, (i)
+  de ayuda en cada número, estado y botón), lenguaje simple y todo lo técnico en "Detalles técnicos" (plegable, al final).
+  Resumen con tarjetas (de TI / no TI / por revisar / pendientes, y lo mismo en tendencias), barra de avance, costo del
+  mes y última clasificación en hora de Perú; prompts con explicación, botón "Editar", advertencia al guardar y activar,
+  e historial simple; "Probar versión" como asistente de 3 pasos; revisión manual con tarjetas por título, botones
+  grandes y contador. Rendimiento (tiempo de la aplicación, sin el servidor web local):
+  - Módulo 4-9 s → 20-80 ms: migración `2026_11_26_000001_add_status_origin_indexes` (índices (ti_status, ti_origin) y
+    (relevance_status, relevance_origin), 59 s en la copia) y conteos guardados en caché: la página usa el último conteo
+    y, si quedó viejo (cambió la versión de los datos o pasaron 10 min), lo recalcula después de responder;
+    `ai:classify` y `ai:classify-history` lo recalculan al terminar. Solo la primera carga con la caché vacía cuenta en
+    la petición (1-16 s según el buffer pool).
+  - Empleos con "No TI" 4,6 s → 80-470 ms: cada carga enviaba 1,6 MB de opciones de filtros (18 380 empresas, 2 885
+    ciudades; página de 2,5 MB). Ahora salen de `/job-offers/filter-options` (caché de 30 min en el servidor y en el
+    navegador) y la página pesa 39 KB.
 
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**

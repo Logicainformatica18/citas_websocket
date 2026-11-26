@@ -76,6 +76,7 @@ class ClassifyCommand extends Command
 
         if (! $dry && ($run->c['processed'] > 0)) {
             IndicatorScope::bumpCacheVersion();
+            \App\Services\AiClassification\ModuleService::refreshCounts(); // números del módulo al día
         }
         $run->finish();
         $this->table(['Procesados', 'Heredados', 'Por regla', 'Llamadas', 'Tokens entrada', 'Tokens salida', 'Costo USD'],
