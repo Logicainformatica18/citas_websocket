@@ -51,9 +51,10 @@ class BatchRunner
 
     /* =================== envío =================== */
 
-    public function submitHistory(RunLog $run, int $maxInFlight, int $maxRequests, bool $dry, ?int $limit = null, array $kinds = ['offers', 'trends'], bool $staging = false): array
+    public function submitHistory(RunLog $run, int $maxInFlight, int $maxRequests, bool $dry, ?int $limit = null, array $kinds = ['offers', 'trends'], bool $staging = false, bool $keywordReview = false): array
     {
         $this->staging = $staging;
+        $keywordReview = $keywordReview && $staging && in_array('offers', $kinds, true) && StagingStore::keywordReviewAvailable();
         $budget = $dry ? PHP_INT_MAX : $maxInFlight - self::inFlight();
         $out = ['batches_in_flight_before' => self::inFlight()];
         $vo = Prompts::active('offers');
@@ -70,6 +71,43 @@ class BatchRunner
             $out['offers_linkedin'] = ! $dry && $wait
                 ? 'espera: queda histórico sin LinkedIn por clasificar'
                 : $this->submitOfferScope(true, $vo, $run, $budget, $maxRequests, $dry, $limit);
+        }
+        if ($keywordReview) {
+            $out['keyword_review'] = $this->submitKeywordReview($vo, $run, $budget, $maxRequests, $dry, $limit);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Staging: revisión de las ofertas excluidas por palabra clave, por título (falsos positivos de las keywords). Va al
+     * final (menor prioridad). Los resultados quedan en ai_staging_keyword_review; nunca se aplican.
+     */
+    private function submitKeywordReview(object $vo, RunLog $run, int &$budget, int $maxRequests, bool $dry, ?int $limit): array
+    {
+        $plan = $this->store->planKeywordReview($limit);
+        $out = ['keyword_offers' => $plan['considered'], 'already_reviewed_offers' => $plan['reviewed'], 'waiting_batch' => $plan['busy'],
+            'titles' => count($plan['titles'])];
+        if ($dry) {
+            $out['estimate'] = $this->store->estimateKeywordReview($plan, $vo);
+
+            return $out;
+        }
+        $per = (int) config('ai_classification.per_request.title', 50);
+        $out['batches'] = [];
+        foreach (array_chunk($plan['titles'], $per * $maxRequests, true) as $batchTitles) {
+            if ($budget <= 0) {
+                break;
+            }
+            $requests = [];
+            foreach (array_chunk($batchTitles, $per, true) as $chunk) {
+                [$map, $lines] = $this->store->titleLines($chunk, $plan['companies']);
+                $requests[] = [array_map(fn ($k) => [$k, $chunk[$k][0], $chunk[$k][2], $chunk[$k][1]], $map), $lines];
+            }
+            if ($bid = $this->create('offers', 'keyword', $requests, $vo, $run, fn () => null)) {
+                $out['batches'][] = $bid;
+                $budget--;
+            }
         }
 
         return $out;
@@ -430,6 +468,9 @@ class BatchRunner
                 }
                 if ($row->pass === 'title') {
                     $this->store->saveTitle($item[0], $item[1], $x, $version, (int) $row->id);
+                    $n++;
+                } elseif ($row->pass === 'keyword') {
+                    $this->store->saveKeywordReview($item, $x, $version, (int) $row->id);
                     $n++;
                 } else {
                     $byItem[(int) $item] = $x;

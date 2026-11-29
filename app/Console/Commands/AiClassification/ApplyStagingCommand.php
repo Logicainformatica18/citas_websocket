@@ -30,6 +30,10 @@ class ApplyStagingCommand extends Command
 
     public function handle(StagingApplier $applier): int
     {
+        // Los mapas de títulos (staging y producción, ~120 mil cada uno) caben con holgura; 512 MB como techo
+        if ((int) ini_get('memory_limit') > 0 && (int) ini_get('memory_limit') < 512) {
+            ini_set('memory_limit', '512M');
+        }
         foreach ([StagingStore::TITLES, StagingStore::OFFERS, StagingStore::TRENDS, StagingStore::PROMPTS, 'ai_title_classifications'] as $t) {
             if (! Schema::hasTable($t)) {
                 $this->error("Falta la tabla {$t}: ejecutar la migración 2026_11_29_000001_create_ai_staging_tables (con --path) e importar el respaldo de staging.");

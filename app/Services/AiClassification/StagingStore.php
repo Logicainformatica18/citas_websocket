@@ -23,22 +23,26 @@ class StagingStore
 
     public const PROMPTS = 'ai_staging_prompt_versions';
 
+    /** Revisión de las exclusiones por palabra clave (solo para detectar falsos positivos; no se aplica). */
+    public const KEYWORDS = 'ai_staging_keyword_review';
+
     /* =================== en curso =================== */
 
     /**
-     * Elementos de los lotes de staging en curso: claves de título, ids de oferta e ids de tendencia.
+     * Elementos de los lotes de staging en curso: claves de título (pasada por título y revisión de keywords), ids de
+     * oferta e ids de tendencia.
      *
-     * @return array{title: array<string, true>, offer: array<int, true>, trend: array<int, true>}
+     * @return array{title: array<string, true>, offer: array<int, true>, trend: array<int, true>, keyword: array<string, true>}
      */
     public function busy(): array
     {
-        $out = ['title' => [], 'offer' => [], 'trend' => []];
+        $out = ['title' => [], 'offer' => [], 'trend' => [], 'keyword' => []];
         $batches = DB::table('ai_batches')->where('staging', true)->where('status', 'enviado')->pluck('pass', 'id');
         foreach ($batches as $bid => $pass) {
             foreach (DB::table('ai_batch_requests')->where('batch_id', $bid)->pluck('items') as $json) {
                 foreach (json_decode($json, true) ?: [] as $item) {
-                    if ($pass === 'title') {
-                        $out['title'][$item[0]] = true;
+                    if ($pass === 'title' || $pass === 'keyword') {
+                        $out[$pass][$item[0]] = true;       // [clave, título, …]
                     } else {
                         $out[$pass][(int) $item] = true;
                     }
@@ -207,6 +211,117 @@ class StagingStore
         }
 
         return $n;
+    }
+
+    /* =================== revisión de las exclusiones por palabra clave =================== */
+
+    public static function keywordReviewAvailable(): bool
+    {
+        return \Illuminate\Support\Facades\Schema::hasTable(self::KEYWORDS);
+    }
+
+    /**
+     * Ofertas no_ti / keyword agrupadas por título (clave normalizada) que aún no se revisaron ni están en un lote:
+     *   titles     clave => [título de ejemplo (el más reciente), n ofertas, id de la keyword más frecuente]
+     *   companies  clave => "a; b; c"
+     */
+    public function planKeywordReview(?int $limit = null): array
+    {
+        $reviewed = array_flip(DB::table(self::KEYWORDS)->pluck('title_key')->all());
+        $busy = $this->busy()['keyword'];
+        $titles = [];
+        $excl = [];
+        $companies = [];
+        $plan = ['considered' => 0, 'reviewed' => 0, 'busy' => 0];
+        $pdo = DB::connection()->getPdo();
+        $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+        try {
+            $st = $pdo->prepare("SELECT jo.title, jo.company, jo.title_key, jo.title_exclusion_id FROM job_offers jo
+                WHERE jo.ti_status = 'no_ti' AND jo.ti_origin = 'keyword' ORDER BY jo.id DESC");
+            $st->execute();
+            while ($r = $st->fetch(PDO::FETCH_OBJ)) {
+                $plan['considered']++;
+                $key = $r->title_key ?: (TitleKey::key($r->title) ?: OfferClassifier::EMPTY_KEY);
+                if (isset($reviewed[$key])) {
+                    $plan['reviewed']++;
+                    continue;
+                }
+                if (isset($busy[$key])) {
+                    $plan['busy']++;
+                    continue;
+                }
+                if (! isset($titles[$key])) {
+                    if ($limit && count($titles) >= $limit) {
+                        continue;
+                    }
+                    $titles[$key] = [(string) $r->title, 0, null];
+                }
+                $titles[$key][1]++;
+                $e = (int) $r->title_exclusion_id;
+                $excl[$key][$e] = ($excl[$key][$e] ?? 0) + 1;
+                $c = OfferClassifier::clean($r->company, 80);
+                if ($c !== '') {
+                    $names = isset($companies[$key]) ? explode("\x1F", $companies[$key]) : [];
+                    if (! in_array($c, $names, true)) {
+                        $names[] = $c;
+                        if (count($names) > 3) {
+                            usort($names, 'strcasecmp');
+                            array_pop($names);
+                        }
+                        $companies[$key] = implode("\x1F", $names);
+                    }
+                }
+            }
+            $st->closeCursor();
+        } finally {
+            $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
+        }
+        foreach ($excl as $key => $counts) {
+            arsort($counts);
+            $titles[$key][2] = array_key_first($counts) ?: null;
+        }
+        $plan['titles'] = $titles;
+        $plan['companies'] = [];
+        foreach ($companies as $key => $joined) {
+            $names = explode("\x1F", $joined);
+            usort($names, 'strcasecmp');
+            $plan['companies'][$key] = implode('; ', $names);
+        }
+
+        return $plan;
+    }
+
+    /** Costo estimado de la revisión (pasada por título, 50 por llamada, Batch API). */
+    public function estimateKeywordReview(array $plan, object $version): array
+    {
+        $per = (int) config('ai_classification.per_request.title', 50);
+        $n = count($plan['titles']);
+        $chars = 0;
+        foreach ($plan['titles'] as [$t]) {
+            $chars += mb_strlen($t) + 45;
+        }
+        $calls = (int) ceil($n / $per);
+        $in = (int) ($calls * Cost::tokens($version->body) + $chars / 3.5);
+        $out = $n * 32;
+
+        return ['calls' => $calls, 'tokens_in' => $in, 'tokens_out' => $out, 'cost_usd' => round(Cost::usd($version->model, $in, 0, $out, true), 2)];
+    }
+
+    /** @param  array{0: string, 1: string, 2: int|null, 3: int}  $item  [clave, título, id de keyword, n ofertas] */
+    public function saveKeywordReview(array $item, array $x, object $version, ?int $batchId): void
+    {
+        static $patterns = null;
+        $patterns ??= DB::table('job_title_exclusion_keywords')->pluck('pattern', 'id')->all();
+        [$key, $title, $exclusionId, $n] = $item + [null, '', null, 0];
+        DB::table(self::KEYWORDS)->upsert([[
+            'title_key' => $key, 'title' => mb_substr((string) $title, 0, 500), 'exclusion_id' => $exclusionId,
+            'pattern' => $exclusionId ? mb_substr((string) ($patterns[$exclusionId] ?? ''), 0, 255) : null, 'offers' => (int) $n,
+            'status' => OfferClassifier::cls($x['c'] ?? null), 'depends_on_description' => (int) ($x['d'] ?? 0) === 1,
+            'category' => OfferClassifier::str($x['cat'] ?? null, 60), 'reason' => OfferClassifier::str($x['m'] ?? null, 300),
+            'confidence' => OfferClassifier::conf($x['p'] ?? null), 'prompt_version_id' => $version->id, 'model' => $version->model,
+            'batch_id' => $batchId, 'classified_at' => now(),
+        ]], ['title_key'], ['title', 'exclusion_id', 'pattern', 'offers', 'status', 'depends_on_description', 'category', 'reason',
+            'confidence', 'prompt_version_id', 'model', 'batch_id', 'classified_at']);
     }
 
     /* =================== tendencias =================== */

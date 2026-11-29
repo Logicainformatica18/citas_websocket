@@ -30,6 +30,7 @@ class ClassifyHistoryCommand extends Command
         {--submit : envía el histórico pendiente a la Batch API}
         {--collect : recoge los lotes terminados, aplica y continúa el envío}
         {--staging : guarda los resultados solo en las tablas ai_staging_* (no toca job_offers ni entity_trends)}
+        {--keyword-review : con --staging: revisa también los títulos excluidos por palabra clave (solo para detectar falsos positivos; no se aplica)}
         {--kind=all : offers | trends | all}
         {--limit= : elementos por tipo a considerar en el envío}
         {--max-in-flight=3 : lotes en curso a la vez}
@@ -46,6 +47,10 @@ class ClassifyHistoryCommand extends Command
 
             return self::SUCCESS;
         }
+        // El plan del histórico (≈ 160 mil títulos con sus empresas) y el armado de cada archivo JSONL no caben en 128 MB
+        if ((int) ini_get('memory_limit') > 0 && (int) ini_get('memory_limit') < 512) {
+            ini_set('memory_limit', '512M');
+        }
         $dry = (bool) $this->option('dry-run');
         $submit = (bool) $this->option('submit');
         $collect = (bool) $this->option('collect');
@@ -57,6 +62,16 @@ class ClassifyHistoryCommand extends Command
         }
         if ($staging && ! Schema::hasTable('ai_staging_title_results')) {
             $this->error('Faltan las tablas de staging: php artisan migrate --path=database/migrations/2026_11_29_000001_create_ai_staging_tables.php --force');
+
+            return self::FAILURE;
+        }
+        if ($this->option('keyword-review') && ! $staging) {
+            $this->error('--keyword-review solo se usa con --staging');
+
+            return self::FAILURE;
+        }
+        if ($this->option('keyword-review') && ! Schema::hasTable('ai_staging_keyword_review')) {
+            $this->error('Falta la tabla: php artisan migrate --path=database/migrations/2026_11_29_000002_create_ai_staging_keyword_review.php --force');
 
             return self::FAILURE;
         }
@@ -95,7 +110,13 @@ class ClassifyHistoryCommand extends Command
                     if ($submit && ! $dry && $submittedAt() === null) {
                         AiSettings::update([$staging ? 'staging_submitted_at' : 'history_submitted_at' => now()], 'consola');
                     }
-                    $run->summary['submit'] = $runner->submitHistory($run, $maxInFlight, $maxRequests, $dry, $limit, $kinds, $staging);
+                    // La revisión de keywords se pide con --keyword-review; una vez enviada, el --collect la continúa
+                    $keywordReview = $staging && ((bool) $this->option('keyword-review') || ($collect && (
+                        DB::table('ai_batches')->where('staging', true)->where('pass', 'keyword')->exists()
+                        || DB::table('ai_runs')->where('command', 'ai:classify-history')->where('dry_run', false)
+                            ->whereRaw("JSON_EXTRACT(options, '$.\"keyword-review\"') = true")
+                            ->whereRaw("JSON_EXTRACT(options, '$.staging') = true")->exists())));
+                    $run->summary['submit'] = $runner->submitHistory($run, $maxInFlight, $maxRequests, $dry, $limit, $kinds, $staging, $keywordReview);
                 }
             }
         } catch (\Throwable $e) {

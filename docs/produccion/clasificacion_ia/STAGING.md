@@ -33,26 +33,32 @@ scrapers sobre esta copia.
    ```sh
    php artisan ai:classify-history --staging --dry-run
    ```
-3. Enviar (una vez):
+3. Enviar (una vez). `--keyword-review` agrega la revisión de las ofertas excluidas por palabra clave, agrupadas por
+   título. Sirve **solo para detectar falsos positivos** de las keywords: el resultado queda en
+   `ai_staging_keyword_review`, no cambia ninguna oferta, `ai:apply-staging` no lo usa y no se exporta. Requiere la
+   migración `2026_11_29_000002_create_ai_staging_keyword_review`, que solo se ejecuta en local. Usar lotes de 500
+   peticiones para no pasar el límite de tokens en cola de la cuenta:
    ```sh
-   php artisan ai:classify-history --staging --submit
+   php artisan ai:classify-history --staging --submit --keyword-review --max-requests=500 --max-in-flight=3
    ```
 4. Recoger. La Batch API responde en menos de 24 horas, normalmente en minutos u horas. Repetir hasta que diga
    `Lotes de staging en curso: 0`. Cada `--collect` también envía lo que falte: los siguientes paquetes (máximo 3 a la vez),
-   la segunda pasada con la descripción y, al final, LinkedIn.
+   la segunda pasada con la descripción, LinkedIn y, al final, la revisión de keywords si se pidió en el `--submit`.
    ```sh
-   php artisan ai:classify-history --staging --collect
+   php artisan ai:classify-history --staging --collect --max-requests=500 --max-in-flight=3
    ```
-   En PowerShell, cada 15 minutos hasta terminar:
+   En PowerShell, cada 10 minutos hasta terminar:
    ```powershell
-   do { php artisan ai:classify-history --staging --collect | Tee-Object -Variable o; if ($o -match 'en curso: 0') { break }; Start-Sleep 900 } while ($true)
+   do { php artisan ai:classify-history --staging --collect --max-requests=500 --max-in-flight=3 | Tee-Object -Variable o; if ($o -match 'en curso: 0') { break }; Start-Sleep 600 } while ($true)
    ```
    Termina cuando `ai:classify-history --staging --dry-run` muestra `titles`, `offers_with_description` y `to_ai` en 0.
    Si un lote falla por el límite de tokens en cola de la cuenta, se vuelve a enviar solo en el siguiente `--collect`. Se
    puede bajar el tamaño con `--max-requests=500 --max-in-flight=1`.
 5. Revisar los resultados:
    - Módulo **Clasificación con IA → Resultados en staging**: totales, títulos con motivo y confianza, dudosas, ejemplos al
-     azar y cuántas ofertas y tendencias cambiarían.
+     azar y cuántas ofertas y tendencias cambiarían. La sección **"Excluidas por palabra clave que parecen de TI"** lista
+     esos títulos con la palabra clave que los excluyó, el motivo de la IA y cuántas ofertas tiene cada uno (primero los que
+     tienen más). Las excepciones se agregan, si corresponde, en el módulo "Exclusión por título".
    - Efecto contra la copia local (no escribe nada):
      ```sh
      php artisan ai:apply-staging --dry-run

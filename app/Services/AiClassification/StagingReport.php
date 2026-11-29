@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class StagingReport
 {
-    public const KINDS = ['titles', 'offers', 'trends'];
+    public const KINDS = ['titles', 'offers', 'trends', 'keywords'];
 
     public static function available(): bool
     {
@@ -46,9 +46,21 @@ class StagingReport
             'batches_in_flight' => BatchRunner::hasStagingColumn() ? DB::table('ai_batches')->where('staging', true)->where('status', 'enviado')->count() : 0,
             'batches_done' => BatchRunner::hasStagingColumn() ? DB::table('ai_batches')->where('staging', true)->where('status', 'aplicado')->count() : 0,
             'cost' => BatchRunner::hasStagingColumn() ? (float) DB::table('ai_batches')->where('staging', true)->sum('cost_usd') : 0.0,
+            'keywords' => $this->keywordSummary(),
             'submitted_at' => ModuleService::peru(AiSettings::stagingSubmittedAt()),
             'last_run_label' => ModuleService::peru($last->finished_at ?? null),
         ];
+    }
+
+    /** Revisión de las exclusiones por palabra clave: títulos y ofertas por estado (null si no se usa). */
+    private function keywordSummary(): ?array
+    {
+        if (! StagingStore::keywordReviewAvailable()) {
+            return null;
+        }
+        $rows = DB::table(StagingStore::KEYWORDS)->groupBy('status')->get(['status', DB::raw('COUNT(*) titles'), DB::raw('SUM(offers) offers')]);
+
+        return ['by_status' => $rows->mapWithKeys(fn ($r) => [$r->status => ['titles' => (int) $r->titles, 'offers' => (int) $r->offers]])->all()];
     }
 
     /** 5 ejemplos al azar de cada estado: títulos, ofertas clasificadas una por una y tendencias. */
@@ -69,10 +81,14 @@ class StagingReport
 
     public function list(string $kind, ?string $status, ?string $search, int $page, int $per = 25): array
     {
-        if (! self::available()) {
+        if (! self::available() || ($kind === 'keywords' && ! StagingStore::keywordReviewAvailable())) {
             return ['rows' => [], 'total' => 0, 'per' => $per];
         }
         $q = match ($kind) {
+            // Exclusiones por palabra clave: primero los títulos con más ofertas (donde una excepción rinde más)
+            'keywords' => DB::table(StagingStore::KEYWORDS . ' as s')
+                ->select('s.title_key as id', 's.title', 's.status', 's.pattern', 's.offers', 's.reason', 's.confidence', 's.category')
+                ->orderByDesc('s.offers')->orderByDesc('s.confidence')->orderBy('s.title'),
             'titles' => DB::table(StagingStore::TITLES . ' as s')
                 ->select('s.title', 's.status', 's.reason', 's.confidence', 's.category', 's.depends_on_description as d')
                 ->orderBy('s.confidence')->orderBy('s.title'),
@@ -86,6 +102,7 @@ class StagingReport
             $like = '%' . str_replace(['%', '_'], ['\%', '\_'], trim($search)) . '%';
             match ($kind) {
                 'titles', 'offers' => $q->where('s.title', 'like', $like),
+                'keywords' => $q->where(fn ($w) => $w->where('s.title', 'like', $like)->orWhere('s.pattern', 'like', $like)),
                 default => $q->where(fn ($w) => $w->where('et.source_title', 'like', $like)->orWhere('me.name', 'like', $like)),
             };
         }

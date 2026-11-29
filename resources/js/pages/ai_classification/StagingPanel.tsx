@@ -60,6 +60,81 @@ function Item({ kind, r }: { kind: ListKind; r: any }) {
     );
 }
 
+/**
+ * Títulos excluidos por palabra clave que la IA considera de TI (posibles falsos positivos de las keywords).
+ * Solo informa: no cambia las ofertas; la persona decide si agrega una excepción en "Exclusión por título".
+ */
+function KeywordReview({ summary }: { summary: any }) {
+    const [status, setStatus] = useState<"ti" | "dudosa" | "no_ti">("ti");
+    const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
+    const [list, setList] = useState<any>(null);
+    const load = async (p = page) => {
+        setList((await axios.get("/ai-classification/staging/list", { params: { kind: "keywords", status, search: search || undefined, page: p } })).data);
+    };
+    useEffect(() => { setPage(1); load(1); }, [status]);
+    const by = summary?.by_status ?? {};
+    const reviewed = ["ti", "no_ti", "dudosa"].reduce((a, s) => a + (by[s]?.titles ?? 0), 0);
+    const pages = list ? Math.max(1, Math.ceil(list.total / list.per)) : 1;
+
+    return (
+        <section className={`${card} space-y-4 p-6`}>
+            <SectionTitle icon={Ban} title="Excluidas por palabra clave que parecen de TI"
+                help="La IA revisó, agrupadas por título, las ofertas que una palabra clave marcó como «no TI». Si la IA dice que el puesto sí es de TI, puede ser un falso positivo de la palabra clave. Esto NO cambia ninguna oferta: si estás de acuerdo, agrega una excepción en «Exclusión por título»." />
+            <div className="grid gap-4 sm:grid-cols-3">
+                <StatCard icon={CheckCircle2} tone="teal" label="Parecen de TI" value={by.ti?.titles ?? 0}
+                    onClick={() => setStatus("ti")} help="Títulos excluidos por palabra clave que la IA considera de TI: candidatos a excepción."
+                    detail={<>{fmt(by.ti?.offers ?? 0)} ofertas excluidas con esos títulos</>} />
+                <StatCard icon={HelpCircle} tone="amber" label="En duda" value={by.dudosa?.titles ?? 0}
+                    onClick={() => setStatus("dudosa")} help="La IA no pudo decidir solo con el título."
+                    detail={<>{fmt(by.dudosa?.offers ?? 0)} ofertas</>} />
+                <StatCard icon={Ban} tone="slate" label="Bien excluidas" value={by.no_ti?.titles ?? 0}
+                    onClick={() => setStatus("no_ti")} help="La IA coincide con la palabra clave: no son de TI."
+                    detail={<>{fmt(reviewed)} títulos revisados en total</>} />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+                <Pills value={status} onChange={setStatus} options={[["ti", "Parecen de TI"], ["dudosa", "En duda"], ["no_ti", "Bien excluidas"]] as const} />
+                <form className="ml-auto flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); setPage(1); load(1); }}>
+                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar título o palabra clave"
+                        className="w-64 rounded-xl border bg-white px-3 py-2 text-sm dark:bg-[#0A2540] dark:border-[#1E3A4A]" />
+                    <button type="submit" className={btnSecondary}><Search className="h-4 w-4" />Buscar</button>
+                </form>
+            </div>
+            <p className={`text-sm ${muted}`}>{list ? `${fmt(list.total)} títulos, primero los que tienen más ofertas` : "…"}</p>
+            <div className="space-y-2">
+                {(list?.rows ?? []).map((r: any) => (
+                    <div key={r.id} className="rounded-xl border p-3 text-sm dark:border-[#1E3A4A]">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge s={r.status} />
+                            <span className={`font-semibold ${strong}`}>{r.title}</span>
+                            <span className="ml-auto flex items-center gap-3">
+                                <span className={`text-xs ${muted}`}>{fmt(r.offers)} {Number(r.offers) === 1 ? "oferta" : "ofertas"}</span>
+                                <Confidence p={r.confidence} />
+                            </span>
+                        </div>
+                        <p className="mt-1 text-xs">
+                            <span className={muted}>Excluida por la palabra clave </span>
+                            <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-[#0A2540]">{r.pattern ?? "—"}</code>
+                        </p>
+                        {r.reason && (
+                            <p className="mt-1 flex items-start gap-2 text-xs">
+                                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-500" /><span className={muted}>{r.reason}</span>
+                            </p>
+                        )}
+                    </div>
+                ))}
+            </div>
+            {list && pages > 1 && (
+                <div className="flex items-center justify-center gap-3">
+                    <button disabled={page <= 1} onClick={() => { setPage(page - 1); load(page - 1); }} className={btnSecondary}>Anterior</button>
+                    <span className={`text-sm ${muted}`}>Página {fmt(page)} de {fmt(pages)}</span>
+                    <button disabled={page >= pages} onClick={() => { setPage(page + 1); load(page + 1); }} className={btnSecondary}>Siguiente</button>
+                </div>
+            )}
+        </section>
+    );
+}
+
 export default function StagingPanel() {
     const [data, setData] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -184,6 +259,9 @@ export default function StagingPanel() {
                     </p>
                 )}
             </section>
+
+            {/* ===== Revisión de las exclusiones por palabra clave ===== */}
+            {data.keywords && <KeywordReview summary={data.keywords} />}
 
             {/* ===== Ejemplos al azar ===== */}
             <section className={`${card} space-y-4 p-6`}>
