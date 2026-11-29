@@ -49,6 +49,12 @@ final class AiSettings
         return self::row()->history_submitted_at ?? null;
     }
 
+    /** Se ejecutó ai:classify-history --staging --submit (el --collect de staging sigue enviando lo que falte). */
+    public static function stagingSubmittedAt(): ?string
+    {
+        return self::row()->staging_submitted_at ?? null;
+    }
+
     public static function update(array $values, ?string $by = null): void
     {
         DB::table(self::TABLE)->where('id', self::row()->id)->update($values + ['updated_by' => $by, 'updated_at' => now()]);

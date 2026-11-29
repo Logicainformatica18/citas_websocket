@@ -1,6 +1,6 @@
 # Plan de los rankings del Observatorio (Lenguajes, Tecnologías, Certificaciones)
 
-Documento para retomar el trabajo en una sesión nueva. Estado al **2026-11-23** (exclusión por título: Bloque 7).
+Documento para retomar el trabajo en una sesión nueva. Estado al **2026-11-29** (histórico en staging: Bloque 11).
 Rama de trabajo: `observer`. Plan completo; todo commiteado y subido (ver "Estado del repositorio").
 
 ---
@@ -561,6 +561,93 @@ Bloque 10 (clasificación con IA de ofertas y tendencias, desde 2026-11-25; ver 
   - Empleos con "No TI" 4,6 s → 80-470 ms: cada carga enviaba 1,6 MB de opciones de filtros (18 380 empresas, 2 885
     ciudades; página de 2,5 MB). Ahora salen de `/job-offers/filter-options` (caché de 30 min en el servidor y en el
     navegador) y la página pesa 39 KB.
+
+Bloque 11 (histórico en STAGING local y cruce en producción, 2026-11-29; pasos en `docs/produccion/clasificacion_ia/STAGING.md`):
+- Pedido de la usuaria: clasificar el histórico en la copia local de producción SIN modificar `job_offers` ni
+  `entity_trends`, revisar los resultados y llevar a producción SOLO esos resultados (nunca se restaura `job_offers`
+  ni la base desde local). Ejecución de corrido, detenida antes del `--submit` real.
+- Migración `2026_11_29_000001_create_ai_staging_tables` (idempotente, `--path`): `ai_staging_title_results` (PK
+  `title_key`), `ai_staging_offer_results` (PK `job_offer_id`, título exacto en `utf8mb4_bin`),
+  `ai_staging_trend_results` (PK `entity_trend_id`, `market_entity_id`, `source_url`), `ai_staging_prompt_versions`
+  (id local, cuerpo, md5, modelo, `was_active`, `production_version_id`), `ai_batches.staging` y
+  `ai_classification_settings.staging_submitted_at`. Las tablas de resultados llevan `applied_at` (y las de ofertas y
+  tendencias, `apply_status`), que escribe el cruce.
+- `ai:classify-history --staging` (`--dry-run`, `--submit`, `--collect`, `--limit`, `--kind`, `--max-*`): mismo flujo
+  que el modo normal (`StagingStore` + `BatchRunner` en modo staging). Decisiones tomadas sin consulta:
+  - No se escribe nada en `job_offers` ni `entity_trends`, **tampoco `title_key`** (en la copia está vacío en las 418 451):
+    la clave se calcula en memoria. Las empresas de la pasada por título (hasta 3, orden alfabético, como el
+    `GROUP_CONCAT` del modo normal) se juntan al recorrer las ofertas.
+  - No hay `en_proceso`: lo que está en un lote de staging en curso se lee de `ai_batch_requests` (no se envía dos veces).
+    Los lotes llevan `ai_batches.staging = 1`; el `--collect` normal (jobs:run-all) los ignora y el de staging solo toca esos.
+  - En local tampoco se escriben `ai_title_classifications` ni `ai_classification_results`: las decisiones viven solo en
+    `ai_staging_*` (el historial con `run_id` se crea en producción al cruzar).
+  - Reglas gratuitas en staging: tendencias (gpt-search, gpt-*-gap, URL de cursos, perfiles, empleo, portadas, sitemaps)
+    y "título genérico sin descripción" (dudosa, origen regla, pasada 0). Las **keywords de ofertas no se copian**: ya
+    están en `job_offers` de las dos bases (`no_ti / keyword`) y producción aplica las suyas con
+    `job-offers:apply-title-exclusions`.
+  - Segunda pasada: un título dudoso o con d = 1 manda sus ofertas con descripción a la pasada por oferta (pasada 2);
+    los genéricos con descripción son pasada 1. LinkedIn espera a que al histórico sin LinkedIn no le quede nada por
+    enviar ni en curso.
+  - `--limit` en staging: considera las N pendientes más recientes de la base; en ofertas cuentan las ya decididas en
+    staging (siguen pendientes en la base), en tendencias no (igual que en el modo normal). Solo para pruebas.
+  - Memoria: las decisiones por título se guardan como enteros (estado + 4 si depende de la descripción) y las empresas
+    como un texto por título; el plan completo (292 192 + 65 507 ofertas, 123 493 títulos) corre en 5 s con 128 MB
+    (la primera versión, con arreglos, se quedaba sin memoria).
+  - Al recoger, el comando calcula el efecto estimado (`StagingApplier::impact`) y lo guarda en caché para el módulo.
+- **Prompt de ofertas corregido (sin consulta, solo en local)**: la versión activa (v1) no tenía la corrección de
+  "Data Analyst - Logistics". Se creó `database/data/ai_prompts/ofertas_v3.txt` (v1 + regla 5: el área o sector del
+  título no cambia la clase; un analista de datos o desarrollador de cualquier área es TI; ventas / marketing / RR. HH. /
+  finanzas siguen no TI aunque el producto sea de tecnología), cargada como **versión 2** y activada en la base local.
+  Prueba directa con 26 títulos, dos corridas por versión (0,01 USD): v1 38/44 (fallaba "Marketing Data Analyst",
+  "Financial Data Analyst", "Analista de Datos - Recursos Humanos"), v2 44/44. Un primer borrador de la regla empeoró
+  "Marketing Data Analyst" y se reescribió. La v2 viaja en `ai_staging_prompt_versions`.
+- Módulo: pestaña **"Resultados en staging"** (solo lectura; `StagingReport`, `/ai-classification/staging` y
+  `/staging/list`): totales de títulos, ofertas una por una y tendencias; efecto estimado de aplicar (el último que
+  calculó la consola: recorrer 360 mil ofertas no cabe en una petición web); 5 ejemplos al azar de cada estado; listado
+  con búsqueda, filtro por estado y orden por confianza (primero lo más dudoso); paquetes, costo y versiones de prompt.
+- `ai:apply-staging` (`--dry-run`, `--kind`, `--chunk=5000`; `StagingApplier`). Decisiones sin consulta:
+  - Versiones de prompt: se buscan por tipo + md5 del texto + modelo; si no existen se cargan como versión siguiente
+    (`created_by = ai:apply-staging`) y la que estaba activa en local se **activa** (para que lo nuevo de cada día use el
+    mismo prompt que el histórico). Nunca se duplican.
+  - Orden: prompts → `fillTitleKeys` de las pendientes → títulos a `ai_title_classifications` (solo títulos sin decisión;
+    una fila de historial por título con el `run_id` de la corrida) → ofertas individuales (id + título exacto binario +
+    pendiente sin origen) → herencia `OfferClassifier::inherit` sobre TODAS las pendientes (también las que entraron
+    después del respaldo) → tendencias (id + URL exacta binaria, NULL = NULL; reglas con una fila de historial por
+    categoría y corrida, como `applyRules`).
+  - La regla "genérico sin descripción" se aplica como en el modo normal: `ti_origin = ia`, `pass = sin_descripcion`
+    (el ENUM de `ti_origin` no tiene "regla").
+  - Idempotente por el estado de destino (solo `pendiente` sin origen) y por `ai_title_classifications`; por tramos de
+    5 000 filas de staging con SQL de conjunto (memoria ~50 MB). Registra la corrida en `ai_runs` y, en cada fila de
+    staging, `apply_status` (aplicada / no_coincide / ya_clasificada).
+  - El efecto (`--dry-run`) se calcula en PHP recorriendo las pendientes, con las mismas condiciones que `inherit`.
+  - Reversión documentada en `STAGING.md` (por `run_id` de la corrida).
+- Exportación: `mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF --default-character-set=utf8mb4
+  --skip-triggers` de las 4 tablas `ai_staging_*` (no se exporta `ai_prompt_versions`: importarla pisaría la de producción).
+- GLPI consolidado: la migración de staging es la n.º 12 del paso 5; el paso 17 pasa a ser el cruce de staging
+  (`STAGING.md`, sección c) y el envío directo queda como 17-bis para lo que siga pendiente.
+- **Prueba del ciclo completo (2026-11-29, 0,009 USD)** con dos bases del mismo MySQL: `observatorio` como local y
+  `observatorio_prod_prueba` como producción (misma estructura, tablas chicas, `entity_trends` completa y las 30 000
+  ofertas más recientes; sin las tablas de staging y con el prompt de ofertas solo en v1):
+  - Local: `--staging --submit --limit=60` → 3 lotes (48 títulos, 3 ofertas genéricas con descripción, 60 tendencias) y
+    35 690 tendencias por regla; `--collect` (1 min) → 2 lotes más (60 tendencias; 50 títulos de LinkedIn) y 3 LinkedIn
+    genéricas sin descripción por regla. Total: 98 títulos (51 TI, 43 no TI, 4 dudosas con d = 1), 6 ofertas
+    individuales, 35 810 tendencias (45 relevantes, 35 765 ruido). **`CHECKSUM TABLE job_offers, entity_trends` igual
+    antes y después.** Segunda pasada comprobada en seco (título dudoso con descripción → pasada por oferta).
+  - Exportación: 7,8 MB, 0 s. "Producción": migración con `--path`, importación y escenarios: 2 ofertas nuevas
+    (después del respaldo) con títulos decididos, 1 decisión manual, 1 título cambiado, 1 URL cambiada, 1 tendencia
+    revisada a mano.
+  - `ai:apply-staging --dry-run` (0,4 s): ofertas 231 TI / 9 no TI / 5 dudosas, 27 255 siguen pendientes; tendencias
+    45 relevantes / 35 763 ruido, 59 702 pendientes; prompt v2 "se cargaría como versión 2; se activaría".
+  - `ai:apply-staging` (10,7 s, 52 MB): **exactamente los mismos números**; las 2 nuevas heredaron (no TI y TI), la manual
+    y la tendencia manual no cambiaron, el título y la URL cambiados quedaron pendientes (`no_coincide`), la v2 quedó
+    activa como versión 2, 98 decisiones de título con su versión, ninguna oferta o tendencia sin fila de historial.
+    Segunda ejecución: 0 cambios. `ai:classify-history --dry-run` considera solo las 27 255 pendientes (0 heredables).
+  - La base `observatorio_prod_prueba` queda para inspección (se puede borrar). Los resultados de la prueba quedan en el
+    staging local: se hicieron con los mismos prompts activos y forman parte del histórico.
+- `ai:classify-history --staging --dry-run` (local, 5 s, prompt de ofertas v2): ofertas sin LinkedIn 292 192 pendientes
+  → 123 493 títulos, 3 472 por descripción, 5 047 genéricas sin descripción, ~3 382 de segunda pasada estimada:
+  **5,08 USD**; tendencias 59 701 a la IA (las 35 690 por regla ya están en staging): **2,32 USD**; LinkedIn 65 507 →
+  38 863 títulos: **1,48 USD**. Total **≈ 8,88 USD**. **Pendiente: `--submit` con la confirmación de la usuaria.**
 
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**

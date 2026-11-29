@@ -7,6 +7,7 @@ use App\Services\AiClassification\BatchRunner;
 use App\Services\AiClassification\OfferClassifier;
 use App\Services\AiClassification\Prompts;
 use App\Services\AiClassification\RunLog;
+use App\Services\AiClassification\StagingApplier;
 use App\Services\AiClassification\TrendClassifier;
 use App\Services\Indicators\IndicatorScope;
 use Illuminate\Console\Command;
@@ -20,12 +21,15 @@ use Illuminate\Support\Facades\Schema;
  *   --collect  en jobs:run-all: recoge los lotes terminados y aplica los resultados; después, si ya se hizo el
  *              --submit, envía lo que falte (incluida la segunda pasada con la descripción).
  *   --dry-run  cuenta y estima el costo sin enviar nada.
+ *   --staging  (Bloque 11) lo mismo, pero las decisiones van SOLO a las tablas ai_staging_*: no se toca job_offers ni
+ *              entity_trends. Se usa en una copia local de producción; en producción se cruzan con ai:apply-staging.
  */
 class ClassifyHistoryCommand extends Command
 {
     protected $signature = 'ai:classify-history
         {--submit : envía el histórico pendiente a la Batch API}
         {--collect : recoge los lotes terminados, aplica y continúa el envío}
+        {--staging : guarda los resultados solo en las tablas ai_staging_* (no toca job_offers ni entity_trends)}
         {--kind=all : offers | trends | all}
         {--limit= : elementos por tipo a considerar en el envío}
         {--max-in-flight=3 : lotes en curso a la vez}
@@ -33,7 +37,7 @@ class ClassifyHistoryCommand extends Command
         {--reclassify-version= : con --submit: lo clasificado por la IA con esa versión vuelve a pendiente (requiere --kind)}
         {--dry-run : solo cuenta y estima el costo}';
 
-    protected $description = 'Clasificación con IA del histórico con la Batch API (enviar / recoger)';
+    protected $description = 'Clasificación con IA del histórico con la Batch API (enviar / recoger; --staging para la copia local)';
 
     public function handle(BatchRunner $runner, OfferClassifier $offers, TrendClassifier $trends): int
     {
@@ -45,8 +49,19 @@ class ClassifyHistoryCommand extends Command
         $dry = (bool) $this->option('dry-run');
         $submit = (bool) $this->option('submit');
         $collect = (bool) $this->option('collect');
+        $staging = (bool) $this->option('staging');
         if (! $submit && ! $collect && ! $dry) {
             $this->error('Indica --submit, --collect o --dry-run');
+
+            return self::FAILURE;
+        }
+        if ($staging && ! Schema::hasTable('ai_staging_title_results')) {
+            $this->error('Faltan las tablas de staging: php artisan migrate --path=database/migrations/2026_11_29_000001_create_ai_staging_tables.php --force');
+
+            return self::FAILURE;
+        }
+        if ($staging && $this->option('reclassify-version')) {
+            $this->error('--reclassify-version no se usa con --staging');
 
             return self::FAILURE;
         }
@@ -61,25 +76,26 @@ class ClassifyHistoryCommand extends Command
         $maxInFlight = max(1, (int) $this->option('max-in-flight'));
         $maxRequests = max(1, (int) ($this->option('max-requests') ?: config('ai_classification.batch_max_requests', 2000)));
         $run = new RunLog('ai:classify-history', implode(',', $kinds), $this->options(), $dry);
+        $submittedAt = fn () => $staging ? AiSettings::stagingSubmittedAt() : AiSettings::historySubmittedAt();
 
         try {
             if ($collect && ! $dry) {
-                $run->summary['collect'] = $runner->collect($run);
+                $run->summary['collect'] = $runner->collect($run, $staging);
             }
             if ($n = $this->option('reclassify-version')) {
                 $k = $kinds[0];
                 $scope = $k === 'offers' ? ['jo.id <= ?', [AiSettings::historyMaxId('offers')]] : TrendClassifier::scopeHistory();
                 $run->summary['reclassify_reset'] = ($k === 'offers' ? $offers : $trends)->resetVersion(Prompts::versionId($k, (int) $n), $scope, $dry || ! $submit);
             }
-            $continue = $collect && AiSettings::historySubmittedAt() !== null;
+            $continue = $collect && $submittedAt() !== null;
             if ($dry || $submit || $continue) {
                 if (! $dry && ! AiSettings::enabled()) {
                     $this->warn('Interruptor de emergencia: clasificación con IA APAGADA; no se envía nada.');
                 } else {
-                    if ($submit && ! $dry && AiSettings::historySubmittedAt() === null) {
-                        AiSettings::update(['history_submitted_at' => now()], 'consola');
+                    if ($submit && ! $dry && $submittedAt() === null) {
+                        AiSettings::update([$staging ? 'staging_submitted_at' : 'history_submitted_at' => now()], 'consola');
                     }
-                    $run->summary['submit'] = $runner->submitHistory($run, $maxInFlight, $maxRequests, $dry, $limit, $kinds);
+                    $run->summary['submit'] = $runner->submitHistory($run, $maxInFlight, $maxRequests, $dry, $limit, $kinds, $staging);
                 }
             }
         } catch (\Throwable $e) {
@@ -91,14 +107,23 @@ class ClassifyHistoryCommand extends Command
         }
 
         if (! $dry && $run->c['processed'] > 0) {
-            IndicatorScope::bumpCacheVersion();
-            \App\Services\AiClassification\ModuleService::refreshCounts(); // números del módulo al día
+            if ($staging) {
+                // Efecto estimado para la pestaña "Resultados en staging" (lectura; no escribe job_offers)
+                $run->summary['impact'] = app(StagingApplier::class)->impact(true)['totals'];
+            } else {
+                IndicatorScope::bumpCacheVersion();
+                \App\Services\AiClassification\ModuleService::refreshCounts(); // números del módulo al día
+            }
         }
         $run->finish();
         $this->table(['Procesados', 'Heredados', 'Por regla', 'Respuestas', 'Tokens entrada', 'Tokens salida', 'Costo USD'],
             [[$run->c['processed'], $run->c['inherited'], $run->c['by_rule'], $run->c['calls'], $run->c['tokens_in'], $run->c['tokens_out'], round($run->c['cost_usd'], 4)]]);
         $this->line(json_encode($run->summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-        $this->line('Lotes en curso: ' . DB::table('ai_batches')->where('status', 'enviado')->count());
+        $inFlight = DB::table('ai_batches')->where('status', 'enviado');
+        if (BatchRunner::hasStagingColumn()) {
+            $inFlight->where('staging', $staging);
+        }
+        $this->line(($staging ? 'Lotes de staging en curso: ' : 'Lotes en curso: ') . $inFlight->count());
         foreach ($run->errors as $err) {
             $this->warn($err);
         }

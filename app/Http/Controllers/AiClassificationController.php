@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\AiClassification\ModuleService;
 use App\Services\AiClassification\Prompts;
+use App\Services\AiClassification\StagingReport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -129,6 +130,25 @@ class AiClassificationController extends Controller
         $this->attempt(fn () => $this->service->decideTrend($trend, $data['to'], $this->user($request)));
 
         return response()->json(['message' => 'Artículo marcado como ' . $data['to']]);
+    }
+
+    /* ---------------- resultados en staging (solo lectura) ---------------- */
+
+    public function staging(StagingReport $report)
+    {
+        return response()->json($report->overview());
+    }
+
+    public function stagingList(Request $request, StagingReport $report)
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(StagingReport::KINDS)],
+            'status' => ['nullable', Rule::in(['ti', 'no_ti', 'dudosa', 'relevante', 'ruido'])],
+            'search' => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1',
+        ]);
+
+        return response()->json($report->list($data['kind'], $data['status'] ?? null, $data['search'] ?? null, (int) ($data['page'] ?? 1)));
     }
 
     /** Errores de validación del servicio (RuntimeException) → 422 con el mensaje. */

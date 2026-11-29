@@ -927,6 +927,8 @@ Route::prefix('ai-classification')->middleware('permission:administrar')->group(
     Route::post('/review/offers/{offer}', [\App\Http\Controllers\AiClassificationController::class, 'decideOffer'])->whereNumber('offer');
     Route::get('/review/trends', [\App\Http\Controllers\AiClassificationController::class, 'trends']);
     Route::post('/review/trends/{trend}', [\App\Http\Controllers\AiClassificationController::class, 'decideTrend'])->whereNumber('trend');
+    Route::get('/staging', [\App\Http\Controllers\AiClassificationController::class, 'staging']);
+    Route::get('/staging/list', [\App\Http\Controllers\AiClassificationController::class, 'stagingList']);
 });
     Route::prefix('languages')->group(function () {
         Route::get('/', [LanguageController::class, 'index'])->name('languages.index')->middleware('permission:administrar');
