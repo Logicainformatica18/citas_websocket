@@ -647,7 +647,36 @@ Bloque 11 (histórico en STAGING local y cruce en producción, 2026-11-29; pasos
 - `ai:classify-history --staging --dry-run` (local, 5 s, prompt de ofertas v2): ofertas sin LinkedIn 292 192 pendientes
   → 123 493 títulos, 3 472 por descripción, 5 047 genéricas sin descripción, ~3 382 de segunda pasada estimada:
   **5,08 USD**; tendencias 59 701 a la IA (las 35 690 por regla ya están en staging): **2,32 USD**; LinkedIn 65 507 →
-  38 863 títulos: **1,48 USD**. Total **≈ 8,88 USD**. **Pendiente: `--submit` con la confirmación de la usuaria.**
+  38 863 títulos: **1,48 USD**. Total **≈ 8,88 USD**. Confirmado por la usuaria el 2026-11-29.
+- **Revisión de las exclusiones por palabra clave (pedido de la usuaria, solo staging)**: `--keyword-review` manda los
+  títulos de las ofertas `no_ti / keyword`, agrupados por clave, a la pasada por título con el mismo prompt. Resultado en
+  `ai_staging_keyword_review` (migración `2026_11_29_000002`, **solo local**): no cambia ninguna oferta, `ai:apply-staging`
+  no la usa y no se exporta. Sirve para decidir excepciones en "Exclusión por título". En la pestaña de staging, sección
+  "Excluidas por palabra clave que parecen de TI" (palabra clave, motivo, ofertas por título, primero las de más
+  ofertas). Estimado 1,01 USD (27 138 títulos de 60 752 ofertas) ≤ 2 USD → se envió con el histórico sin consultar.
+  Va al final, después de LinkedIn; el `--collect` la continúa si existe un lote `keyword` o un `ai_runs` con
+  `staging` y `keyword-review`.
+- **Envío real (2026-11-29)**, decisiones sin consulta:
+  - El primer `--submit` se quedó sin memoria (128 MB) al armar el JSONL: los comandos `ai:classify-history` y
+    `ai:apply-staging` suben `memory_limit` a 512 MB. El lote 6 quedó `fallido` (nunca se subió, 0 USD) y su `ai_runs`, en error.
+  - `--max-requests=500 --max-in-flight=3` (25 000 títulos por lote) para no pasar el límite de tokens en cola de la cuenta.
+  - Recogida cada 3 min con `--staging --collect` hasta `Lotes de staging en curso: 0` (lotes 7 a 23; unas 5 h en total).
+- **Resultado del histórico en staging** (prompt de ofertas v2, tendencias v1, gpt-4.1-mini):
+  - Títulos: 158 815 (88 083 TI, 64 329 no TI, 6 403 dudosos; 8 978 dependen de la descripción).
+  - Ofertas una por una: 18 436 (5 302 TI, 2 782 no TI, 2 172 dudosas por IA, 8 180 dudosas por regla "genérico sin descripción").
+  - Tendencias: 95 511 (10 201 relevantes, 82 003 ruido —35 690 por regla y 46 313 por IA—, 3 307 dudosas).
+  - `ai:apply-staging --dry-run` contra la copia local (4,5 s, 80 MB): de 357 699 ofertas pendientes, **224 754 TI,
+    116 425 no TI, 16 520 dudosas, 0 siguen pendientes**; tendencias 10 201 / 82 003 / 3 307, 0 pendientes; 0 sin
+    coincidencia. `job_offers` y `entity_trends` siguen intactos (todo `pendiente` salvo las 60 752 `no_ti / keyword`).
+  - Revisión manual: 16 520 ofertas dudosas (6 168 heredadas de títulos dudosos, 2 172 por IA una por una, 8 180 por la
+    regla) y 3 307 tendencias.
+  - Keywords: de 27 138 títulos excluidos, la IA ve **1 313 de TI (2 260 ofertas)**, 288 dudosos (452) y 25 537 no TI
+    (58 040). Patrones con más ofertas "TI": marketing (311), retail (227), clinical (193), manufactur (192), sales (171),
+    warehouse (141), electrical engineer (115). Casi todos son títulos técnicos con un área en el nombre ("Manager,
+    Business Intelligence - Retail", "Clinical Statistical Programmer", "Technical Account Manager", "Sales Engineer").
+    Pendiente de la usuaria: decidir excepciones.
+  - **Costo real: 9,50 USD** (títulos 5,57; ofertas una por una 0,61; tendencias 2,35; keywords 0,97). Estimado: 9,89.
+- Siguiente: exportar las 4 tablas (STAGING.md a6; 272 764 filas) y el cruce del lunes (sección b).
 
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**

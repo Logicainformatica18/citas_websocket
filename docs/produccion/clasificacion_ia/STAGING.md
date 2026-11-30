@@ -68,7 +68,7 @@ scrapers sobre esta copia.
    "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" -u root -p --single-transaction --no-tablespaces --set-gtid-purged=OFF --default-character-set=utf8mb4 --skip-triggers --result-file=staging_clasificacion_ia.sql observatorio ai_staging_prompt_versions ai_staging_title_results ai_staging_offer_results ai_staging_trend_results
    ```
    El archivo crea o reemplaza solo esas cuatro tablas (trae `DROP TABLE IF EXISTS` + `CREATE TABLE` + datos). En la prueba,
-   35 810 filas ocuparon 7,8 MB; con el histórico completo serán unas 230 mil filas (~30 MB).
+   35 810 filas ocuparon 7,8 MB; con el histórico completo son 272 764 filas (158 815 títulos, 18 436 ofertas, 95 511 tendencias, 2 prompts).
 
 ## b) El lunes, en local: respaldo nuevo de producción + prueba del cruce
 
