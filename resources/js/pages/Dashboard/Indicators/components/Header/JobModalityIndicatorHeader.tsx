@@ -5,6 +5,7 @@ import { router, usePage } from "@inertiajs/react";
 
 import ModalityMethodologyCard from "../Methodology/ModalityMethodologyCard";
 import { JobMarketStatusModal } from "../Header/JobMarketStatusModal";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 
 /* =========================================================
    Types
@@ -35,6 +36,7 @@ export function JobModalityIndicatorHeader({ meta, filters }: HeaderProps) {
   /* =====================================================
      Navegación Periodo
   ===================================================== */
+  const currentSemester = useCurrentSemester();
   const onChange = (params: { year?: number; period?: "s1" | "s2" }) => {
     router.get(
       "/dashboard/indicadores/modalidad-laboral",
@@ -115,7 +117,7 @@ export function JobModalityIndicatorHeader({ meta, filters }: HeaderProps) {
                     }
                     className="w-[120px] appearance-none bg-transparent px-4 py-2 text-sm font-semibold text-[#0A2540] cursor-pointer focus:outline-none"
                   >
-                    {[2025, 2026].map((y) => (
+                    {yearOptions(currentSemester, 2025).map((y) => (
                       <option key={y} value={y}>
                         {y}
                       </option>

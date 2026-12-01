@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { router, usePage } from "@inertiajs/react";
 import { WeightConfig } from  "./WeightConfigModal";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 
 interface HeaderProps {
     meta: {
@@ -29,6 +30,7 @@ export default function Header({
     const pageProps = usePage().props as any;
 const filters = pageProps?.filters ?? {};
 
+    const currentSemester = useCurrentSemester();
     const onChange = (params: { year?: number; period?: "s1" | "s2" }) => {
         router.get(
             "/dashboard/indicators/pe-alignment",
@@ -134,7 +136,7 @@ const filters = pageProps?.filters ?? {};
                                             focus:outline-none
                                         "
                                     >
-                                        {[ 2025, 2026].map((y) => (
+                                        {yearOptions(currentSemester, 2025).map((y) => (
                                             <option key={y} value={y}>
                                                 {y}
                                             </option>

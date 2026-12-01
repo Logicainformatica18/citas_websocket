@@ -839,8 +839,8 @@ public function getCourseRecommendation(int $courseId)
    private function resolveParams(Request $request): array
 {
     $careerId = (int) $request->get('career_id');
-    $year     = (int) $request->get('year', 2026);
-    $period   = $request->get('period', 's1');
+    $year     = \App\Support\CurrentSemester::year($request);
+    $period   = \App\Support\CurrentSemester::period($request);
 
     $quarter  = $period === 's1' ? 1 : 4;
 

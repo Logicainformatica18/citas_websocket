@@ -112,8 +112,8 @@ public function index(Request $request)
 {
     $rankingService = $this->rankingService();
 
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1') === 's2' ? 's2' : 's1';
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
     $search = $request->get('search');
 
     $careers = $request->filled('career')
@@ -194,8 +194,8 @@ protected function rankingService(): EntityRankingService
 
 public function trendsByTechnology(Request $request, int $marketEntityId)
 {
-    $year    = (int) $request->get('year', 2026);
-    $period  = $request->get('period', 's1');
+    $year    = \App\Support\CurrentSemester::year($request);
+    $period  = \App\Support\CurrentSemester::period($request);
 $semester = $period === 's1' ? 1 : 2;
     $perPage = min((int) $request->get('per_page', 10), 50);
 
@@ -240,8 +240,8 @@ private function getBaseContext(Request $request): array
     /* ==================================================
        AÑO / PERIODO
     ================================================== */
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
    $semester = $period === 's1' ? 1 : 2;
 
     /* ==================================================
@@ -300,8 +300,8 @@ private function getBaseContext(Request $request): array
 }
 public function reportsByTechnology(Request $request, int $marketEntityId)
 {
-    $year    = (int) $request->get('year', 2026);
-    $period  = $request->get('period', 's1');
+    $year    = \App\Support\CurrentSemester::year($request);
+    $period  = \App\Support\CurrentSemester::period($request);
    $semester = $period === 's1' ? 1 : 2;
 
     $perPage = min((int) $request->get('per_page', 10), 50);
@@ -503,7 +503,7 @@ public function jobsByLanguage(Request $request, int $languageId)
 public function weeklyScores(Request $request)
 {
     try {
-        $year = (int) $request->get('year', now()->year);
+        $year = \App\Support\CurrentSemester::year($request);
         $filter = $request->get('filter', 'weekly');
         $page = max(1, (int) $request->get('page', 1));
         $perPage = max(1, min((int) $request->get('per_page', 6), 20));
@@ -538,7 +538,7 @@ public function weeklyScores(Request $request)
 /* Export en streaming: ~450 tecnologías × 45 semanas sin agotar memoria */
 public function exportTechnologyEvolution(Request $request)
 {
-    $year = (int) $request->get('year', 2026);
+    $year = \App\Support\CurrentSemester::year($request);
     $filter = $request->get('filter', 'weekly');
     $filter = in_array($filter, EntityRankingService::WINDOW_TYPES, true) ? $filter : 'weekly';
 

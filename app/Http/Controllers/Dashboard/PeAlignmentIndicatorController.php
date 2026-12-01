@@ -27,8 +27,8 @@ class PeAlignmentIndicatorController extends Controller
     public function index(Request $request)
     {
         $careerId = (int) $request->get('career_id');
-        $year     = (int) $request->get('year', now()->year);
-        $period   = $request->get('period', 's1');
+        $year     = \App\Support\CurrentSemester::year($request);
+        $period   = \App\Support\CurrentSemester::period($request);
 
         [$laborWeight, $trendWeight] = $this->getWeights();
 
@@ -755,7 +755,7 @@ END AS trend_score
 public function analyzeCareerWithAI(Request $request)
 {
     $careerId = (int) $request->career_id;
-    $year     = (int) $request->year ?? now()->year;
+    $year     = \App\Support\CurrentSemester::year($request);
 
     if (!$careerId) {
         return response()->json([

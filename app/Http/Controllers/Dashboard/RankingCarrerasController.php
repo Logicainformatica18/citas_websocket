@@ -30,17 +30,9 @@ public function syncRoles(SyncCareerRolesService $service)
         /* ==================================================
            0. Parámetros base (MISMO PATRÓN ISIL)
         ================================================== */
-      $DEFAULT_YEAR = 2025;
-$DEFAULT_PERIOD = 's2';
-
-$year = (int) $request->get('year', $DEFAULT_YEAR);
-$period = $request->get('period', $DEFAULT_PERIOD);
-
-        $period = $request->get('period', 's2');
-
-        if (!in_array($period, ['s1', 's2'])) {
-            $period = 's2';
-        }
+        // Por defecto, el semestre actual en hora de Perú (antes abría fijo en 2025 s2)
+        $year = \App\Support\CurrentSemester::year($request);
+        $period = \App\Support\CurrentSemester::period($request);
 
         $range = $this->getPeriodRange($period, $year);
 

@@ -120,8 +120,8 @@ class JobDemandGeoIndicatorController extends Controller
         /* =====================================================
            1️⃣ Filtros
         ===================================================== */
-        $year     = (int) $request->input('year', 2026);
-        $period   = $request->input('period', 's1');
+        $year     = \App\Support\CurrentSemester::year($request);
+        $period   = \App\Support\CurrentSemester::period($request);
         $region   = $request->input('region');
         $country  = $request->input('country');
         $careerId = $request->input('career_id');
@@ -313,8 +313,8 @@ class JobDemandGeoIndicatorController extends Controller
 
     private function buildHeatmapData(Request $request, PerformanceTimer $timer)
     {
-        $year    = (int) $request->get('year', 2026);
-        $period  = $request->get('period', 's1');
+        $year    = \App\Support\CurrentSemester::year($request);
+        $period  = \App\Support\CurrentSemester::period($request);
         $region  = $request->get('region');
         $country = $request->get('country');
 

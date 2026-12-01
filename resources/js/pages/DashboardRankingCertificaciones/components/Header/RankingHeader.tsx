@@ -12,6 +12,7 @@ import { JobMarketStatusModal } from "./JobMarketStatusModal";
 import { RankingRefreshControl } from "@/components/ranking/RankingRefreshControl";
 import axios from "axios";
 import Swal from "sweetalert2";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 interface HeaderProps {
   meta: {
     year: number;
@@ -76,6 +77,7 @@ const runGapDiscovery = async () => {
   // 🔎 Log defensivo (puedes borrarlo luego)
   console.log("[HEADER CERTIFICATIONS] scrapingStatus:", scrapingStatus);
 
+  const currentSemester = useCurrentSemester();
   const onChange = (params: { year?: number; period?: "s1" | "s2" }) => {
     router.get(
       "/dashboard/ranking-certificaciones",
@@ -159,7 +161,7 @@ return (
             onChange={(e) => onChange({ year: Number(e.target.value) })}
             className="w-[100px] appearance-none bg-transparent px-3 py-2 text-sm font-semibold text-[#0A2540] cursor-pointer focus:outline-none"
           >
-            {[2025, 2026].map((y) => (
+            {yearOptions(currentSemester, 2025).map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
           </select>

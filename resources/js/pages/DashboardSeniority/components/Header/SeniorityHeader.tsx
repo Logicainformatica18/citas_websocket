@@ -12,6 +12,7 @@ import {
     Info,
     RefreshCcw,
 } from "lucide-react";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 
 interface HeaderProps {
     meta: {
@@ -34,6 +35,7 @@ const [openEvolutionMenu, setOpenEvolutionMenu] = useState(false);
     /* ===============================
        Cambio de filtros
     =============================== */
+    const currentSemester = useCurrentSemester();
     const onChange = (params: { year?: number; period?: "s1" | "s2" }) => {
         router.get(
             "/dashboard/indicators/seniority",
@@ -147,7 +149,7 @@ const [openEvolutionMenu, setOpenEvolutionMenu] = useState(false);
             onChange={(e) => onChange({ year: Number(e.target.value) })}
             className="w-[100px] appearance-none bg-transparent px-3 py-2 text-sm font-semibold text-[#0A2540] cursor-pointer focus:outline-none"
           >
-            {[2025, 2026].map((y) => (
+            {yearOptions(currentSemester, 2025).map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
           </select>

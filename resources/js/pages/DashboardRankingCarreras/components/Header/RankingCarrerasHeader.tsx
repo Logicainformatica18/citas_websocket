@@ -6,6 +6,7 @@ import {
     CheckCircle2,
 } from "lucide-react";
 import { router, usePage } from "@inertiajs/react";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 
 /* =====================================================
    Types
@@ -28,9 +29,10 @@ export function RankingCarrerasHeader({ meta }: HeaderProps) {
     /* =====================================================
        🛡️ NORMALIZACIÓN (ANTI-CRASH + REACTIVIDAD)
     ===================================================== */
+    const currentSemester = useCurrentSemester();
     const safeMeta = {
-        year: meta?.year ?? page?.filters?.year ?? new Date().getFullYear(),
-        period: meta?.period ?? page?.filters?.period ?? "s2",
+        year: meta?.year ?? page?.filters?.year ?? currentSemester.year,
+        period: meta?.period ?? page?.filters?.period ?? currentSemester.period,
         periodo_label: meta?.periodo_label ?? "",
         vacantes_analizadas: meta?.vacantes_analizadas ?? 0,
     };
@@ -118,7 +120,7 @@ export function RankingCarrerasHeader({ meta }: HeaderProps) {
                                         onChange={(e) => onChange({ year: Number(e.target.value) })}
                                         className="w-[120px] appearance-none bg-transparent px-4 py-2 text-sm font-semibold text-[#0A2540] cursor-pointer focus:outline-none dark:text-slate-100"
                                     >
-                                        {[ 2025, 2026].map((y) => (
+                                        {yearOptions(currentSemester, 2025).map((y) => (
                                             <option key={y} value={y}>
                                                 {y}
                                             </option>

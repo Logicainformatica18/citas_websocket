@@ -16,8 +16,8 @@ class JobModalityIndicatorController extends Controller
 {
    public function index(Request $request)
     {
-        $year   = (int) $request->get('year', 2026);
-        $period = $request->get('period', 's1');
+        $year   = \App\Support\CurrentSemester::year($request);
+        $period = \App\Support\CurrentSemester::period($request);
 
         $range = $this->getPeriodRange($year, $period);
 

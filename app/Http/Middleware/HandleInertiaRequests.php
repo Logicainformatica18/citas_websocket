@@ -60,6 +60,8 @@ public function share(Request $request): array
             ? \App\Models\Syllabus::pendingLink()->count()
             : 0,
         'sidebarOpen' => !$request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        // Semestre actual en hora de Perú: valor por defecto de año y semestre en los indicadores (App\Support\CurrentSemester)
+        'currentSemester' => \App\Support\CurrentSemester::toArray(),
     ];
 }
 

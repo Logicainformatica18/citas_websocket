@@ -748,6 +748,40 @@ Bloque 12 (nuevos indicadores: análisis, Computrabajo y fase 1 "Hallazgos por r
 - GLPI consolidado: 13 migraciones (se suma `2026_12_01_000001`) y paso 16-bis (`computrabajo:fill-details` de los
   últimos 45 días).
 
+Semestre por defecto en los indicadores (2026-12-01):
+- **Antes**, sin parámetros:
+  - Tecnologías, Lenguajes, Certificaciones, Nivel Profesional, Empresas, Demanda Ciudad, Modalidad y Alineación Cursos
+    (CCTC) abrían en **2026 Ene – Jun**, con el año fijo en el código.
+  - Tendencias Macro y Alineación Competencias (PE) abrían en el año actual, siempre en Ene – Jun.
+  - Ranking de carreras abría en **2025 Jul – Dic** (fijo).
+  - Solo el botón "Recalcular ranking" usaba el semestre actual.
+  - Los selectores ofrecían los años fijos [2025, 2026] (Demanda Ciudad, [2024, 2025, 2026]): en 2027 no habrían
+    mostrado el año nuevo.
+- **Ahora**, una sola fuente: `App\Support\CurrentSemester` (hora de Perú: enero-junio = s1 "Ene – Jun", julio-diciembre =
+  s2 "Jul – Dic").
+  - `year($request)` / `period($request)` respetan un año o semestre válido de la petición y, si no, dan el actual.
+    Reemplazaron las 63 lecturas con valor fijo de los 11 controladores de indicadores (páginas, modales, evolución y
+    exportes) y el valor por defecto del recálculo de rankings.
+  - Se comparte con el frontend como prop de Inertia `currentSemester` (`HandleInertiaRequests`). Lo leen
+    `resources/js/lib/semester.ts` (`useCurrentSemester`, `yearOptions`; el cálculo de respaldo con `Intl` y
+    America/Lima es el mismo), los encabezados de las 10 páginas con selector y los modales de evolución.
+  - Los años del selector van desde el primero de cada página hasta el año actual.
+  - Prueba `tests/Unit/CurrentSemesterTest.php`: bordes en hora de Perú, por ejemplo 2026-07-01 03:00 UTC = Ene – Jun.
+- **Verificado en el navegador**: las 11 páginas abren en 2026 Jul – Dic sin parámetros. Con `?year=2025&period=s1`
+  muestran ese periodo y lo mantienen en la URL. Sin errores de JavaScript.
+- **Propuesta, no aplicada: inicio de semestre.** Ofertas no excluidas en los primeros días:
+
+  | Semestre | Día 7 | Día 14 | Día 21 | Día 30 | Total |
+  |---|---:|---:|---:|---:|---:|
+  | 2025-s2 | 353 | 793 | 1 133 | 1 765 | 90 286 |
+  | 2026-s1 | 2 025 | 4 805 | 7 545 | 13 431 | 96 286 |
+  | 2026-s2 | 2 912 | 5 652 | 8 415 | 12 267 | 96 919 |
+
+  Recomendación: si la página se abre **sin año ni semestre** y el semestre actual tiene **menos de 5 000 ofertas TI**
+  (umbral leído de `indicator_facts`), abrir el semestre anterior, con un tope de 30 días: pasado el día 30 se abre
+  siempre el actual. Mostrar un aviso del tipo "Mostrando Jul – Dic 2026: Ene – Jun 2027 aún tiene pocos datos (N
+  ofertas)", con un botón para ver el semestre actual. Con los datos de 2026 la regla habría actuado unos 14 días.
+
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**
   (`course_language`): los 6 lenguajes nuevos solo los buscan Adzuna, Arbeitnow, Computrabajo, Jooble, Selecta y

@@ -12,6 +12,7 @@ import axios from "axios";
 import { RefreshCcw } from "lucide-react";
 import { JobMarketStatusModal } from "../Header/JobMarketStatusModal";
 import Swal from "sweetalert2";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 interface HeaderProps {
   meta: {
     year: number;
@@ -30,8 +31,9 @@ export default function JobDemandGeoHeader({ meta }: HeaderProps) {
 
   const [openMarketModal, setOpenMarketModal] = useState(false);
 
+  const currentSemester = useCurrentSemester();
   const activePeriod: "s1" | "s2" =
-    meta.period === "s1" || meta.period === "s2" ? meta.period : "s2";
+    meta.period === "s1" || meta.period === "s2" ? meta.period : currentSemester.period;
 
   const onChange = (params: { year?: number; period?: "s1" | "s2" }) => {
     router.get(
@@ -146,7 +148,7 @@ return (
                     }
                     className="w-[120px] appearance-none bg-transparent px-4 py-2 text-sm font-semibold text-[#0A2540] cursor-pointer focus:outline-none"
                   >
-                    {[2024, 2025, 2026].map((y) => (
+                    {yearOptions(currentSemester, 2024).map((y) => (
                       <option key={y} value={y}>
                         {y}
                       </option>

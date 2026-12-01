@@ -20,8 +20,8 @@ class CompanyIndicatorController extends Controller
 public function companyJobs(Request $request, $company)
 {
     $country = $request->get('country');
-    $year    = (int) $request->get('year', 2026);
-    $period  = $request->get('period', 's1');
+    $year    = \App\Support\CurrentSemester::year($request);
+    $period  = \App\Support\CurrentSemester::period($request);
 
     $range = $period === 's1'
         ? ['start' => "$year-01-01", 'end' => "$year-06-30"]
@@ -105,8 +105,8 @@ Log::info('MODAL PARAMS', [
         /* =========================================
            Defaults
         ========================================= */
-        $year    = (int) $request->get('year', 2026);
-        $period  = $request->get('period', 's1');
+        $year    = \App\Support\CurrentSemester::year($request);
+        $period  = \App\Support\CurrentSemester::period($request);
         $region  = $request->get('region'); // ya normalizada
         $country = $request->get('country');
         $perPage = (int) $request->get('per_page', 7);
@@ -235,8 +235,8 @@ $jobMarketStatus = JobMarketStatusBuilder::build([
     }
 public function evolutionCompanies(Request $request)
 {
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
     $filter = $request->get('filter', 'weekly'); // 'weekly', 'biweekly', 'monthly'
 
     $perPage = min((int) $request->get('per_page', 5), 20);
@@ -317,8 +317,8 @@ public function evolutionCompanies(Request $request)
 }
 public function exportEvolutionCompanies(Request $request)
 {
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
     $filter = $request->get('filter', 'weekly');
     $type   = $request->get('type', 'national'); // 🔥 clave
 

@@ -85,8 +85,8 @@ public function runDiscover(Request $request)
     ===================================================== */
 public function index(Request $request)
 {
-    $year   = (int) $request->get('year', now()->year);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
     $search = trim($request->get('search', ''));
 
     $range = $this->getPeriodRange($period, $year);

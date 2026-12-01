@@ -1,6 +1,7 @@
 import { Globe2, Calendar, Database, TrendingUp, RefreshCcw } from "lucide-react";
 import { router, usePage } from "@inertiajs/react";
 import { useState } from "react";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 
 interface HeaderProps {
   meta: {
@@ -19,6 +20,7 @@ export function MacroTrendsHeader({ meta }: HeaderProps) {
 const filters = pageProps?.filters ?? {};
   const [loading, setLoading] = useState(false);
 
+  const currentSemester = useCurrentSemester();
   const onChange = (params: { year?: number; period?: "s1" | "s2" }) => {
     router.get(
       route("dashboard.indicators.macro-trends"),
@@ -84,7 +86,7 @@ return (
             }
             className="rounded-xl border bg-white dark:bg-slate-800 dark:border-slate-600 px-4 py-2 text-sm font-medium shadow-md"
           >
-            {[2025, 2026].map((y) => (
+            {yearOptions(currentSemester, 2025).map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>

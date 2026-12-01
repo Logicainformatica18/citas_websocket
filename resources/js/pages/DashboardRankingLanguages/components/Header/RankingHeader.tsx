@@ -13,6 +13,7 @@ import { RankingRefreshControl } from "@/components/ranking/RankingRefreshContro
 import axios from "axios";
 import Swal from "sweetalert2";
 import { Sparkles } from "lucide-react";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 interface HeaderProps {
   meta: {
     year: number;
@@ -66,6 +67,7 @@ const runGapDiscovery = async () => {
   setRunningIA(false);
 };
 
+  const currentSemester = useCurrentSemester();
   const onChange = (params: { year?: number; period?: "s1" | "s2" }) => {
     router.get(
       route("dashboard.ranking.languages"),
@@ -151,7 +153,7 @@ const runGapDiscovery = async () => {
             focus:outline-none
             "
           >
-            {[2025, 2026].map((y) => (
+            {yearOptions(currentSemester, 2025).map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
           </select>

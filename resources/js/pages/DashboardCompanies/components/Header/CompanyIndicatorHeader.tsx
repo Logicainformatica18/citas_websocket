@@ -9,6 +9,7 @@ import {
     Building2,
     Info,
 } from "lucide-react";
+import { useCurrentSemester, yearOptions } from "@/lib/semester";
 
 interface HeaderProps {
     meta: {
@@ -29,6 +30,7 @@ export function CompanyIndicatorHeader({ meta, onOpenEvolution }: HeaderProps) {
 
     const vacantes = meta.vacantes_analizadas ?? 0;
 
+    const currentSemester = useCurrentSemester();
     const onChange = (params: { year?: number; period?: "s1" | "s2" }) => {
         router.get(
             "/dashboard/indicators/companies",
@@ -116,7 +118,7 @@ export function CompanyIndicatorHeader({ meta, onOpenEvolution }: HeaderProps) {
             onChange={(e) => onChange({ year: Number(e.target.value) })}
             className="w-[100px] px-3 py-2 text-sm font-semibold"
           >
-            {[2025, 2026].map((y) => (
+            {yearOptions(currentSemester, 2025).map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
           </select>

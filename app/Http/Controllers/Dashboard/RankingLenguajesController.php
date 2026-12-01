@@ -98,8 +98,8 @@ public function run(Request $request)
     ================================================== */
 //     public function reportsByLanguage(Request $request, int $marketEntityId)
 // {
-//     $year   = (int) $request->get('year', 2026);
-//     $period = $request->get('period', 's1');
+//     $year   = \App\Support\CurrentSemester::year($request);
+//     $period = \App\Support\CurrentSemester::period($request);
 //     $range  = $this->getPeriodRange($period, $year);
 
 //     $reports = DB::table('entity_trends')
@@ -140,8 +140,8 @@ public function index(Request $request, LanguageRankingService $rankingService)
         ? (is_array($career) ? $career : [$career])
         : [];
 
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1') === 's2' ? 's2' : 's1';
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
 
     $availableCareers = DB::table('careers')
         ->where('active', 1)
@@ -489,9 +489,9 @@ public function trendsByLanguage(
         50
     );
 
-    $year = (int) $request->get('year', 2026);
+    $year = \App\Support\CurrentSemester::year($request);
 
-    $period = $request->get('period', 's1');
+    $period = \App\Support\CurrentSemester::period($request);
 
     $semester =
         $period === 's1'
@@ -625,8 +625,8 @@ public function trendsByLanguage(
 
 private function getBaseContext(Request $request): array
 {
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
 
     try {
         $weights = Prueba::getActive('languages');
@@ -661,7 +661,7 @@ private function getBaseContext(Request $request): array
 public function weeklyScores(Request $request, LanguageRankingService $rankingService)
 {
     try {
-        $year = (int) $request->get('year', now()->year);
+        $year = \App\Support\CurrentSemester::year($request);
         $filter = $request->get('filter', 'weekly');
         $page = max(1, (int) $request->get('page', 1));
         $perPage = max(1, min((int) $request->get('per_page', 6), 20));
@@ -694,10 +694,7 @@ public function weeklyScores(Request $request, LanguageRankingService $rankingSe
 }
  public function exportEvolution(Request $request)
 {
-    $year = (int) $request->get(
-        'year',
-        2026
-    );
+    $year = \App\Support\CurrentSemester::year($request);
 
     $filter = $request->get(
         'filter',

@@ -59,8 +59,8 @@ private function buildGeneralData(array $range, int $offers): array
     ===================================================== */
    public function index(Request $request, JobMarketStatusBuilder $builder)
 {
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
 
     $careers = $request->filled('career')
         ? array_values(array_filter((array) $request->career))
@@ -201,8 +201,8 @@ END
     ===================================================== */
   public function distributionByCareer(Request $request)
 {
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
 
     $range = $this->getPeriodRange($period, $year);
 
@@ -267,8 +267,8 @@ END
     }
     public function modalityDistribution(Request $request)
 {
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
 
     $range = $this->getPeriodRange($period, $year);
 
@@ -293,7 +293,7 @@ END
 
 public function evolution(Request $request)
 {
-    $year    = (int) $request->get('year', 2026);
+    $year    = \App\Support\CurrentSemester::year($request);
     $filter  = $request->get('filter', 'weekly'); // 'weekly', 'biweekly', 'monthly'
 
     // 🎯 CAPTURAMOS EL FILTRO DE CARRERA (Botones superiores). Si no viene, es 'global'
@@ -409,8 +409,8 @@ public function evolution(Request $request)
 public function exportEvolution(Request $request)
 {
     // 1. Recibimos los parámetros dinámicos que el frontend demostró enviar
-    $year       = (int) $request->get('year', date('Y'));
-    $period     = $request->get('period', 's1');
+    $year       = \App\Support\CurrentSemester::year($request);
+    $period     = \App\Support\CurrentSemester::period($request);
     $filter     = $request->get('filter', 'weekly');
 
     // 🔥 AQUÍ ESTÁ LA CORRECCIÓN: Capturamos el career_slug ('global' o el slug de la carrera)
@@ -428,8 +428,8 @@ public function exportEvolution(Request $request)
 public function evolutionCareers(Request $request)
 {
     // 1️⃣ Capturamos los filtros que vienen del Frontend (con fallbacks seguros)
-    $year   = (int) $request->get('year', date('Y'));
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
     $filter = $request->get('filter', 'weekly'); // 'weekly', 'biweekly', 'monthly'
 
     // 2️⃣ Obtenemos los límites del semestre para filtrar la caché
@@ -474,8 +474,8 @@ public function evolutionCareers(Request $request)
 }
 public function exportEvolutionCareers(Request $request)
 {
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1');
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
 
     return Excel::download(
         new SeniorityEvolutionCareerExport($year, $period),

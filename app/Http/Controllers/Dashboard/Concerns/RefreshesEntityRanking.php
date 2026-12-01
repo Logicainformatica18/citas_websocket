@@ -37,8 +37,8 @@ trait RefreshesEntityRanking
         }
 
         // Sin parámetros: el semestre actual.
-        $year = (int) ($data['year'] ?? now()->year);
-        $period = $data['period'] ?? (now()->month <= 6 ? 's1' : 's2');
+        $year = (int) ($data['year'] ?? \App\Support\CurrentSemester::current()['year']);
+        $period = $data['period'] ?? \App\Support\CurrentSemester::current()['period'];
 
         $service->markQueued();
         RefreshEntityRankingJob::dispatch($service->type(), $year, $period);

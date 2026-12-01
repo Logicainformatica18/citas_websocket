@@ -112,8 +112,8 @@ public function index(Request $request)
 {
     $rankingService = $this->rankingService();
 
-    $year   = (int) $request->get('year', 2026);
-    $period = $request->get('period', 's1') === 's2' ? 's2' : 's1';
+    $year   = \App\Support\CurrentSemester::year($request);
+    $period = \App\Support\CurrentSemester::period($request);
     $search = $request->get('search');
     $areas  = array_values(array_filter((array) $request->get('area', [])));
 
@@ -263,15 +263,9 @@ public function trendDetail(
     int $marketEntityId
 ) {
 
-    $year = (int) $request->get(
-        'year',
-        now()->year
-    );
+    $year = \App\Support\CurrentSemester::year($request);
 
-    $period = $request->get(
-        'period',
-        's1'
-    );
+    $period = \App\Support\CurrentSemester::period($request);
 
     $semester =
         $period === 's1'
@@ -443,7 +437,7 @@ public function trendDetail(
 public function weeklyScores(Request $request)
 {
     try {
-        $year = (int) $request->get('year', now()->year);
+        $year = \App\Support\CurrentSemester::year($request);
         $filter = $request->get('filter', 'weekly');
         $page = max(1, (int) $request->get('page', 1));
         $perPage = max(1, min((int) $request->get('per_page', 6), 20));
@@ -478,7 +472,7 @@ public function weeklyScores(Request $request)
 /* Export en streaming (memoria constante) */
 public function exportEvolution(Request $request)
 {
-    $year = (int) $request->get('year', 2026);
+    $year = \App\Support\CurrentSemester::year($request);
     $filter = $request->get('filter', 'weekly');
     $filter = in_array($filter, EntityRankingService::WINDOW_TYPES, true) ? $filter : 'weekly';
 

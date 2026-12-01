@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { computeCurrentSemester } from "@/lib/semester";
 
 export function SeniorityEvolutionModal({ open, onClose }) {
   const { meta, filters } = usePage().props as any;
@@ -56,8 +57,9 @@ export function SeniorityEvolutionModal({ open, onClose }) {
   ========================= */
   const downloadExcel = () => {
     // Generamos las variables resolviendo los fallbacks por si meta viene vacío
-    const dynamicYear = meta?.year ? meta.year.toString() : new Date().getFullYear().toString();
-    const dynamicPeriod = meta?.period || "s1";
+    const fallback = computeCurrentSemester(); // mismo cálculo que el backend (hora de Perú)
+    const dynamicYear = meta?.year ? meta.year.toString() : fallback.year.toString();
+    const dynamicPeriod = meta?.period || fallback.period;
 
     const params = new URLSearchParams({
       year: dynamicYear,
@@ -72,8 +74,9 @@ export function SeniorityEvolutionModal({ open, onClose }) {
   };
 
   const downloadByCareer = () => {
-    const dynamicYear = meta?.year ? meta.year.toString() : new Date().getFullYear().toString();
-    const dynamicPeriod = meta?.period || "s1";
+    const fallback = computeCurrentSemester(); // mismo cálculo que el backend (hora de Perú)
+    const dynamicYear = meta?.year ? meta.year.toString() : fallback.year.toString();
+    const dynamicPeriod = meta?.period || fallback.period;
 
     const params = new URLSearchParams({
       year: dynamicYear,

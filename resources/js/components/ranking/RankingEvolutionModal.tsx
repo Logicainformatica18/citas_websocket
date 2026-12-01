@@ -15,6 +15,7 @@ import {
   Calendar,
   Download,
 } from "lucide-react";
+import { computeCurrentSemester } from "@/lib/semester";
 
 /**
  * Modal "Evolución" compartido por los rankings (Lenguajes, Tecnologías, …).
@@ -49,15 +50,16 @@ export function RankingEvolutionModal({
   ==================================================
   */
 
-  const currentDate = new Date();
+  // Respaldo: hoy en hora de Perú, con el mismo cálculo que el backend (lib/semester)
+  const today = computeCurrentSemester();
 
   const year =
     meta?.year ||
-    currentDate.getFullYear();
+    today.year;
 
   const month =
     meta?.month ||
-    currentDate.getMonth() + 1;
+    Number(today.today.slice(5, 7));
 
   /*
   ==================================================
