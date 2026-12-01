@@ -4,12 +4,13 @@ import { Head, usePage } from "@inertiajs/react";
 import axios from "axios";
 import Swal from "sweetalert2";
 import { useState } from "react";
-import { BrainCircuit, ClipboardCheck, Clock, Database, FileText, FlaskConical, LayoutDashboard, Power } from "lucide-react";
+import { BrainCircuit, Briefcase, ClipboardCheck, Clock, Database, FileText, FlaskConical, LayoutDashboard, Power } from "lucide-react";
 import SummaryPanel from "./SummaryPanel";
 import PromptsPanel from "./PromptsPanel";
 import TestsPanel from "./TestsPanel";
 import ReviewPanel from "./ReviewPanel";
 import StagingPanel from "./StagingPanel";
+import RolesPanel from "./RolesPanel";
 import TechnicalDetails from "./TechnicalDetails";
 import { type Prompt } from "./shared";
 import { Info } from "./ui";
@@ -22,6 +23,7 @@ const TABS = [
     ["tests", "Probar versión", FlaskConical],
     ["review", "Revisión manual", ClipboardCheck],
     ["staging", "Resultados en staging", Database],
+    ["roles", "Catálogo de roles", Briefcase],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -129,6 +131,7 @@ export default function AiClassificationIndex() {
                 {tab === "tests" && <TestsPanel prompts={prompts} models={props.models} tests={tests} onTests={setTests} onPrompts={setPrompts} />}
                 {tab === "review" && <ReviewPanel key={reviewKind} initialKind={reviewKind} />}
                 {tab === "staging" && <StagingPanel />}
+                {tab === "roles" && <RolesPanel />}
                 <TechnicalDetails summary={summary} prompts={prompts} tests={tests} />
             </main>
         </AppLayout>

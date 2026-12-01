@@ -929,6 +929,11 @@ Route::prefix('ai-classification')->middleware('permission:administrar')->group(
     Route::post('/review/trends/{trend}', [\App\Http\Controllers\AiClassificationController::class, 'decideTrend'])->whereNumber('trend');
     Route::get('/staging', [\App\Http\Controllers\AiClassificationController::class, 'staging']);
     Route::get('/staging/list', [\App\Http\Controllers\AiClassificationController::class, 'stagingList']);
+    // Catálogo de roles (Bloque 12): lista, Excel de revisión y costo estimado
+    Route::get('/roles', [\App\Http\Controllers\JobRoleCatalogController::class, 'index']);
+    Route::get('/roles/excel', [\App\Http\Controllers\JobRoleCatalogController::class, 'download'])->name('ai_classification.roles_excel');
+    Route::post('/roles/excel/preview', [\App\Http\Controllers\JobRoleCatalogController::class, 'preview'])->middleware('throttle:20,1');
+    Route::post('/roles/excel/apply', [\App\Http\Controllers\JobRoleCatalogController::class, 'apply'])->middleware('throttle:10,1');
 });
     Route::prefix('languages')->group(function () {
         Route::get('/', [LanguageController::class, 'index'])->name('languages.index')->middleware('permission:administrar');

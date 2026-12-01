@@ -252,12 +252,13 @@ class ComputrabajoByCertificationsCommand extends Command
                                 "https://{$code}.computrabajo.com{$href}"
                             );
 
-                            if (! $byTitle) {
-                                $known = JobOffer::where('source', 'Computrabajo')->where('url', $urlJob)->first();
-                                $detailText = $known ? $known->description : ComputrabajoHelper::fetchDescription($urlJob);
-                                if (! OfferEntityLinker::for('certifications')->confirmsEntity($entityId, $title, $detailText)) {
-                                    return;
-                                }
+                            // Una oferta NUEVA siempre descarga su detalle (descripción, requerimientos y funciones se
+                            // guardan); las existentes no se vuelven a descargar.
+                            $known = JobOffer::where('source', 'Computrabajo')->where('url', $urlJob)->first();
+                            $detail = $known ? null : ComputrabajoHelper::fetchDetail($urlJob);
+                            $detailText = $known ? $known->description : $detail['description'];
+                            if (! $byTitle && ! OfferEntityLinker::for('certifications')->confirmsEntity($entityId, $title, $detailText)) {
+                                return;
                             }
 
                             $city = $this->extractCityFromUrl(
@@ -374,8 +375,8 @@ class ComputrabajoByCertificationsCommand extends Command
 
                                 'currency' =>
                                     $currency,
-                                'description' =>
-                                    $detailText,
+
+                                ...ComputrabajoHelper::detailColumns($detail),
 
                                 'published_at' =>
                                     now(),

@@ -17,6 +17,11 @@ ejecución de `entities:exclude-associations` (fecha de confianza 2026-11-23 15:
 4. Clasificación con IA: estado único de la oferta (`job_offers.ti_status`) y de los reportes de tendencia
    (`entity_trends.relevance_status`), comandos `ai:*` y el módulo "Clasificación con IA". Se retiran
    `trends:discover-languages/-technologies/-methodologies`.
+5. Computrabajo guarda la descripción, los requerimientos y las funciones de cada oferta nueva (antes el detalle
+   respondía 403 y su estructura había cambiado: no se guardaba nada) y un comando completa las ofertas que siguen
+   publicadas (paso 16-bis).
+6. Catálogo de roles del mercado TI (`job_roles`) para el indicador "Hallazgos por rol", revisable en Excel desde el
+   módulo "Clasificación con IA" → "Catálogo de roles" (Bloque 12).
 
 Mismos pasos en **QA** y luego en **PROD**. Anotar los tiempos en QA.
 
@@ -65,13 +70,13 @@ Mismos pasos en **QA** y luego en **PROD**. Anotar los tiempos en QA.
 
 ### Migraciones
 
-4. Revisar (solo lectura): deben figurar como **Pending** las 12 del paso 5, además de las antiguas que no se ejecutan.
+4. Revisar (solo lectura): deben figurar como **Pending** las 13 del paso 5, además de las antiguas que no se ejecutan.
    ```sh
    php artisan migrate:status
    ```
-5. Ejecutar SOLO estas 12 migraciones, en un único comando (prueba: **5 min 43 s** las 10 primeras + **59 s** la 11.ª + < 1 s la 12.ª):
+5. Ejecutar SOLO estas 13 migraciones, en un único comando (prueba: **5 min 43 s** las 10 primeras + **59 s** la 11.ª + < 1 s la 12.ª y la 13.ª):
    ```sh
-   php artisan migrate --path=database/migrations/2026_11_17_000001_add_functions_to_job_offers_table.php --path=database/migrations/2026_11_17_000002_add_functions_origin_to_job_offers_table.php --path=database/migrations/2026_11_23_000001_create_job_title_exclusions.php --path=database/migrations/2026_11_24_000001_add_indicator_indexes_to_job_offers.php --path=database/migrations/2026_11_25_000001_create_indicator_facts.php --path=database/migrations/2026_11_25_000002_add_mentions_to_job_offer_alignment.php --path=database/migrations/2026_11_25_000003_add_filter_indexes_to_job_offers.php --path=database/migrations/2026_11_25_000004_add_ti_status_to_job_offers.php --path=database/migrations/2026_11_25_000005_add_relevance_to_entity_trends.php --path=database/migrations/2026_11_25_000006_create_ai_classification_tables.php --path=database/migrations/2026_11_26_000001_add_status_origin_indexes.php --path=database/migrations/2026_11_29_000001_create_ai_staging_tables.php --force
+   php artisan migrate --path=database/migrations/2026_11_17_000001_add_functions_to_job_offers_table.php --path=database/migrations/2026_11_17_000002_add_functions_origin_to_job_offers_table.php --path=database/migrations/2026_11_23_000001_create_job_title_exclusions.php --path=database/migrations/2026_11_24_000001_add_indicator_indexes_to_job_offers.php --path=database/migrations/2026_11_25_000001_create_indicator_facts.php --path=database/migrations/2026_11_25_000002_add_mentions_to_job_offer_alignment.php --path=database/migrations/2026_11_25_000003_add_filter_indexes_to_job_offers.php --path=database/migrations/2026_11_25_000004_add_ti_status_to_job_offers.php --path=database/migrations/2026_11_25_000005_add_relevance_to_entity_trends.php --path=database/migrations/2026_11_25_000006_create_ai_classification_tables.php --path=database/migrations/2026_11_26_000001_add_status_origin_indexes.php --path=database/migrations/2026_11_29_000001_create_ai_staging_tables.php --path=database/migrations/2026_12_01_000001_create_job_roles_tables.php --force
    ```
 
    | Migración | Qué hace | Prueba |
@@ -88,9 +93,10 @@ Mismos pasos en **QA** y luego en **PROD**. Anotar los tiempos en QA.
    | `2026_11_25_000006_create_ai_classification_tables` | 9 tablas `ai_*`, prompts v1 activos, configuración | < 1 s |
    | `2026_11_26_000001_add_status_origin_indexes` | 2 índices para contar por estado y origen (página del módulo); en línea, no bloquea | 59 s |
    | `2026_11_29_000001_create_ai_staging_tables` | 4 tablas `ai_staging_*` (resultados del histórico clasificado en local) y 2 columnas chicas en `ai_batches` / `ai_classification_settings` | < 1 s |
+   | `2026_12_01_000001_create_job_roles_tables` | `job_roles` (catálogo de roles, carga la propuesta inicial de 93 roles si está vacío) y `job_role_changes` (historial de la revisión) | < 1 s |
 
    Idempotentes: si se ejecuta dos veces, la segunda dice "Nothing to migrate" (prueba: 3 s). Al terminar,
-   `migrate:status` debe mostrar las 12 como **Ran**.
+   `migrate:status` debe mostrar las 13 como **Ran**.
 
 ### Caché y colas
 
@@ -181,6 +187,15 @@ Mismos pasos en **QA** y luego en **PROD**. Anotar los tiempos en QA.
     `job-offers:apply-title-exclusions`, `ai:classify-history --collect`, `ai:classify`, los tres `ranking:refresh-*` e
     `indicators:refresh-all`.
 
+16-bis. **Computrabajo: completar el detalle de las ofertas que siguen publicadas.** Una oferta de Computrabajo sigue en
+    línea unas 4 a 6 semanas; las más antiguas ya no tienen detalle y no se pueden recuperar. Primero en seco, después de
+    verdad (≈ 1,5 s por oferta, con pausa para no saturar el sitio; solo llena columnas vacías, nunca pisa nada):
+    ```sh
+    php artisan computrabajo:fill-details --since=<hoy menos 45 días, AAAA-MM-DD> --limit=50 --dry-run
+    php artisan computrabajo:fill-details --since=<hoy menos 45 días, AAAA-MM-DD> --limit=5000
+    ```
+    Las ofertas nuevas ya guardan su detalle con `jobs:run-all` (no hace falta repetir este paso).
+
 ### Crons a quitar (crontab o panel de tareas)
 
 - `languages:take-snapshot`, `technologies:take-snapshot`, `certifications:take-snapshot` y sus `*:backfill-all`.
@@ -223,7 +238,7 @@ IA; las decisiones tomadas no cambian.
 
 - Desplegar el código anterior y revertir las migraciones de la más nueva a la más vieja, siempre con `--path`:
   ```sh
-  php artisan migrate:rollback --path=database/migrations/2026_11_29_000001_create_ai_staging_tables.php --path=database/migrations/2026_11_26_000001_add_status_origin_indexes.php --path=database/migrations/2026_11_25_000006_create_ai_classification_tables.php --path=database/migrations/2026_11_25_000005_add_relevance_to_entity_trends.php --path=database/migrations/2026_11_25_000004_add_ti_status_to_job_offers.php --force
+  php artisan migrate:rollback --path=database/migrations/2026_12_01_000001_create_job_roles_tables.php --path=database/migrations/2026_11_29_000001_create_ai_staging_tables.php --path=database/migrations/2026_11_26_000001_add_status_origin_indexes.php --path=database/migrations/2026_11_25_000006_create_ai_classification_tables.php --path=database/migrations/2026_11_25_000005_add_relevance_to_entity_trends.php --path=database/migrations/2026_11_25_000004_add_ti_status_to_job_offers.php --force
   ```
   (devuelve visibles los índices `*_excl` que usa el código anterior). Las demás, una por una con
   `php artisan migrate:rollback --path=database/migrations/<archivo> --force` o con el SQL de
@@ -232,4 +247,4 @@ IA; las decisiones tomadas no cambian.
 - Solo la exclusión por título: `php artisan job-offers:apply-title-exclusions --clear` y los tres `ranking:refresh-*`.
 - Solo el detector: `php artisan entities:exclusions --disable` y los tres `ranking:refresh-*`.
 
-Detalle técnico: `docs/produccion/PLAN_RANKINGS.md` (Bloques 6 a 11).
+Detalle técnico: `docs/produccion/PLAN_RANKINGS.md` (Bloques 6 a 12).

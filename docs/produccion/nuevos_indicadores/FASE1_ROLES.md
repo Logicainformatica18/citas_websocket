@@ -1,0 +1,232 @@
+# Fase 1 — Hallazgos por rol: catálogo de roles (listo para revisión)
+
+Fecha: 2026-12-01. Contexto y decisiones: `ANALISIS.md` (sección 11) y `PLAN_RANKINGS.md` (Bloque 12).
+
+**Estado:** el catálogo está creado y listo para que lo revise el área usuaria. **Todavía no se asignó ningún rol a las
+ofertas**: esa asignación con IA (≈ 3,8 USD el histórico) espera la revisión del catálogo y la confirmación del costo.
+
+---
+
+## 1. Qué se hizo
+
+| Pieza | Dónde |
+|---|---|
+| Tablas `job_roles` (catálogo) y `job_role_changes` (historial de la revisión) | Migración `2026_12_01_000001_create_job_roles_tables.php` (idempotente, `--path`). Carga la propuesta solo si el catálogo está vacío |
+| Propuesta inicial: 93 roles en español, con carrera principal, secundaria, qué hace, títulos de ejemplo y por qué esa carrera | `database/data/job_roles/catalogo_v1.json` |
+| Revisión en Excel (descargar → revisar → cargar → ver cambios → aplicar) | Módulo "Clasificación con IA" → pestaña **"Catálogo de roles"** |
+| Comando de consola: resumen, Excel, costo estimado | `php artisan roles:catalog [--export= | --import= [--apply] | --estimate]` |
+| Borrador del prompt de asignación (título → rol + nivel) | `database/data/ai_prompts/roles_v1.txt` (en la fase siguiente pasa a `ai_prompts` con versiones) |
+
+Los 54 roles de `tech_positions` se usaron solo como punto de partida (cada rol nuevo guarda de qué `tech_positions`
+salió). `tech_positions` y sus tablas no se tocaron.
+
+## 2. Catálogo propuesto
+
+**93 roles:** 81 con carrera ISIL, 9 de "Oportunidad emergente" y 3 transversales.
+
+Tipos:
+
+- **Con carrera ISIL:** tiene carrera principal y, si corresponde, una secundaria.
+- **Oportunidad emergente:** ninguna carrera ISIL lo cubre. Lleva solo una carrera "afín", que sirve para medir cuánto
+  se superpone con las carreras actuales.
+- **Transversal:** lo ejerce cualquier perfil TI (instructor, practicante sin especialidad, redactor técnico). No
+  cuenta como emergente.
+
+| Carrera principal | Roles | Rol (carrera secundaria o afín) |
+|---|---:|---|
+| Desarrollo de Software | 15 | Desarrollador Backend (Sistemas de Información) · Desarrollador Frontend (Tecnologías de Información) · Desarrollador Full Stack (Sistemas de Información) · Desarrollador Móvil (Sistemas de Información) · Desarrollador Web (Sistemas de Información) · Ingeniero / Desarrollador de Software (Ingeniería de Sistemas) · Analista Programador (Sistemas de Información) · Arquitecto de Software (Ingeniería de Sistemas) · Líder Técnico (Tech Lead) (Tecnologías de Información) · Gerente / Jefe de Desarrollo de Software (Ingeniería de Sistemas) · Desarrollador RPA y Low-code (Sistemas de Información) · Ingeniero de Integración y APIs (Arquitectura de Datos) · Desarrollador de Sistemas Legados (Sistemas de Información) · Analista de QA y Pruebas (Computación en la Nube) · Ingeniero de Automatización de Pruebas (QA Automation) (Computación en la Nube) |
+| Arquitectura de Datos | 7 | Desarrollador de Base de Datos (SQL / PL-SQL) (Sistemas de Información) · Analista / Desarrollador de BI (Tecnologías de Información) · Ingeniero de Datos (Ciencia de Datos e IA) · Analytics Engineer (Ciencia de Datos e IA) · Arquitecto de Datos (Computación en la Nube) · Administrador de Bases de Datos (DBA) (Sistemas de Información) · Analista de Gobierno y Calidad de Datos (Ciencia de Datos e IA) |
+| Ciencia de Datos e IA | 7 | Analista de Datos (Arquitectura de Datos) · Científico de Datos (Arquitectura de Datos) · Ingeniero de Machine Learning (Desarrollo de Software) · Ingeniero de IA Aplicada (IA generativa y agentes) (Desarrollo de Software) · Arquitecto de IA (Ingeniería de Sistemas) · Ingeniero de MLOps (Computación en la Nube) · Investigador en IA |
+| Computación en la Nube | 6 | Ingeniero DevOps (Desarrollo de Software) · Ingeniero de Confiabilidad (SRE) (Desarrollo de Software) · Ingeniero de Plataforma (Kubernetes) (Desarrollo de Software) · Ingeniero Cloud (Ingeniería de Sistemas) · Arquitecto Cloud (Ingeniería de Sistemas) · Ingeniero de Infraestructura TI (Redes y Comunicaciones) |
+| Ciberseguridad | 12 | Ingeniero DevSecOps / Seguridad de Aplicaciones (Computación en la Nube) · Ingeniero de Seguridad de Redes (Redes y Comunicaciones) · Analista SOC (Redes y Comunicaciones) · Analista de Ciberseguridad (Ingeniería de Sistemas) · Ingeniero de Ciberseguridad (Computación en la Nube) · Pentester / Hacker Ético · Especialista en Respuesta a Incidentes y Forense · Arquitecto de Seguridad (Ingeniería de Sistemas) · Especialista en Identidades y Accesos (IAM) (Ingeniería de Sistemas) · Analista de Riesgos, Cumplimiento y Auditoría TI (GRC) (Ingeniería de Sistemas) · Ingeniero de Seguridad Cloud (Computación en la Nube) · Gerente / Jefe de Seguridad de la Información (CISO) (Ingeniería de Sistemas) |
+| Redes y Comunicaciones | 7 | Administrador de Sistemas (Linux / Windows) (Computación en la Nube) · Ingeniero de Redes (Computación en la Nube) · Administrador / Analista de Redes (Ingeniería de Sistemas) · Analista NOC (monitoreo de red) (Ingeniería de Sistemas) · Arquitecto de Redes (Computación en la Nube) · Ingeniero de Telecomunicaciones (RF, fibra, 5G) · Técnico de Campo y Cableado (Redes y TI) (Ingeniería de Sistemas) |
+| Sistemas de Información | 10 | Desarrollador ERP / CRM (Desarrollo de Software) · Analista de Sistemas (Ingeniería de Sistemas) · Analista Funcional (Desarrollo de Software) · Analista de Negocio TI (Ingeniería de Sistemas) · Consultor ERP (Ingeniería de Sistemas) · Consultor / Administrador CRM (Desarrollo de Software) · Consultor de TI (Ingeniería de Sistemas) · Analista de Procesos (BPM) (Ingeniería de Sistemas) · Jefe de Proyectos TI (Ingeniería de Sistemas) · Especialista de Implementación de Software (Desarrollo de Software) |
+| Ingeniería de Sistemas | 11 | Operador de Sistemas / Centro de Datos (Redes y Comunicaciones) · Técnico de Soporte / Mesa de Ayuda (Tecnologías de Información) · Ingeniero de Soporte TI (2.º y 3.er nivel) (Sistemas de Información) · Gestor de Servicios TI (ITSM) (Sistemas de Información) · Administrador de Plataformas Empresariales (Sistemas de Información) · Gerente / Jefe de TI (CIO, CTO) (Sistemas de Información) · Arquitecto Empresarial (Arquitectura de Datos) · Arquitecto de Soluciones (Computación en la Nube) · Ingeniero de Soluciones (Solutions Engineer) (Sistemas de Información) · Ingeniero de Sistemas (generalista) (Tecnologías de Información) · Especialista en Transformación Digital (Sistemas de Información) |
+| Tecnologías de Información | 6 | Product Owner (Sistemas de Información) · Product Manager Técnico / Digital (Sistemas de Información) · Scrum Master / Agile Coach (Desarrollo de Software) · Diseñador UX/UI y de Producto Digital (Desarrollo de Software) · Investigador UX · Ingeniero IoT (Desarrollo de Software) |
+| Oportunidad emergente | 9 | Desarrollador de Videojuegos y Realidad Extendida (Desarrollo de Software) · Desarrollador Blockchain (Desarrollo de Software) · Ingeniero de Software Embebido y Firmware (Desarrollo de Software) · Ingeniero de Automatización Industrial, Control y Robótica (Desarrollo de Software) · Ingeniero de Hardware y Diseño Electrónico (Redes y Comunicaciones) · Ingeniero de Computación Cuántica (Ciencia de Datos e IA) · Entrenador / Evaluador de Modelos de IA (Ciencia de Datos e IA) · Analista / Desarrollador GIS (Arquitectura de Datos) · Bioinformático / Datos de Salud (Ciencia de Datos e IA) |
+| Transversal | 3 | Redactor Técnico / Documentación (Desarrollo de Software) · Instructor / Docente de TI · Practicante / Trainee TI (sin especialidad) |
+
+### Criterios del mapeo (para la revisión)
+
+- **Ingeniería de Sistemas** (competencias IS1 arquitecturas y plataformas TI, IS3 gestión de servicios TI, IS4
+  gobierno TI, IS6 tecnologías emergentes) queda como carrera principal de:
+  - los roles de **gestión, arquitectura y servicios TI**: gerente de TI, arquitecto empresarial, arquitecto de
+    soluciones, ingeniero de soluciones, transformación digital;
+  - **soporte**: mesa de ayuda, soporte de 2.º y 3.er nivel, ITSM, operación de centro de datos;
+  - **plataformas empresariales**;
+  - el **ingeniero de sistemas generalista**.
+- **Tecnologías de Información** (TI2 Business Intelligence, TI3 investigación de usuarios, TI5 desarrollo centrado en
+  el usuario, TI7 integración Cloud/IA/IoT, TI8 liderazgo ágil) queda como principal de los roles de **producto,
+  agilidad y experiencia de usuario**: Product Owner, Product Manager técnico, Scrum Master, UX/UI, investigación UX,
+  y de **IoT**.
+  - Por eso UX/UI **no** es emergente, aunque el piloto lo había dejado sin carrera.
+- **Cambios respecto de `tech_positions`:**
+
+  | Rol | Antes | Ahora | Motivo |
+  |---|---|---|---|
+  | Solutions Architect, Enterprise Architect | Arquitectura de Datos | Ingeniería de Sistemas | IS1 |
+  | Infrastructure Engineer | Tecnologías de Información | Computación en la Nube | CN2 |
+  | Systems Administrator | Tecnologías de Información | Redes y Comunicaciones | R4 |
+  | IT Support | Tecnologías de Información | Ingeniería de Sistemas | IS3; Tecnologías de Información no tiene una competencia de soporte |
+
+- **Roles emergentes propuestos:**
+  - videojuegos y realidad extendida;
+  - blockchain;
+  - software embebido y firmware;
+  - automatización industrial, control y robótica;
+  - hardware y diseño electrónico;
+  - computación cuántica;
+  - entrenador o evaluador de modelos de IA;
+  - GIS;
+  - bioinformática y datos de salud.
+- **Roles nuevos que conviene vigilar** (tienen carrera, pero las mallas los cubren solo en parte): Ingeniero de IA
+  Aplicada (IA generativa y agentes) y Arquitecto de IA.
+- Los títulos **genéricos dudosos** (Business Analyst, Product Manager sin contexto TI) no entran al indicador hasta
+  que se revisen (decisión 8). El catálogo tiene "Analista de Negocio TI" y "Product Manager Técnico" solo para los
+  casos en que el título o la oferta indican tecnología.
+
+## 3. Cómo revisarlo (área usuaria)
+
+1. Módulo **Datos → Clasificación con IA → "Catálogo de roles"** → **"Descargar Excel para revisar"**.
+2. En la hoja "Roles":
+   - cambia la carrera principal o la secundaria, el tipo, el nombre, la descripción o los ejemplos;
+   - marca el **Estado** como "Aprobado" o "Rechazado";
+   - deja un **Comentario**.
+   - Tipo, carreras y estado tienen listas desplegables. Las columnas grises son solo de lectura.
+   - Para agregar un rol, escribe una fila al final con el ID vacío.
+   - Un rol rechazado **no se borra**: queda inactivo.
+   - La hoja "Carreras y competencias" sirve de referencia.
+3. **"Cargar Excel revisado"**: muestra los roles modificados, los nuevos y las filas con errores (por ejemplo, un rol
+   "Con carrera ISIL" sin carrera principal, o una carrera que no existe). No se guarda nada hasta presionar
+   **"Aplicar cambios"**.
+4. Cada cambio queda en `job_role_changes` con el usuario, la fecha y el valor anterior.
+
+Por consola: `php artisan roles:catalog --export=roles.xlsx` y `--import=roles.xlsx` (compara) o con `--apply`
+(guarda).
+
+**Pruebas del Excel:**
+
+- descargar y volver a cargar sin tocar nada da 93 sin cambios;
+- una revisión simulada detectó 2 cambios, 1 rol nuevo y 2 errores;
+- con errores, no deja aplicar (422);
+- al aplicar quedan el historial y el usuario. La aplicación se probó dentro de una transacción que se revirtió: el
+  catálogo sigue con la propuesta original.
+
+## 4. Validación del catálogo con IA (no es la asignación del histórico)
+
+Se pidió a la IA asignar un rol a 1 000 títulos TI: los 500 con más ofertas y 500 al azar de la cola. Se hizo dos
+veces, con el catálogo y el prompt ajustados entre una y otra. Los resultados quedaron en archivos, **no en la base**.
+Costo: **0,10 USD**.
+
+| | 1.ª corrida (91 roles) | 2.ª corrida (93 roles, prompt ajustado) |
+|---|---:|---:|
+| Títulos sin rol del catálogo, entre los 500 principales | 3 % | **2 %** |
+| Títulos sin rol del catálogo, en la cola | 6 % | **4 %** |
+| Roles del catálogo usados | 79 | 83 |
+| Nivel "sin dato" (el título no lo dice) | 55 % | 57 % |
+
+- **Calidad:** revisión manual de 60 asignaciones al azar: **56 correctas (≈ 93 %)**.
+  - Errores de la 1.ª corrida: "Data Science Manager" → Product Manager; "Software Developer Trainee" → practicante
+    genérico; "Strategic Program Manager, Information Security" → ingeniero de software.
+  - Errores de nivel: "Staff" → líder; "Interim" → practicante.
+  - El prompt se ajustó para esos casos.
+- **Estabilidad:** entre las dos corridas coincide el **88 %**, igual que la clasificación TI. La IA no es determinista
+  en los casos límite. Las diferencias se dan sobre todo entre roles vecinos:
+  - Desarrollador Backend ↔ Ingeniero de Software;
+  - Analista ↔ Científico de Datos;
+  - Arquitecto de Soluciones ↔ Arquitecto de Software.
+
+  El indicador debería poder agruparse también por **familia**.
+- **Sin rol:** títulos vacíos, ofertas que no son de TI (científico de bacteriología, comisionamiento de sitio) y
+  casos raros (EDI, HRIS, JBoss).
+- La validación agregó dos roles al catálogo: **Ingeniero de Soluciones** y **Arquitecto de IA**.
+
+## 5. Costo estimado de la asignación con IA
+
+`php artisan roles:catalog --estimate`:
+
+- No llama a la IA. Usa el prompt real con los 93 roles.
+- Ofertas TI según el histórico clasificado en staging: **224 754**, con **89 925 títulos distintos**.
+
+| | Volumen | Costo |
+|---|---|---:|
+| **Histórico** (Batch API, −50 %) | 1 799 peticiones de 50 títulos; 12,1 M tokens de entrada y 1,7 M de salida | **≈ 3,8 USD** |
+| **Cada mes** (lo nuevo, en `jobs:run-all`) | ≈ 6 300 títulos nuevos (promedio de sep-nov 2026) | **≈ 0,5 USD** |
+
+- Es una estimación conservadora: cuenta los tokens del prompt con 3,5 caracteres por token. Lo medido en la
+  validación fue un 20-25 % menor, así que el real debería rondar los 3 USD.
+- Los títulos genéricos con descripción ("Senior Engineer") necesitarán además una pasada por oferta. Es poco
+  volumen y se medirá en la siguiente fase.
+
+**Siguiente paso, después de la revisión del catálogo y con la confirmación del costo:**
+
+1. Tablas de asignación por título y por oferta, con el prompt en `ai_prompts` (tipo "rol").
+2. `roles:classify-history --staging` (`--dry-run` / `--submit` / `--collect`), en la copia local.
+3. Exportar e importar en producción, como en el Bloque 11.
+4. `roles:classify` dentro de `jobs:run-all` para lo nuevo.
+5. Precálculo en `indicators:refresh-all`.
+6. Página "Hallazgos por rol".
+
+## 6. Computrabajo: descripción y funciones (prioridad)
+
+**Por qué no se guardaba nada.** En la copia de producción, el 100 % de las ofertas de Computrabajo no tienen
+descripción; en la base de desarrollo, 0 de 1 067 desde octubre. Había tres causas:
+
+1. **El detalle de la oferta respondía 403.** `ComputrabajoHelper::fetchDescription` y el método propio del comando de
+   lenguajes pedían la página con el User-Agent corto `Mozilla/5.0`, que el sitio rechaza. El listado sí responde con
+   un User-Agent completo.
+2. **La estructura de la página cambió.** El selector `.description_offer .t_word_wrap` ya no existe. Ahora la
+   descripción está en `div[div-link="oferta"] p.mbB` y los requisitos, en la lista que sigue a "Requerimientos"
+   (`ul.disc`: educación mínima, años de experiencia, idiomas, conocimientos).
+3. **El detalle solo se pedía cuando el título no bastaba** para confirmar la tecnología o el lenguaje buscado. Casi
+   todas las ofertas se confirman por el título, así que casi nunca se descargaba. Además, las funciones nunca se
+   extraían para Computrabajo.
+
+**Corrección (desarrollada, probada y pendiente de desplegar):**
+
+- **`ComputrabajoHelper::fetchDetail()` / `parseDetail()`.**
+  - Usa cabeceras de navegador.
+  - Lee la estructura nueva y conserva los saltos de línea del texto (Computrabajo usa `white-space: pre-line`).
+  - Devuelve la descripción, los requerimientos (`requirements`), la educación (`education_level`), la experiencia
+    (`experience_level`), los conocimientos (`skills`) y las funciones (con `JobFunctions::fromDescription`, la misma
+    heurística estricta del resto de fuentes).
+  - Si la página vuelve a la estructura antigua, también la lee.
+- **Los cuatro comandos diarios** (`computrabajo:technologies`, `:languages`, `:certifications` y `:methodologies`)
+  **descargan el detalle de toda oferta nueva** y guardan esas columnas. Las ofertas que ya existen no se vuelven a
+  descargar.
+  - Costo: una petición más por oferta nueva, con una pausa de 0,3 a 0,8 s.
+  - `computrabajo:competencies` no está en `jobs:run-all` y no se cambió.
+- **Prueba en vivo:** 6 ofertas actuales de Perú. Las 6 con descripción y requerimientos; 5 con funciones.
+- **Prueba unitaria:** `tests/Unit/ComputrabajoDetailTest.php`, con un fragmento real de la página.
+- **`computrabajo:fill-details`** (nuevo, fuera de `jobs:run-all`):
+  - completa las ofertas ya guardadas sin descripción;
+  - solo llena columnas vacías;
+  - ofrece `--dry-run`, `--country`, `--since`, `--until` y `--limit`.
+- **Hallazgo:** una oferta de Computrabajo sigue en línea unas **4 a 6 semanas**. En seco sobre ofertas de Perú:
+
+  | Ofertas publicadas | Con detalle |
+  |---|---|
+  | hasta junio de 2026 | 0 de 8 |
+  | hasta septiembre de 2026 | 0 de 6 |
+  | hasta octubre de 2026 | 2 de 6 |
+  | hasta el 15-11-2026 | 5 de 6 |
+  | más recientes | 6 de 8 |
+
+  **El detalle del histórico se perdió**: solo se recupera lo publicado en el último mes y medio. Por eso conviene
+  desplegar pronto y correr el paso 16-bis del GLPI consolidado.
+
+**Qué está desarrollado y pendiente de desplegar** (rama `observer`, GLPI consolidado):
+
+- Columnas `functions` / `functions_headline` / `functions_origin` (migraciones `2026_11_17_*`) y su llenado en
+  Get on Board, Greenhouse, Jobicy, RemoteOK, Wantedly y USAJOBS.
+- La descarga del detalle de Computrabajo: la versión anterior, que no funcionaba, y la corrección de hoy.
+- El contenido de Greenhouse (`content=true`) y la descripción completa de Get on Board.
+- `computrabajo:fill-details` (paso 16-bis del GLPI).
+
+**Qué falta (fuera de esta fase):**
+
+- reed: el detalle completo por su API (por verificar).
+- Adzuna: solo entrega un extracto por API; no hay una vía permitida para el texto completo.
+- Medir en producción, después del despliegue, cuántas ofertas nuevas de Computrabajo traen funciones. En la prueba
+  fueron 5 de 6; otras ofertas no tienen una sección "Funciones" reconocible. Para esas, la extracción de funciones
+  con IA de la fase 3 usará la descripción.

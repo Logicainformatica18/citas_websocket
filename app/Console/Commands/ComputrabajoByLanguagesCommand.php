@@ -49,61 +49,11 @@ class ComputrabajoByLanguagesCommand extends Command
     ];
 
 
-/** Descripción del detalle por URL (una descarga por oferta y corrida) */
-protected array $detailCache = [];
-
 protected function normalizeUrl(string $url): string
 {
     return ComputrabajoHelper::canonicalUrl($url);
 }
-    protected function scrapeJobDetail(string $url): array
-{
-    try {
-        $response = Http::withHeaders([
-            'User-Agent' => 'Mozilla/5.0',
-        ])->timeout(20)->get($url);
-
-        if (!$response->ok()) {
-            return [];
-        }
-
-        $crawler = new Crawler($response->body());
-
-        $description = null;
-        $salaryText = null;
-
-        // 📄 Descripción
-       if ($crawler->filter('.description_offer .t_word_wrap')->count()) {
-    $description = trim(
-        $crawler->filter('.description_offer .t_word_wrap')->text()
-    );
-}
-
-        // 💰 Buscar salario más preciso
-        $crawler->filter('span')->each(function ($node) use (&$salaryText) {
-            $text = strtolower($node->text());
-
-            if (
-                str_contains($text, 's/.') ||
-                str_contains($text, '$') ||
-                str_contains($text, 'usd')
-            ) {
-                if (str_contains($text, 'mensual') || str_contains($text, 'salario')) {
-                    $salaryText = trim($node->text());
-                }
-            }
-        });
-
-        return [
-            'description' => $description,
-            'salary_text' => $salaryText,
-        ];
-
-    } catch (\Throwable $e) {
-        Log::warning("⚠️ Error scraping detalle: " . $e->getMessage());
-        return [];
-    }
-}
+    // El detalle de la oferta lo lee ComputrabajoHelper::fetchDetail() (cabeceras de navegador y estructura vigente)
     protected function getLanguageFromMarketEntity($marketEntityId, $languageName)
     {
         return Language::firstOrCreate(
@@ -248,22 +198,14 @@ $urlJob = $this->normalizeUrl($urlJob);
                                 // Fase B (matcher): confirmar con el título; si no basta y la oferta es nueva,
                                 // con la descripción del detalle (una descarga por URL y corrida). Las ofertas
                                 // existentes no se vuelven a descargar.
+                                // Una oferta NUEVA siempre descarga su detalle (descripción, requerimientos y funciones
+                                // se guardan); las existentes no se vuelven a descargar.
                                 $known = JobOffer::where('source', 'Computrabajo')->where('url', $urlJob)->first();
-                                $detailText = $known?->description;
+                                $detail = $known ? null : ComputrabajoHelper::fetchDetail($urlJob);
+                                $detailText = $known ? $known->description : $detail['description'];
                                 if (! OfferEntityLinker::for('languages')->confirmsEntity($marketEntityId, $title, $detailText)) {
-                                    if ($known) {
-                                        $totalSkippedAll++;
-                                        return;
-                                    }
-                                    if (! array_key_exists($urlJob, $this->detailCache)) {
-                                        $this->detailCache[$urlJob] = $this->scrapeJobDetail($urlJob)['description'] ?? '';
-                                        usleep(random_int(300000, 800000));
-                                    }
-                                    $detailText = $this->detailCache[$urlJob];
-                                    if (! OfferEntityLinker::for('languages')->confirmsEntity($marketEntityId, $title, $detailText)) {
-                                        $totalSkippedAll++;
-                                        return;
-                                    }
+                                    $totalSkippedAll++;
+                                    return;
                                 }
 
                                 // 🏢 empresa
@@ -338,7 +280,7 @@ $urlJob = $this->normalizeUrl($urlJob);
                                     'salary_min' => $salaryMin,
                                     'salary_max' => $salaryMax,
                                     'currency' => $currency,
-                                    'description' => ($detailText ?? '') !== '' ? $detailText : null,
+                                    ...ComputrabajoHelper::detailColumns($detail),
                                     'published_at' => now(),
                                     'created_at' => now(),
                                     'updated_at' => now(),

@@ -160,19 +160,14 @@ $connectionOk = true;
                                 $href   = $offer->filter('h2 a')->attr('href');
                                 $urlJob = ComputrabajoHelper::canonicalUrl("https://{$code}.computrabajo.com{$href}");
 
-                                // Fase 3 (matcher): título; si no basta y la oferta es nueva, descripción del detalle
+                                // Fase 3 (matcher): título o descripción. Una oferta NUEVA siempre descarga su detalle
+                                // (descripción, requerimientos y funciones se guardan); las existentes no se vuelven a descargar.
                                 $known = JobOffer::where('source', 'Computrabajo')->where('url', $urlJob)->first();
-                                $detailText = $known?->description;
+                                $detail = $known ? null : ComputrabajoHelper::fetchDetail($urlJob);
+                                $detailText = $known ? $known->description : $detail['description'];
                                 if (! OfferEntityLinker::for('technologies')->confirms($techId, $title, $detailText)) {
-                                    if ($known) {
-                                        $totalSkippedAll++;
-                                        return;
-                                    }
-                                    $detailText = ComputrabajoHelper::fetchDescription($urlJob);
-                                    if (! OfferEntityLinker::for('technologies')->confirms($techId, $title, $detailText)) {
-                                        $totalSkippedAll++;
-                                        return;
-                                    }
+                                    $totalSkippedAll++;
+                                    return;
                                 }
 
                                 $city = $this->extractCityFromUrl($urlJob);
@@ -228,7 +223,7 @@ $countries[$countryName] = ($countries[$countryName] ?? 0) + 1;
                                     'longitude'    => $lng,
                                     'modality'     => $modality,
                                     'source'       => 'Computrabajo',
-                                    'description'  => ($detailText ?? '') !== '' ? $detailText : null,
+                                    ...ComputrabajoHelper::detailColumns($detail),
                                     'search_query' => $techName,
                                     'url'          => $urlJob,
                                     'published_at' => now(),

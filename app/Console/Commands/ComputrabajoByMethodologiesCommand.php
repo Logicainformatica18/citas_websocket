@@ -212,6 +212,8 @@ $connectionOk = true;
                                     'source'       => 'Computrabajo',
                                     'search_query' => $methodName,
                                     'url'          => $urlJob,
+                                    // Oferta nueva: descripción, requerimientos y funciones del detalle
+                                    ...ComputrabajoHelper::detailColumns(ComputrabajoHelper::fetchDetail($urlJob)),
                                     'published_at' => now(),
                                     'created_at'   => now(),
                                     'updated_at'   => now(),

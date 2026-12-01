@@ -1,6 +1,6 @@
 # Plan de los rankings del Observatorio (Lenguajes, Tecnologías, Certificaciones)
 
-Documento para retomar el trabajo en una sesión nueva. Estado al **2026-11-29** (histórico en staging: Bloque 11).
+Documento para retomar el trabajo en una sesión nueva. Estado al **2026-12-01** (nuevos indicadores, fase 1: Bloque 12).
 Rama de trabajo: `observer`. Plan completo; todo commiteado y subido (ver "Estado del repositorio").
 
 ---
@@ -677,6 +677,76 @@ Bloque 11 (histórico en STAGING local y cruce en producción, 2026-11-29; pasos
     Pendiente de la usuaria: decidir excepciones.
   - **Costo real: 9,50 USD** (títulos 5,57; ofertas una por una 0,61; tendencias 2,35; keywords 0,97). Estimado: 9,89.
 - Siguiente: exportar las 4 tablas (STAGING.md a6; 272 764 filas) y el cruce del lunes (sección b).
+
+Bloque 12 (nuevos indicadores: análisis, Computrabajo y fase 1 "Hallazgos por rol", 2026-11-30 / 2026-12-01; ver
+`docs/produccion/nuevos_indicadores/`):
+- **Análisis de factibilidad** (`ANALISIS.md`, commit 05e3e52) de tres indicadores: Hallazgos por rol, Requisitos y
+  funciones, Indicios para una nueva carrera. Piloto de 300 ofertas con IA (0,12 USD).
+  - El 68 % de las ofertas TI solo tiene título y el 3 % trae texto completo.
+  - `functions` está vacía en el 100 % de la copia de producción y `description` en el 99,8 %.
+  - Perú: 24 de 2 042 ofertas con texto.
+  - El crecimiento solo es medible desde 2025-s2: las búsquedas por entidad cambian los volúmenes.
+- **Decisiones de la usuaria (2026-12-01)**: `ANALISIS.md`, sección 11. Entre ellas:
+  - catálogo de roles nuevo, con carrera principal y secundaria opcional;
+  - requisitos solo de las ofertas con texto, con el denominador visible;
+  - sin extractos de Adzuna y Jooble en la IA;
+  - variación semestral hasta enero de 2027;
+  - vínculo con las 77 competencias a nivel de catálogo;
+  - sin proyección a 10 años;
+  - dudosas fuera;
+  - revisión del área usuaria en Excel;
+  - histórico en staging local.
+- **Computrabajo (prioridad)**: no guardaba descripción ni funciones, por tres causas:
+  1. El detalle respondía 403 por el User-Agent corto.
+  2. El selector `.description_offer .t_word_wrap` ya no existe.
+  3. El detalle solo se pedía si el título no confirmaba la entidad.
+
+  Corrección:
+  - `ComputrabajoHelper::fetchDetail()` / `parseDetail()`: cabeceras de navegador, la estructura
+    `div[div-link="oferta"]`, saltos de línea, la lista "Requerimientos" → `requirements`, `education_level`,
+    `experience_level` y `skills`, y las funciones con `JobFunctions::fromDescription`.
+  - Los 4 comandos diarios descargan el detalle de **toda oferta nueva**.
+  - Se quitó el `scrapeJobDetail` muerto del comando de lenguajes.
+  - Prueba `tests/Unit/ComputrabajoDetailTest.php` (fragmento real).
+  - Comando `computrabajo:fill-details` para las ofertas ya guardadas: fuera de `jobs:run-all`, solo llena vacíos.
+
+  Prueba en vivo: 6 de 6 ofertas con descripción y requerimientos, 5 con funciones. El detalle de una oferta solo sigue
+  en línea 4 a 6 semanas: el histórico no se recupera. GLPI consolidado, paso 16-bis.
+- **Fase 1, catálogo de roles** (`FASE1_ROLES.md`):
+  - Migración `2026_12_01_000001_create_job_roles_tables` (idempotente, `--path`; 0,6 s): `job_roles` y
+    `job_role_changes`. Si el catálogo está vacío carga `database/data/job_roles/catalogo_v1.json`: 93 roles (81 con
+    carrera, 9 emergentes, 3 transversales). Cada rol trae carrera principal, secundaria, qué hace, ejemplos, por qué
+    esa carrera (código de competencia) y los ids de `tech_positions` de origen.
+  - Tipos de rol: `carrera`, `emergente` (sin carrera ISIL: "Oportunidad emergente") y `transversal` (instructor,
+    practicante sin especialidad, redactor técnico; no cuentan como emergentes).
+  - Ingeniería de Sistemas: gestión, arquitectura, servicios y soporte TI. Tecnologías de Información: producto,
+    agilidad, UX e IoT (UX/UI no es emergente: TI3 y TI5).
+  - Revisión: módulo "Clasificación con IA", pestaña "Catálogo de roles".
+    - Excel con desplegables (tipo, carreras, estado), hoja de competencias y filas libres para roles nuevos.
+    - "Cargar Excel revisado": vista previa de cambios, nuevos y errores por fila; "Aplicar" en una transacción, con
+      historial (usuario, valor anterior).
+    - "Rechazado" desactiva el rol, nunca lo borra.
+    - Servicios `App\Services\JobRoles\{RoleCatalog, RoleCatalogExcel}`, `JobRoleCatalogController` y rutas
+      `/ai-classification/roles*` (`permission:administrar`).
+  - Comando `roles:catalog [--export | --import [--apply] | --estimate]`.
+  - Validación sin tocar la base: 2 × 1 000 títulos, 0,10 USD.
+    - Sin rol: 2 % de los principales y 4 % de la cola.
+    - Revisión manual: ≈ 93 % correctas.
+    - Estabilidad entre corridas: 88 %, con cambios entre roles vecinos; el indicador debe poder agruparse por familia.
+    - Se agregaron "Ingeniero de Soluciones" y "Arquitecto de IA".
+  - Borrador del prompt de asignación: `database/data/ai_prompts/roles_v1.txt` (título → rol + nivel; r = 0 con un
+    nombre propuesto si ningún rol encaja).
+  - **Costo estimado** (`roles:catalog --estimate`, prompt real): 89 925 títulos TI de 224 754 ofertas → **≈ 3,8 USD** el
+    histórico con la Batch API (conservador; lo medido sugiere ≈ 3 USD) y **≈ 0,5 USD al mes**
+    (≈ 6 300 títulos nuevos).
+  - **Detenido aquí**: no se asignó ningún rol. Falta:
+    1. la revisión del catálogo por el área usuaria;
+    2. la confirmación del costo;
+    3. las tablas de asignación y `roles:classify-history --staging` / `roles:classify` (en `jobs:run-all`);
+    4. el precálculo en `indicators:refresh-all`;
+    5. la página.
+- GLPI consolidado: 13 migraciones (se suma `2026_12_01_000001`) y paso 16-bis (`computrabajo:fill-details` de los
+  últimos 45 días).
 
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**

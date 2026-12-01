@@ -711,3 +711,24 @@ catálogo; su calidad mejora con cada mes de ofertas nuevas con descripción.
    (≈ 1 500)? Es lo que más determina la calidad.
 10. **Presupuesto de IA:** ¿≈ 10 USD únicos y ≈ 3 USD al mes están bien? ¿El histórico se corre en staging local, como
     en el Bloque 11?
+
+---
+
+## 11. Decisiones tomadas (2026-12-01)
+
+1. **Catálogo de roles nuevo**, en español. Los 54 roles de `tech_positions` son solo el punto de partida.
+2. Cada rol tiene **una carrera principal y una secundaria opcional**. El mapeo lo propone el equipo técnico (incluidos
+   Ingeniería de Sistemas y Tecnologías de Información) y lo revisa el área usuaria.
+3. **"Requisitos y funciones" se calcula solo con las ofertas que traen texto**, mostrando siempre sobre cuántas.
+4. Los extractos de Adzuna y Jooble **no** pasan por la IA.
+5. **Variación semestral** en lugar de crecimiento anual, hasta enero de 2027.
+6. Los requisitos se vinculan con las **77 competencias**, a nivel de **catálogo** (una vez por requisito). Los
+   sílabos quedan para después.
+7. **Se quita la proyección a 10 años.** No se muestran datos simulados.
+8. **Las ofertas dudosas quedan fuera** hasta que se revisen.
+9. La revisión del catálogo de roles y de los vínculos la hace **el área usuaria**, con un Excel que se descarga y se
+   vuelve a cargar desde el módulo.
+10. Presupuesto aprobado. **El histórico se procesa en la copia local, en staging**, como la clasificación TI.
+
+Prioridad agregada: que Computrabajo guarde la descripción y las funciones. Avance de la fase 1 y de Computrabajo:
+`FASE1_ROLES.md`.
