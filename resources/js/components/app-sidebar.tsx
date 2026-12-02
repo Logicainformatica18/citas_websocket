@@ -150,6 +150,17 @@ export function AppSidebar() {
                         label="Modalidad Laboral"
                     />
 
+                    {/* ===== ROLES Y COMPETENCIAS ===== */}
+                    <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400">
+                        Roles y Competencias
+                    </div>
+
+                    <MenuItem
+                        href="/dashboard/indicators/roles"
+                        icon={<BriefcaseBusiness className={colorMarket} />}
+                        label="Hallazgos por rol"
+                    />
+
                     {/* ===== TENDENCIAS ===== */}
                     <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400">
                         Tendencias

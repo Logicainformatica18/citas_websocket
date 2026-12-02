@@ -1,6 +1,6 @@
 # Plan de los rankings del Observatorio (Lenguajes, Tecnologías, Certificaciones)
 
-Documento para retomar el trabajo en una sesión nueva. Estado al **2026-12-01** (nuevos indicadores, fase 1: Bloque 12).
+Documento para retomar el trabajo en una sesión nueva. Estado al **2026-12-02** (nuevos indicadores, fase 1: Bloque 12; página "Hallazgos por rol" preliminar).
 Rama de trabajo: `observer`. Plan completo; todo commiteado y subido (ver "Estado del repositorio").
 
 ---
@@ -781,6 +781,28 @@ Semestre por defecto en los indicadores (2026-12-01):
   (umbral leído de `indicator_facts`), abrir el semestre anterior, con un tope de 30 días: pasado el día 30 se abre
   siempre el actual. Mostrar un aviso del tipo "Mostrando Jul – Dic 2026: Ene – Jun 2027 aún tiene pocos datos (N
   ofertas)", con un botón para ver el semestre actual. Con los datos de 2026 la regla habría actuado unos 14 días.
+
+### Hallazgos por rol: página preliminar y asignación del histórico lista (2026-12-02)
+
+Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 7.
+
+- **Página** `/dashboard/indicators/roles` (`RoleFindingsController`, `resources/js/pages/DashboardRoles/Index.tsx`),
+  en el menú: Indicadores → **Roles y Competencias** → **Hallazgos por rol**. Sigue el mockup 01: tarjetas de roles
+  por carrera ISIL, oportunidad emergente, transversales, filtro de carrera en la URL, semestre actual por defecto y
+  fecha de actualización.
+- **Datos preliminares** mientras el catálogo no esté aprobado: los 988 títulos de la validación
+  (`database/data/job_roles/validacion_v2.json`), con el aviso "Datos preliminares: muestra de validación, el
+  catálogo de roles está en revisión". Cubren el 21-32 % de las ofertas TI de cada semestre.
+- **Migración** `2026_12_02_000001_create_job_role_assignment_tables` (idempotente, `--path`; 0,9 s):
+  `job_role_title_assignments`, `job_role_batches`, `job_role_batch_requests`, la columna `indicator_facts.role_id`
+  (ALGORITHM=INSTANT) y la carga de la muestra.
+- **Precálculo** indicador `roles` en `indicators:refresh-all` (`RoleFacts`): 6 semestres en 54 s.
+- **Asignación del histórico** `roles:classify-history --dry-run | --submit | --collect` (`RoleHistoryAssigner`, Batch
+  API, sin Jobs ni colas). `--submit` se niega con el catálogo sin aprobar. Dry run: 89 538 títulos, ≈ 3,77 USD.
+  **No se ejecutó.**
+- Criterio TI compartido (`TiTitles`, sin dudosas) entre la página, la estimación de costo y la asignación.
+- Pruebas: `tests/Unit/RoleAssignmentTest.php` (4).
+- **Requisitos y funciones** e **Indicios para una nueva carrera**: solo análisis y mockups; sin desarrollo ni página.
 
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**

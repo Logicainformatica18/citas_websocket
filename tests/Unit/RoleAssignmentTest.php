@@ -1,0 +1,100 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\AiClassification\OpenAiClient;
+use App\Services\JobRoles\RoleAssignments;
+use App\Services\JobRoles\RoleHistoryAssigner;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+/** Hallazgos por rol: muestra de validación, guardado de la Batch API y candado del catálogo (sin llamar a la IA). */
+class RoleAssignmentTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Schema::create('job_roles', function (Blueprint $t) {
+            $t->id();
+            $t->string('slug');
+            $t->string('name');
+            $t->string('status')->default('propuesto');
+            $t->boolean('active')->default(true);
+        });
+        DB::table('job_roles')->insert([
+            ['id' => 1, 'slug' => 'desarrollador-backend', 'name' => 'Desarrollador Backend', 'status' => 'propuesto', 'active' => true],
+            ['id' => 6, 'slug' => 'ingeniero-de-software', 'name' => 'Ingeniero / Desarrollador de Software', 'status' => 'propuesto', 'active' => true],
+            ['id' => 9, 'slug' => 'rol-rechazado', 'name' => 'Rechazado', 'status' => 'rechazado', 'active' => false],
+        ]);
+        (require base_path('database/migrations/2026_12_02_000001_create_job_role_assignment_tables.php'))->up();
+    }
+
+    public function test_carga_la_muestra_de_validacion_una_sola_vez(): void
+    {
+        $n = DB::table(RoleAssignments::TABLE)->count();
+        $this->assertGreaterThan(900, $n);
+        $net = DB::table(RoleAssignments::TABLE)->where('title_key', '403a2fa8b4eb17ef0f6a97df804f9f91')->first();
+        $this->assertSame('.NET Developer', $net->title);
+        $this->assertSame(6, (int) $net->job_role_id);
+        $this->assertSame('validacion', $net->source);
+        $this->assertSame(0, RoleAssignments::loadValidation(base_path(RoleAssignments::VALIDATION_FILE)));
+        $this->assertSame($n, DB::table(RoleAssignments::TABLE)->count());
+        $this->assertSame('validacion', RoleAssignments::scope());
+    }
+
+    public function test_guarda_la_salida_de_un_lote(): void
+    {
+        $bid = DB::table('job_role_batches')->insertGetId([
+            'status' => 'enviado', 'model' => 'gpt-4.1-mini', 'prompt_hash' => str_repeat('a', 40),
+            'role_numbers' => json_encode([1 => 1, 2 => 6]), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('job_role_batch_requests')->insert([
+            ['batch_id' => $bid, 'custom_id' => "r{$bid}-1", 'items' => json_encode([['403a2fa8b4eb17ef0f6a97df804f9f91', '.NET Developer'], ['k2', 'Backend Java Sr'], ['k3', 'Ingeniero EDI']])],
+            ['batch_id' => $bid, 'custom_id' => "r{$bid}-2", 'items' => json_encode([['k4', 'Otro']])],
+        ]);
+        $content = json_encode(['r' => [
+            ['i' => 0, 'r' => 2, 'n' => 'sin_dato', 'c' => 90],
+            ['i' => 1, 'r' => 1, 'n' => 'senior', 'c' => 95],
+            ['i' => 2, 'r' => 0, 'n' => 'raro', 'c' => 40, 'o' => 'Especialista EDI'],
+            ['i' => 7, 'r' => 1, 'n' => 'junior', 'c' => 80],   // fuera de la petición: se ignora
+        ]]);
+        $path = tempnam(sys_get_temp_dir(), 'rol');
+        file_put_contents($path, json_encode(['custom_id' => "r{$bid}-1", 'response' => ['status_code' => 200, 'body' => [
+            'choices' => [['message' => ['content' => $content]]], 'usage' => ['prompt_tokens' => 1000, 'completion_tokens' => 60],
+        ]]]) . "\n" . json_encode(['custom_id' => "r{$bid}-2", 'response' => ['status_code' => 500, 'body' => []]]) . "\n");
+
+        $res = (new RoleHistoryAssigner(new OpenAiClient))->applyOutput(DB::table('job_role_batches')->find($bid), $path);
+        @unlink($path);
+
+        $this->assertSame(3, $res['guardados']);
+        $this->assertSame(1, $res['peticiones_con_error']);
+        $net = DB::table(RoleAssignments::TABLE)->where('title_key', '403a2fa8b4eb17ef0f6a97df804f9f91')->first();
+        $this->assertSame('ia', $net->source);                       // reemplaza la fila de validación
+        $this->assertSame(6, (int) $net->job_role_id);
+        $k2 = DB::table(RoleAssignments::TABLE)->where('title_key', 'k2')->first();
+        $this->assertSame([1, 'senior'], [(int) $k2->job_role_id, $k2->level]);
+        $k3 = DB::table(RoleAssignments::TABLE)->where('title_key', 'k3')->first();
+        $this->assertNull($k3->job_role_id);
+        $this->assertSame(['sin_dato', 'Especialista EDI'], [$k3->level, $k3->other_role]);
+        $this->assertFalse(DB::table(RoleAssignments::TABLE)->where('title_key', 'k4')->exists());
+        $this->assertSame('completado', DB::table('job_role_batches')->where('id', $bid)->value('status'));
+        $this->assertSame(['aplicado', 'error'], DB::table('job_role_batch_requests')->orderBy('id')->pluck('status')->all());
+    }
+
+    public function test_no_envia_con_el_catalogo_en_revision(): void
+    {
+        $this->assertFalse(RoleAssignments::catalogApproved());
+        $this->expectExceptionMessage('no está aprobado');
+        (new RoleHistoryAssigner(new OpenAiClient))->submit(['k' => 'Java Developer'], 10, 1);
+    }
+
+    public function test_aprobado_cuando_todos_los_roles_activos_lo_estan(): void
+    {
+        DB::table('job_roles')->where('active', true)->update(['status' => 'aprobado']);
+        $this->assertTrue(RoleAssignments::catalogApproved());
+        // Aprobado pero sin el histórico asignado: sigue siendo la muestra
+        $this->assertSame('validacion', RoleAssignments::scope());
+    }
+}

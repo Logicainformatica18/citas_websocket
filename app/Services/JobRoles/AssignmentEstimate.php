@@ -3,9 +3,7 @@
 namespace App\Services\JobRoles;
 
 use App\Services\AiClassification\Cost;
-use App\Services\AiClassification\TitleKey;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use PDO;
 
 /**
@@ -33,16 +31,7 @@ class AssignmentEstimate
 
     public static function run(): array
     {
-        $useStaging = ! DB::table('job_offers')->where('ti_status', 'ti')->exists()
-            && Schema::hasTable('ai_staging_title_results') && DB::table('ai_staging_title_results')->exists();
-        $titles = [];
-        $offers = [];
-        if ($useStaging) {
-            foreach (DB::table('ai_staging_title_results')->select('title_key', 'status')->cursor() as $r) {
-                $titles[$r->title_key] = $r->status;
-            }
-            $offers = DB::table('ai_staging_offer_results')->pluck('status', 'job_offer_id')->all();
-        }
+        $useStaging = TiTitles::usesStaging();
 
         $pdo = DB::connection()->getPdo();
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
@@ -50,9 +39,8 @@ class AssignmentEstimate
         $first = [];   // clave => primer mes (AAAA-MM)
         $nOffers = 0;
         while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-            $key = $r['title_key'] ?: TitleKey::key($r['title']);
-            $status = $r['ti_status'] === 'pendiente' && $useStaging ? ($offers[$r['id']] ?? $titles[$key] ?? null) : $r['ti_status'];
-            if ($status !== 'ti') {
+            $key = TiTitles::key($r['title_key'], $r['title']);
+            if (! TiTitles::isTi((int) $r['id'], $r['ti_status'], $key)) {
                 continue;
             }
             $nOffers++;

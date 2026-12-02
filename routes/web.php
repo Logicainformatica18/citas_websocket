@@ -397,6 +397,10 @@ Route::post(
 
   Route::get('/ranking-carreras', [RankingCarrerasController::class, 'index'])
             ->name('dashboard.ranking.carreras');
+
+        // Hallazgos por rol (Bloque 12): roles del mercado por carrera ISIL
+        Route::get('/indicators/roles', [\App\Http\Controllers\Dashboard\RoleFindingsController::class, 'index'])
+            ->name('dashboard.indicators.roles');
 Route::post(
     '/ranking-carreras/sync',
     [RankingCarrerasController::class, 'syncRoles']

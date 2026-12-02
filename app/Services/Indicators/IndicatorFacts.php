@@ -25,7 +25,7 @@ final class IndicatorFacts
     public const FIRST_YEAR = 2024;
 
     /** Columnas de dimensión y de conteo que puede llenar un indicador. */
-    public const COLUMNS = ['month', 'career_id', 'seniority', 'modality', 'region', 'country', 'city', 'source', 'company', 'n', 'n2', 'lat_sum', 'lng_sum'];
+    public const COLUMNS = ['month', 'career_id', 'seniority', 'modality', 'region', 'country', 'city', 'source', 'company', 'role_id', 'n', 'n2', 'lat_sum', 'lng_sum'];
 
     /** true = ignorar las tablas resumen y calcular en vivo (pruebas de equivalencia). */
     public static bool $forceLive = false;

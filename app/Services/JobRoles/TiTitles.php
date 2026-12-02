@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Services\JobRoles;
+
+use App\Services\AiClassification\TitleKey;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * ¿La oferta es TI? para Hallazgos por rol (y su costo y asignación): job_offers.ti_status = ti. Si la base aún no
+ * tiene el histórico aplicado (copia local con el resultado en staging, Bloque 11), una oferta "pendiente" toma la
+ * decisión del staging de la clasificación (ai_staging_offer_results por oferta o ai_staging_title_results por
+ * título). Las dudosas NO cuentan (decisión 8, 2026-12-01). Mapas en memoria, una vez por proceso.
+ */
+final class TiTitles
+{
+    private static ?bool $staging = null;
+
+    /** @var array<string, string> title_key => ti | no_ti | dudosa */
+    private static array $titles = [];
+
+    /** @var array<int, string> job_offer_id => ti | no_ti | dudosa */
+    private static array $offers = [];
+
+    public static function usesStaging(): bool
+    {
+        if (self::$staging === null) {
+            self::$staging = ! DB::table('job_offers')->where('ti_status', 'ti')->exists()
+                && Schema::hasTable('ai_staging_title_results') && DB::table('ai_staging_title_results')->exists();
+            if (self::$staging) {
+                foreach (DB::table('ai_staging_title_results')->select('title_key', 'status')->cursor() as $r) {
+                    self::$titles[$r->title_key] = $r->status;
+                }
+                self::$offers = DB::table('ai_staging_offer_results')->pluck('status', 'job_offer_id')->all();
+            }
+        }
+
+        return self::$staging;
+    }
+
+    /** Clave del título (la guardada o calculada). */
+    public static function key(?string $titleKey, ?string $title): string
+    {
+        return $titleKey ?: TitleKey::key($title);
+    }
+
+    /** true si la oferta cuenta como TI (no dudosa). */
+    public static function isTi(int $id, ?string $tiStatus, string $key): bool
+    {
+        if ($tiStatus === 'pendiente' && self::usesStaging()) {
+            return (self::$offers[$id] ?? self::$titles[$key] ?? null) === 'ti';
+        }
+
+        return $tiStatus === 'ti';
+    }
+
+    /** Para pruebas o después de aplicar el staging. */
+    public static function reset(): void
+    {
+        self::$staging = null;
+        self::$titles = [];
+        self::$offers = [];
+    }
+}

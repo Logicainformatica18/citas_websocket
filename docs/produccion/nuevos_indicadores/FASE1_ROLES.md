@@ -3,7 +3,11 @@
 Fecha: 2026-12-01. Contexto y decisiones: `ANALISIS.md` (sección 11) y `PLAN_RANKINGS.md` (Bloque 12).
 
 **Estado:** el catálogo está creado y listo para que lo revise el área usuaria. **Todavía no se asignó ningún rol a las
-ofertas**: esa asignación con IA (≈ 3,8 USD el histórico) espera la revisión del catálogo y la confirmación del costo.
+ofertas del histórico**: esa asignación con IA (≈ 3,8 USD) espera la revisión del catálogo y la confirmación del costo.
+
+**Actualización 2026-12-02:** la página "Hallazgos por rol" ya existe (menú Indicadores → Roles y Competencias) con
+**datos preliminares**: los ≈ 1 000 títulos de la validación. La asignación del histórico quedó lista, sin ejecutar
+(sección 7).
 
 ---
 
@@ -158,14 +162,16 @@ Costo: **0,10 USD**.
 - Los títulos genéricos con descripción ("Senior Engineer") necesitarán además una pasada por oferta. Es poco
   volumen y se medirá en la siguiente fase.
 
-**Siguiente paso, después de la revisión del catálogo y con la confirmación del costo:**
+**Siguiente paso, después de la revisión del catálogo y con la confirmación del costo** (los puntos 1, 2, 5 y 6 se
+hicieron el 2026-12-02: sección 7):
 
-1. Tablas de asignación por título y por oferta, con el prompt en `ai_prompts` (tipo "rol").
-2. `roles:classify-history --staging` (`--dry-run` / `--submit` / `--collect`), en la copia local.
+1. ~~Tabla de asignación por título~~ (hecha). La pasada por oferta de los títulos genéricos y el prompt en `ai_prompts`
+   (tipo "rol") quedan para después.
+2. ~~`roles:classify-history` (`--dry-run` / `--submit` / `--collect`), en la copia local~~ (listo, sin ejecutar).
 3. Exportar e importar en producción, como en el Bloque 11.
 4. `roles:classify` dentro de `jobs:run-all` para lo nuevo.
-5. Precálculo en `indicators:refresh-all`.
-6. Página "Hallazgos por rol".
+5. ~~Precálculo en `indicators:refresh-all`~~ (hecho).
+6. ~~Página "Hallazgos por rol"~~ (hecha, con datos preliminares).
 
 ## 6. Computrabajo: descripción y funciones (prioridad)
 
@@ -230,3 +236,68 @@ descripción; en la base de desarrollo, 0 de 1 067 desde octubre. Había tres ca
 - Medir en producción, después del despliegue, cuántas ofertas nuevas de Computrabajo traen funciones. En la prueba
   fueron 5 de 6; otras ofertas no tienen una sección "Funciones" reconocible. Para esas, la extracción de funciones
   con IA de la fase 3 usará la descripción.
+
+## 7. Página "Hallazgos por rol" (preliminar) y asignación del histórico lista (2026-12-02)
+
+**Dónde está:** menú lateral → **Indicadores** → grupo nuevo **"Roles y Competencias"** (entre "Mercado y Demanda" y
+"Tendencias") → **"Hallazgos por rol"**. Ruta `/dashboard/indicators/roles`. Sigue el mockup
+`mockups/01_hallazgos_por_rol.png`:
+
+- Encabezado "Roles y competencias · NUEVO" con año y semestre (por defecto el semestre actual en hora de Perú) y la
+  fecha de la última actualización del precálculo.
+- **Aviso amarillo** mientras el catálogo no esté aprobado: "Datos preliminares: muestra de validación, el catálogo de
+  roles está en revisión". Dice cuántos títulos se usan, qué parte de las ofertas TI del semestre cubren y cuántos roles
+  están aprobados.
+- Tres tarjetas: roles analizados (con al menos una oferta), con carrera ISIL y oportunidad emergente. Esta última se
+  puede pulsar y filtra los roles emergentes.
+- Filtro de carrera (en la URL, `?career=`). Al elegir una carrera se ven sus roles y, aparte, los roles donde es la
+  carrera secundaria.
+- Por carrera, tarjetas de rol: ofertas, nivel más pedido, carrera secundaria, las 3 habilidades más pedidas
+  (tecnologías, lenguajes y metodologías activas de las ofertas del rol) y la variación frente al semestre anterior.
+- **Variación:** compara la *participación* del rol (sus ofertas entre las ofertas con rol) con la del semestre anterior,
+  así no la afecta un semestre en curso ni el cambio de volumen de las fuentes (decisión 5). Solo para roles con 20
+  ofertas o más en ambos semestres. Con la muestra preliminar es orientativa: un título grande mueve mucho al rol.
+
+**Datos preliminares.** `job_role_title_assignments` guarda el rol y el nivel por clave de título. La migración carga
+los 988 títulos distintos de la 2.ª corrida de la validación (`database/data/job_roles/validacion_v2.json`, origen
+`validacion`; 25 sin rol del catálogo). En `observatorio_4` cubren entre el 21 % y el 32 % de las ofertas TI de cada
+semestre (2026 Jul – Dic: 19 767 de 68 913, 72 roles con ofertas). Cuando el catálogo esté aprobado **y** el
+histórico asignado (origen `ia`), la página usa todo y el aviso desaparece. Si el catálogo se aprueba antes de la
+asignación, el aviso cambia a "falta asignar el rol a todo el histórico".
+
+**Qué es TI:** `job_offers.ti_status = ti`; en la copia local, el staging de la clasificación (Bloque 11). Las dudosas
+no cuentan (decisión 8). Mismo criterio en la página, el costo y la asignación (`App\Services\JobRoles\TiTitles`).
+
+**Precálculo:** indicador `roles` de `indicators:refresh-all` (`App\Services\Indicators\Facts\RoleFacts`), un paso
+por semestre desde 2024-s1. Filas de `indicator_facts` con la columna nueva `role_id`: rol × nivel × país, las 8
+habilidades más pedidas por rol y el total del semestre (ofertas TI y ofertas con rol). En la copia: 6 semestres en
+54 s, el paso más largo 19 s. Si un semestre no está calculado, la página lo calcula en vivo.
+
+**Asignación del histórico, lista y sin ejecutar** (`php artisan roles:classify-history`, sin Jobs ni colas):
+
+| Opción | Qué hace |
+|---|---|
+| `--dry-run` | Cuenta lo pendiente y estima el costo. No llama a la IA |
+| `--submit` | Envía lo pendiente a la Batch API (50 títulos por petición, hasta 500 peticiones por lote, 4 lotes en curso). **Se niega si el catálogo no está aprobado** o si el interruptor de la IA está apagado |
+| `--collect` | Recoge los lotes terminados, guarda rol y nivel (origen `ia`, reemplaza la fila de validación del mismo título) y recalcula el indicador |
+
+- Cada lote guarda el número → rol del prompt con el que se envió (`job_role_batches.role_numbers`): un cambio
+  posterior del catálogo no desordena los resultados.
+- Los títulos genéricos ("Senior Engineer"; 386 claves) no se envían: su rol depende de la descripción y van en la
+  pasada por oferta, después.
+- `--dry-run` en `observatorio_4`: 224 753 ofertas TI, **89 538 títulos a enviar, 1 791 peticiones, ≈ 3,77 USD**
+  (igual a la estimación de la sección 5).
+- Prueba `tests/Unit/RoleAssignmentTest.php`: carga de la muestra, guardado de un archivo de salida de la Batch API
+  (rol 0, nivel inválido, línea con error) y el candado del catálogo, sin llamar a la IA.
+
+**Orden para pasar a datos completos:**
+
+1. El área usuaria revisa y aprueba el catálogo (Excel del módulo).
+2. Confirmación del costo (≈ 3,8 USD).
+3. En la copia local: `roles:classify-history --dry-run`, luego `--submit` y, cuando terminen los lotes (< 24 h),
+   `--collect`.
+4. Exportar `job_role_title_assignments` a producción (o correr la asignación en producción, que ya tiene `ti_status`).
+5. `indicators:refresh-all --only=roles`.
+
+**Requisitos y funciones** e **Indicios para una nueva carrera** siguen sin desarrollo: solo el análisis
+(`ANALISIS.md`) y sus mockups. Ninguno tiene página.
