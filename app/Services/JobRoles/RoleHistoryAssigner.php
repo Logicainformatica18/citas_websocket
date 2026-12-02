@@ -67,7 +67,10 @@ class RoleHistoryAssigner
                     $generic[$key] = true;
                     continue;
                 }
-                $titles[$key] = trim(preg_replace('/\s+/u', ' ', mb_substr((string) $r['title'], 0, 300)));
+                // Sin el texto entre paréntesis o corchetes: la clave lo ignora y el rol vale para todas sus variantes
+                // (si se enviara "Software Engineer (MATLAB/Simulink)", "Software Engineer" heredaría ese rol).
+                $base = preg_replace(['/\([^()]*\)|\[[^\]]*\]/u', '/\s+/u'], [' ', ' '], mb_substr((string) $r['title'], 0, 300));
+                $titles[$key] = trim($base) !== '' ? trim($base) : trim(preg_replace('/\s+/u', ' ', mb_substr((string) $r['title'], 0, 300)));
             }
             $st->closeCursor();
         } finally {

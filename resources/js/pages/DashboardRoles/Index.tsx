@@ -6,7 +6,19 @@ import { Head, router, usePage } from "@inertiajs/react";
 import { type BreadcrumbItem } from "@/types";
 import { useMemo } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import HelpIcon from "@/components/ui/HelpIcon";
+import HelpTooltip from "@/components/ui/HelpTooltip";
 import { PERIOD_LABEL, PERIOD_OPTIONS, type Period, useCurrentSemester, yearOptions } from "@/lib/semester";
+
+// Tipos de habilidad (market_entities.entity_type), en el orden en que se muestran, con su color de chip
+type SkillType = "language" | "technology" | "methodology" | "certification";
+const SKILL_TYPES: { key: SkillType; label: string; chip: string }[] = [
+    { key: "language", label: "Lenguajes", chip: "bg-violet-50 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" },
+    { key: "technology", label: "Tecnologías", chip: "bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300" },
+    { key: "methodology", label: "Metodologías", chip: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" },
+    { key: "certification", label: "Certificaciones", chip: "bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" },
+];
+type Skill = { name: string; n: number; pct: number };
 
 type Role = {
     id: number;
@@ -23,18 +35,21 @@ type Role = {
     level: string | null;
     level_pct: number | null;
     level_known_pct: number;
-    skills: string[];
+    level_postings: number;
+    skills: Partial<Record<SkillType, Skill[]>>;
     variation: number | null;
 };
 
 type Props = {
-    filters: { year: number; period: Period; career: string | null };
+    filters: { year: number; period: Period; career: string | null; skill: SkillType | null };
     meta: { year: number; period: Period; periodo_label: string; updated_at: string | null };
     data: {
         roles: Role[];
         ti_offers: number;
         assigned_offers: number;
         coverage_pct: number;
+        preliminary: boolean;
+        skill_min_offers: number;
         previous: { year: number; period: Period; ready: boolean } | null;
     };
     status: {
@@ -60,12 +75,18 @@ export default function RoleFindingsPage() {
     const { filters, meta, data, status, careers } = usePage<Props>().props;
     const currentSemester = useCurrentSemester();
     const career = filters.career ?? "";
+    const skill: SkillType | "" = filters.skill ?? "";
 
-    const go = (params: Partial<{ year: number; period: Period; career: string }>) => {
-        const next = { year: meta.year, period: meta.period, career, ...params };
+    const go = (params: Partial<{ year: number; period: Period; career: string; skill: string }>) => {
+        const next = { year: meta.year, period: meta.period, career, skill, ...params };
         router.get(
             "/dashboard/indicators/roles",
-            { year: next.year, period: next.period, ...(next.career ? { career: next.career } : {}) },
+            {
+                year: next.year,
+                period: next.period,
+                ...(next.career ? { career: next.career } : {}),
+                ...(next.skill ? { skill: next.skill } : {}),
+            },
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -202,10 +223,21 @@ export default function RoleFindingsPage() {
 
                 {/* ================= KPIs ================= */}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <Kpi title="Roles analizados" value={roles.length} text="Roles con al menos una oferta en el semestre" />
-                    <Kpi title="Con carrera ISIL" value={withCareer.length} text="Roles vinculados a una carrera del portafolio" />
+                    <Kpi
+                        title="Roles analizados"
+                        value={roles.length}
+                        text="Roles con al menos una oferta en el semestre"
+                        help="Roles del catálogo con al menos una oferta TI del semestre con ese rol asignado. Suma los de carrera ISIL, los de oportunidad emergente y los transversales."
+                    />
+                    <Kpi
+                        title="Con carrera ISIL"
+                        value={withCareer.length}
+                        text="Roles vinculados a una carrera del portafolio"
+                        help="Roles cuya carrera principal es una carrera ISIL del portafolio. No incluye los emergentes ni los transversales."
+                    />
                     <Kpi
                         title="Oportunidad emergente"
+                        help="Roles que ninguna carrera ISIL cubre (videojuegos, blockchain, hardware…): pueden indicar una nueva carrera. Clic para verlos."
                         value={emerging.length}
                         text="Sin carrera ISIL · clic para ver"
                         onClick={() => go({ career: career === "emergente" ? "" : "emergente" })}
@@ -246,7 +278,34 @@ export default function RoleFindingsPage() {
                         <option value="emergente">Oportunidad emergente</option>
                         <option value="transversal">Transversales</option>
                     </select>
+                    <label htmlFor="skill" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                        Habilidades
+                    </label>
+                    <select
+                        id="skill"
+                        value={skill}
+                        onChange={(e) => go({ skill: e.target.value })}
+                        className="rounded-xl border bg-white px-4 py-2.5 text-[15px] dark:bg-slate-900 dark:text-slate-100"
+                    >
+                        <option value="">Todas</option>
+                        {SKILL_TYPES.map((t) => (
+                            <option key={t.key} value={t.key}>
+                                {t.label}
+                            </option>
+                        ))}
+                    </select>
                     <span className="text-sm text-slate-500">{shown} roles</span>
+                </div>
+
+                {/* ================= LEYENDA ================= */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
+                    <span className="font-semibold uppercase tracking-wide">Habilidades por tipo:</span>
+                    {SKILL_TYPES.filter((t) => !skill || t.key === skill).map((t) => (
+                        <span key={t.key} className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${t.chip}`}>
+                            {t.label}
+                        </span>
+                    ))}
+                    <span>· Pasa el cursor sobre una habilidad para ver en qué % de las ofertas del rol aparece (mínimo {data.skill_min_offers} ofertas).</span>
                 </div>
 
                 {/* ================= SECCIONES ================= */}
@@ -259,7 +318,7 @@ export default function RoleFindingsPage() {
                         ) : (
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                                 {s.roles.map((r) => (
-                                    <RoleCard key={r.id} role={r} sectionKey={s.key} prevLabel={prevLabel} />
+                                    <RoleCard key={r.id} role={r} sectionKey={s.key} prevLabel={prevLabel} skill={skill} variationHidden={data.preliminary} />
                                 ))}
                             </div>
                         )}
@@ -268,9 +327,11 @@ export default function RoleFindingsPage() {
 
                 <p className="text-xs text-slate-500">
                     Cómo se calcula: cada título de oferta TI recibe un rol del catálogo y un nivel (IA, revisado por el área usuaria). El nivel es el más pedido
-                    entre las ofertas cuyo título lo indica. Las habilidades son las tecnologías, lenguajes y metodologías más pedidas en las ofertas del rol. La
-                    variación compara la participación del rol (sus ofertas entre las ofertas con rol) con {prevLabel || "el semestre anterior"}; solo para roles
-                    con 20 ofertas o más en ambos semestres.
+                    entre los avisos distintos (título y empresa) cuyo título lo indica: un aviso republicado muchas veces cuenta una sola vez. Las habilidades
+                    son los lenguajes, tecnologías, metodologías y certificaciones que más ofertas del rol mencionan (mínimo {data.skill_min_offers} ofertas);
+                    las metodologías, solo si el texto de la oferta las nombra. La variación compara la participación del rol (sus ofertas entre las ofertas
+                    con rol) con {prevLabel || "el semestre anterior"}, para roles con 20 ofertas o más en ambos semestres, y se muestra cuando todas las
+                    ofertas tienen rol asignado.
                 </p>
             </div>
         </AppLayout>
@@ -281,7 +342,7 @@ function sum(list: Role[]) {
     return list.reduce((n, r) => n + r.offers, 0);
 }
 
-function Kpi({ title, value, text, onClick, active }: { title: string; value: number; text: string; onClick?: () => void; active?: boolean }) {
+function Kpi({ title, value, text, help, onClick, active }: { title: string; value: number; text: string; help: string; onClick?: () => void; active?: boolean }) {
     const Tag = onClick ? "button" : "div";
     return (
         <Tag
@@ -290,66 +351,125 @@ function Kpi({ title, value, text, onClick, active }: { title: string; value: nu
                 active ? "border-sky-500 ring-2 ring-sky-200 dark:ring-sky-800" : ""
             }`}
         >
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{title}</p>
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                {title}
+                <HelpIcon text={help} />
+            </p>
             <p className="mt-1 text-3xl font-extrabold text-[#0A2540] dark:text-slate-100">{value}</p>
             <p className="mt-1 text-sm text-slate-500">{text}</p>
         </Tag>
     );
 }
 
-function RoleCard({ role, sectionKey, prevLabel }: { role: Role; sectionKey: string; prevLabel: string }) {
-    const levelText = role.level ?? "Nivel sin dato";
-    const levelTitle = role.level
-        ? `Nivel más pedido (${role.level_pct} %) entre las ofertas cuyo título lo indica (${role.level_known_pct} % de las ofertas)`
-        : "Los títulos de estas ofertas no indican el nivel";
+function RoleCard({
+    role,
+    sectionKey,
+    prevLabel,
+    skill,
+    variationHidden,
+}: {
+    role: Role;
+    sectionKey: string;
+    prevLabel: string;
+    skill: SkillType | "";
+    variationHidden: boolean;
+}) {
+    const levelHelp = role.level
+        ? `Nivel de experiencia que más se repite en las ofertas del rol: ${role.level} en el ${role.level_pct} % de los ${nf.format(role.level_postings)} avisos distintos cuyo título indica el nivel (${role.level_known_pct} % de los avisos).`
+        : role.level_postings > 0
+          ? `Nivel de experiencia que más se repite en las ofertas del rol. Solo ${role.level_postings} avisos distintos indican el nivel en el título: muy pocos para afirmarlo (mínimo 5).`
+          : "Nivel de experiencia que más se repite en las ofertas del rol. Los títulos de estas ofertas no indican el nivel.";
     // Carrera que no es la de la sección: la secundaria (o la principal, si la sección es la secundaria)
-    const other =
+    const other: { label: string; career: string; help: string } | null =
         role.kind === "emergente"
-            ? role.career2 && `Afín: ${role.career2}`
+            ? role.career2
+                ? { label: "Afín", career: role.career2, help: "Carrera ISIL más cercana, aunque no cubre el rol" }
+                : null
             : sectionKey.endsWith("-2")
-              ? role.career && `Principal: ${role.career}`
-              : role.career2 && `También: ${role.career2}`;
+              ? role.career
+                  ? { label: "Principal", career: role.career, help: "Carrera ISIL principal del rol" }
+                  : null
+              : role.career2
+                ? { label: "También", career: role.career2, help: "Carrera secundaria relacionada" }
+                : null;
+    const types = SKILL_TYPES.filter((t) => (!skill || t.key === skill) && (role.skills[t.key]?.length ?? 0) > 0);
+    const limit = skill ? 5 : 3;
 
     return (
-        <article className="rounded-2xl border p-4 transition hover:border-sky-300 dark:border-slate-700" title={role.description ?? undefined}>
+        <article className="rounded-2xl border p-4 transition hover:border-sky-300 dark:border-slate-700">
             <div className="flex items-start justify-between gap-3">
-                <h3 className="text-[17px] font-semibold leading-snug text-[#0A2540] dark:text-slate-100">{role.name}</h3>
-                <Variation value={role.variation} prevLabel={prevLabel} />
+                <h3 className="text-[17px] font-semibold leading-snug text-[#0A2540] dark:text-slate-100" title={role.description ?? undefined}>
+                    {role.name}
+                </h3>
+                <Variation value={role.variation} prevLabel={prevLabel} hidden={variationHidden} />
             </div>
-            <p className="mt-1 text-sm text-slate-500">
-                {nf.format(role.offers)} ofertas · <span title={levelTitle}>{levelText}</span>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+                {nf.format(role.offers)} ofertas · Nivel más pedido: <span className="font-medium text-slate-700 dark:text-slate-300">{role.level ?? "sin dato"}</span>
+                <HelpIcon text={levelHelp} />
             </p>
-            {other && <p className="mt-0.5 text-xs text-slate-400">{other}</p>}
-            {role.skills.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                    {role.skills.map((s) => (
-                        <span key={s} className="rounded-full bg-sky-50 px-2.5 py-1 text-[13px] text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
-                            {s}
-                        </span>
+            {other && (
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
+                    {other.label}: {other.career}
+                    <HelpIcon text={other.help} />
+                </p>
+            )}
+            {types.length > 0 ? (
+                <div className="mt-3 space-y-2">
+                    {types.map((t) => (
+                        <div key={t.key} className="flex flex-wrap items-center gap-1.5">
+                            <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t.label}</span>
+                            {(role.skills[t.key] ?? []).slice(0, limit).map((s) => (
+                                <HelpTooltip
+                                    key={s.name}
+                                    text={`Aparece en ${s.pct.toLocaleString("es-PE", { maximumFractionDigits: 1 })} % de las ofertas de este rol (${nf.format(s.n)} ofertas)`}
+                                >
+                                    <span tabIndex={0} className={`cursor-default rounded-full px-2.5 py-1 text-[13px] ${t.chip}`}>
+                                        {s.name}
+                                    </span>
+                                </HelpTooltip>
+                            ))}
+                        </div>
                     ))}
                 </div>
+            ) : (
+                <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-400">
+                    {skill
+                        ? `Sin ${SKILL_TYPES.find((t) => t.key === skill)?.label.toLowerCase()} con suficientes menciones`
+                        : "Sin habilidades con suficientes menciones"}
+                    <HelpIcon text="Ninguna habilidad aparece en 5 ofertas o más de este rol. Muchas ofertas de los portales no guardan la descripción, así que solo cuenta lo que se detecta en el título, los requisitos o las habilidades." />
+                </p>
             )}
         </article>
     );
 }
 
-function Variation({ value, prevLabel }: { value: number | null; prevLabel: string }) {
+function Variation({ value, prevLabel, hidden }: { value: number | null; prevLabel: string; hidden: boolean }) {
+    if (hidden) {
+        return (
+            <HelpTooltip text="La variación se mostrará cuando todas las ofertas tengan rol asignado">
+                <span tabIndex={0} className="shrink-0 cursor-help text-sm font-semibold text-slate-400">
+                    —
+                </span>
+            </HelpTooltip>
+        );
+    }
     if (value === null) {
         return (
-            <span className="flex items-center text-xs text-slate-400" title="Sin variación: pocas ofertas o semestre anterior sin calcular">
-                <Minus className="h-3.5 w-3.5" />
-            </span>
+            <HelpTooltip text={`Sin variación: menos de 20 ofertas en este semestre o en ${prevLabel || "el anterior"}, o semestre anterior sin calcular`}>
+                <span tabIndex={0} className="flex shrink-0 cursor-help items-center text-xs text-slate-400">
+                    <Minus className="h-3.5 w-3.5" />
+                </span>
+            </HelpTooltip>
         );
     }
     const up = value >= 0;
     const Icon = up ? ArrowUpRight : ArrowDownRight;
     return (
-        <span
-            className={`flex shrink-0 items-center gap-0.5 text-sm font-semibold ${up ? "text-emerald-600" : "text-rose-600"}`}
-            title={`Variación de la participación del rol frente a ${prevLabel}`}
-        >
-            <Icon className="h-4 w-4" />
-            {Math.abs(value).toLocaleString("es-PE", { maximumFractionDigits: 0 })}%
-        </span>
+        <HelpTooltip text={`Variación de la participación del rol (sus ofertas entre las ofertas con rol) frente a ${prevLabel}`}>
+            <span tabIndex={0} className={`flex shrink-0 cursor-help items-center gap-0.5 text-sm font-semibold ${up ? "text-emerald-600" : "text-rose-600"}`}>
+                <Icon className="h-4 w-4" />
+                {Math.abs(value).toLocaleString("es-PE", { maximumFractionDigits: 0 })}%
+            </span>
+        </HelpTooltip>
     );
 }

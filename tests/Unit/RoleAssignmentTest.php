@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\AiClassification\OpenAiClient;
+use App\Services\AiClassification\TitleKey;
 use App\Services\JobRoles\RoleAssignments;
 use App\Services\JobRoles\RoleHistoryAssigner;
 use Illuminate\Database\Schema\Blueprint;
@@ -88,6 +89,29 @@ class RoleAssignmentTest extends TestCase
         $this->assertFalse(RoleAssignments::catalogApproved());
         $this->expectExceptionMessage('no está aprobado');
         (new RoleHistoryAssigner(new OpenAiClient))->submit(['k' => 'Java Developer'], 10, 1);
+    }
+
+    public function test_un_titulo_con_parentesis_solo_asigna_su_variante(): void
+    {
+        DB::table(RoleAssignments::TABLE)->whereIn('title_key', [TitleKey::key('Software Engineer'), TitleKey::key('DevOps Engineer'), TitleKey::key('Senior DevOps Engineer')])->delete();   // si están en la muestra
+        DB::table(RoleAssignments::TABLE)->insert([
+            ['title_key' => TitleKey::key('Software Engineer'), 'title' => 'Software Engineer (MATLAB/Simulink) (CPT Centurion)', 'job_role_id' => 1, 'level' => 'sin_dato', 'source' => 'validacion'],
+            ['title_key' => TitleKey::key('DevOps Engineer'), 'title' => 'DevOps Engineer (m/w/d)', 'job_role_id' => 6, 'level' => 'sin_dato', 'source' => 'validacion'],
+            ['title_key' => TitleKey::key('Senior DevOps Engineer'), 'title' => 'Senior Devops Engineer (100% Remote, Worldwide)', 'job_role_id' => 6, 'level' => 'senior', 'source' => 'validacion'],
+        ]);
+        $map = RoleAssignments::map();
+        $match = fn (string $t) => RoleAssignments::match($map, TitleKey::key($t), $t);
+
+        // La variante clasificada sí; el título genérico de la misma clave no hereda ese rol
+        $this->assertSame([1, 'sin_dato'], $match('Software Engineer (MATLAB/Simulink) (CPT Centurion)'));
+        $this->assertNull($match('Software Engineer'));
+        $this->assertNull($match('Software Engineer (Backend)'));
+        // La marca de género no hace variante: vale para toda la clave
+        $this->assertSame([6, 'sin_dato'], $match('DevOps Engineer'));
+        $this->assertSame([6, 'sin_dato'], $match('DevOps Engineer (w/m/d)'));
+        // Ni un paréntesis de solo modalidad o porcentaje
+        $this->assertSame([6, 'senior'], $match('Senior DevOps Engineer'));
+        $this->assertSame([6, 'senior'], $match('Senior DevOps Engineer (Hybrid)'));
     }
 
     public function test_aprobado_cuando_todos_los_roles_activos_lo_estan(): void

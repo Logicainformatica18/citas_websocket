@@ -26,13 +26,16 @@ class RoleFindingsController extends Controller
         $available = RoleAssignments::available();
 
         $data = $available ? RoleFacts::page($year, $period)
-            : ['roles' => [], 'ti_offers' => 0, 'assigned_offers' => 0, 'coverage_pct' => 0, 'previous' => null];
+            : ['roles' => [], 'ti_offers' => 0, 'assigned_offers' => 0, 'coverage_pct' => 0, 'preliminary' => true,
+                'skill_min_offers' => RoleFacts::SKILL_MIN_OFFERS, 'previous' => null];
 
         return Inertia::render('DashboardRoles/Index', [
             'filters' => [
                 'year' => $year,
                 'period' => $period,
                 'career' => $request->filled('career') ? (string) $request->get('career') : null,
+                // Tipo de habilidad que muestran las tarjetas (language, technology, methodology, certification)
+                'skill' => in_array($request->get('skill'), RoleFacts::SKILL_PIVOTS, true) ? (string) $request->get('skill') : null,
             ],
             'meta' => [
                 'year' => $year,

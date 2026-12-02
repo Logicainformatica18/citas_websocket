@@ -301,3 +301,53 @@ habilidades más pedidas por rol y el total del semestre (ofertas TI y ofertas c
 
 **Requisitos y funciones** e **Indicios para una nueva carrera** siguen sin desarrollo: solo el análisis
 (`ANALISIS.md`) y sus mockups. Ninguno tiene página.
+
+## 8. Correcciones de datos y mejoras de la página (2026-12-02, tarde)
+
+Revisión del área usuaria de la página con 2026 Jul – Dic. Sin migraciones ni variables nuevas. Recalcular con
+`php artisan indicators:refresh-all --only=roles` (6 semestres en ≈ 80 s).
+
+**Rol del título: variantes con paréntesis.** La clave del título (`TitleKey`) quita el texto entre paréntesis, así que
+"Software Engineer" y "Software Engineer (MATLAB/Simulink) (CPT Centurion)" comparten clave. La validación clasificó
+la segunda (Automatización industrial) y el rol se aplicaba a las 637 ofertas de "Software Engineer" y "Senior
+Software Engineer". Ahora (`RoleAssignments::map()/match()/variant()`) un título clasificado con paréntesis de
+contenido vale solo para esa variante; los paréntesis de puro ruido (modalidad, género, nivel, porcentaje, código:
+"100% Remote, Worldwide", "m/w/d", "4093") no cuentan. 138 de las 963 asignaciones quedan solo para su variante. La
+asignación del histórico (`roles:classify-history`) envía el título SIN paréntesis, así el rol vale para toda la clave.
+
+**Nivel más pedido.** Era la moda por ofertas: "Trainee DevOps Engineer | No experience needed (Ref: 7501)" de
+Qualify Nation Recruitment (reed) está 679 veces (16 ciudades, 42 días; es un programa de formación) y ponía
+"Practicante" a Ingeniero DevOps. Ahora es la moda entre **avisos distintos** (título + empresa; filas `nivel` del
+precálculo), sin "sin dato", y solo con al menos 5 avisos que indiquen el nivel (si no, "sin dato" con la explicación
+en el ⓘ). El predominio de "Senior" viene de los títulos: en el rol más grande (Ingeniero / Desarrollador de Software) solo el 35 % de los avisos indica nivel y, entre esos, los
+avisos en inglés marcan "Senior/Sr/Principal" mucho más que "Junior".
+
+**Habilidades.** Frecuencia: % de ofertas del rol que mencionan la entidad, mínimo 5 ofertas, hasta 5 por tipo
+(lenguajes, tecnologías, metodologías, certificaciones; antes no había certificaciones). Solo entidades activas y sin
+las exclusiones de `entity_association_exclusions`. Las **metodologías** se confirman además con `EntityTextMatcher`
+en el texto de la oferta: los scrapers "ByMethodologies" asocian cada resultado de la búsqueda sin mirar el texto
+(Arbeitnow devuelve las mismas ofertas para cualquier búsqueda y les asocia las 19 metodologías: 18 por oferta), y
+`entities:exclude-associations` nunca las había revisado. Muestras de 1 500 asociaciones: el texto nombra la
+metodología en el 0 % (Metodología startup), 0,4 % (Customer development), 0,1 % (Hybrid Agile), 0,1 % (Lean
+Startup) y 0,7 % (Design Thinking). Limitación: desde 2026-07 Adzuna, reed, Arbeitnow y Computrabajo no tienen
+descripción en la base, así que muchas tarjetas quedan "Sin habilidades con suficientes menciones".
+
+**Propuesta, sin aplicar:** `php artisan entities:exclude-associations --type=methodologies` (nuevo tipo; no entra en
+`all`, sin fecha de confianza) marca sin borrar las asociaciones de metodologías que el texto no confirma. `--dry-run`:
+295 734 evaluadas, 9 469 confirmadas, **286 265 excluidas (96,8 %)**; 143 s. Afecta a todos los indicadores que usan
+metodologías (por eso no se ejecutó). Después: `indicators:refresh-all`. A futuro, los scrapers de metodologías
+deberían confirmar con el matcher antes de asociar, como los de tecnologías.
+
+**Variación.** Mientras los datos sean preliminares (catálogo sin aprobar, histórico sin asignar o cobertura del
+semestre < 90 %) la tarjeta muestra "—" con el aviso "La variación se mostrará cuando todas las ofertas tengan rol
+asignado".
+
+**Página.** Habilidades agrupadas por tipo con su color de chip y etiqueta, leyenda arriba de las tarjetas, filtro
+"Habilidades" junto al de carrera (`?skill=`; con un tipo, hasta 5 elementos), tooltip en cada chip ("Aparece en X % de
+las ofertas de este rol (N ofertas)") y ⓘ en las tres tarjetas de resumen, el nivel más pedido, "También:"/"Afín:" y la
+variación.
+
+**Tipos de entidad a revisar (no se cambiaron):** metodologías que no lo son: ISO 27001 (estándar/certificación),
+CompTIA y SANS (certificaciones/formación), Cisco Systems (fabricante); lenguajes que son formatos: JSON, XML (y HTML,
+CSS como marcado); duplicados por tipo con la otra versión inactiva: DevOps (metodología / tecnología), LeSS y SAFe
+(metodología / tecnología), CompTIA A+ (certificación / tecnología).

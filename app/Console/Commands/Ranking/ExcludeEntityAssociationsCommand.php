@@ -30,11 +30,16 @@ use Illuminate\Support\Facades\Schema;
  * (p. ej. tras ajustar reglas o activar una entidad) pasan a vigente = 0. Nunca borra filas.
  * Procesa las ofertas en bloques (chunkById): memoria constante con millones de filas.
  * Después: php artisan ranking:refresh-{tipo}
+ *
+ * Metodologías (--type=methodologies, no entra en "all"): no tienen ranking propio (no están en
+ * config/entity_rankings.php) y sus scrapers ("ByMethodologies") asocian CADA resultado de la búsqueda sin mirar
+ * el texto (Arbeitnow devuelve las mismas ofertas para cualquier búsqueda), así que la fecha de confianza no aplica:
+ * se evalúan siempre todas. Después: php artisan indicators:refresh-all (las usan Hallazgos por rol, alineamiento…).
  */
 class ExcludeEntityAssociationsCommand extends Command
 {
     protected $signature = 'entities:exclude-associations
-        {--type=all : languages, technologies, certifications o all}
+        {--type=all : languages, technologies, certifications, methodologies o all (all = las tres primeras)}
         {--dry-run : solo informa; no escribe exclusiones}
         {--chunk=500 : ofertas por bloque}';
 
@@ -53,8 +58,8 @@ class ExcludeEntityAssociationsCommand extends Command
         $type = (string) $this->option('type');
         $types = $type === 'all' ? ['languages', 'technologies', 'certifications'] : [$type];
         foreach ($types as $t) {
-            if (! config("entity_rankings.{$t}")) {
-                $this->error("--type={$t} no existe en config/entity_rankings.php");
+            if (! self::typeConfig($t)) {
+                $this->error("--type={$t} no existe en config/entity_rankings.php ni es methodologies");
 
                 return self::INVALID;
             }
@@ -83,14 +88,28 @@ class ExcludeEntityAssociationsCommand extends Command
             $this->info("Fecha de confianza guardada: {$runStart}");
         }
 
-        $this->info('Listo. Ahora: php artisan ranking:refresh-' . ($type === 'all' ? '{languages,technologies,certifications}' : $type));
+        $this->info($type === 'methodologies' ? 'Listo. Ahora: php artisan indicators:refresh-all'
+            : 'Listo. Ahora: php artisan ranking:refresh-' . ($type === 'all' ? '{languages,technologies,certifications}' : $type));
 
         return self::SUCCESS;
     }
 
+    /** Configuración del tipo: la del ranking, o la de las metodologías (sin ranking ni fecha de confianza). */
+    private static function typeConfig(string $type): ?array
+    {
+        if ($type === 'methodologies') {
+            return ['entity_type' => 'methodology', 'pivot_table' => 'methodology_job', 'trust' => false];
+        }
+
+        return config("entity_rankings.{$type}") ?: null;
+    }
+
     private function processType(string $type, string $table, bool $dry, ?string $trustSince): void
     {
-        $cfg = config("entity_rankings.{$type}");
+        $cfg = self::typeConfig($type);
+        if (($cfg['trust'] ?? true) === false) {
+            $trustSince = null;   // ver la nota de las metodologías arriba
+        }
         $pivot = $cfg['pivot_table'];
         $startedAt = microtime(true);
         $runStart = DB::selectOne('SELECT NOW() AS t')->t;

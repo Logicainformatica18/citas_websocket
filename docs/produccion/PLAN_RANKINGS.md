@@ -804,6 +804,23 @@ Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 7.
 - Pruebas: `tests/Unit/RoleAssignmentTest.php` (4).
 - **Requisitos y funciones** e **Indicios para una nueva carrera**: solo análisis y mockups; sin desarrollo ni página.
 
+### Hallazgos por rol: correcciones de datos y mejoras de la página (2026-12-02)
+
+Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 8. Sin migraciones; recalcular con
+`indicators:refresh-all --only=roles`.
+
+- **Rol por variante del título:** un título clasificado con paréntesis de contenido vale solo para esa variante
+  ("Software Engineer" ya no hereda "Automatización Industrial" de "Software Engineer (MATLAB/Simulink)").
+  `roles:classify-history` envía el título sin paréntesis.
+- **Nivel más pedido:** moda entre avisos distintos (título + empresa), sin "sin dato", mínimo 5 avisos. Un aviso de
+  formación repetido 679 veces ya no pone "Practicante" a Ingeniero DevOps.
+- **Habilidades:** frecuencia por tipo (lenguajes, tecnologías, metodologías, certificaciones), mínimo 5 ofertas;
+  metodologías confirmadas en el texto (sus scrapers asocian por búsqueda, no por texto).
+- **Propuesta sin aplicar:** `entities:exclude-associations --type=methodologies` (dry-run: 96,8 % de 295 734
+  asociaciones sin mención).
+- **Página:** variación "—" mientras los datos sean preliminares, chips por tipo con color, leyenda, filtro de tipo
+  (`?skill=`) y tooltips de ayuda.
+
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**
   (`course_language`): los 6 lenguajes nuevos solo los buscan Adzuna, Arbeitnow, Computrabajo, Jooble, Selecta y

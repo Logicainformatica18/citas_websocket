@@ -6,6 +6,7 @@ use App\Services\Indicators\IndicatorFacts;
 use App\Services\Indicators\IndicatorScope;
 use App\Services\JobRoles\RoleAssignments;
 use App\Services\JobRoles\TiTitles;
+use App\Services\Matching\EntityTextMatcher;
 use Illuminate\Support\Facades\DB;
 use PDO;
 
@@ -18,18 +19,43 @@ use PDO;
  *
  * Filas (columna source = tipo de fila):
  *   rol        role_id, seniority = nivel del título, country, n = ofertas
- *   habilidad  role_id, company = nombre de la entidad (tecnología, lenguaje o metodología activa), n2 = su id,
- *              n = ofertas del rol que la piden (las 8 más pedidas por rol)
+ *   nivel      role_id, seniority = nivel del título, n = avisos distintos (título + empresa). Base del "nivel más
+ *              pedido": un mismo aviso republicado cientos de veces (p. ej. 679 copias de "Trainee DevOps Engineer |
+ *              No experience needed" de una sola empresa en 2026-s2) cuenta una vez.
+ *   habilidad  role_id, seniority = tipo de la entidad (language, technology, methodology, certification),
+ *              company = nombre de la entidad, n2 = su id, n = ofertas del rol que la mencionan
  *   total      n = ofertas TI del semestre, n2 = de ellas, con rol asignado (cobertura)
+ *
+ * Habilidades: FRECUENCIA (ofertas del rol que mencionan la entidad), las SKILLS_PER_TYPE primeras de cada tipo con
+ * al menos SKILL_MIN_OFFERS ofertas; solo entidades activas y sin las asociaciones de entity_association_exclusions
+ * (IndicatorScope::associationsSql). Las metodologías, además, solo si EntityTextMatcher confirma la mención en el
+ * texto de la oferta: los scrapers "ByMethodologies" asocian cada resultado de la búsqueda (Arbeitnow devuelve las
+ * mismas ofertas para cualquier búsqueda y les asocia las 19 metodologías) y entities:exclude-associations no las
+ * había revisado nunca.
  */
 final class RoleFacts
 {
     public const INDICATOR = 'roles';
 
-    /** Habilidades guardadas por rol (la página muestra 3). */
-    public const SKILLS_PER_ROLE = 8;
+    /** Habilidades guardadas por rol y tipo (la página muestra 3 por tipo, o 5 con el filtro de tipo). */
+    public const SKILLS_PER_TYPE = 5;
 
-    private const SKILL_PIVOTS = ['technology_job', 'language_job', 'methodology_job'];
+    /** Ofertas mínimas del rol que deben mencionar una entidad para mostrarla. */
+    public const SKILL_MIN_OFFERS = 5;
+
+    /** Avisos distintos con nivel en el título necesarios para mostrar el "nivel más pedido". */
+    public const LEVEL_MIN_POSTINGS = 5;
+
+    /** Pivote => tipo de entidad (market_entities.entity_type), en el orden en que se muestran. */
+    public const SKILL_PIVOTS = [
+        'language_job' => 'language',
+        'technology_job' => 'technology',
+        'methodology_job' => 'methodology',
+        'certification_job' => 'certification',
+    ];
+
+    /** Cobertura mínima (% de ofertas TI con rol) para mostrar la variación con datos completos. */
+    public const VARIATION_MIN_COVERAGE = 90;
 
     public static function refresh(int $year, string $period): array
     {
@@ -47,13 +73,14 @@ final class RoleFacts
         [$from, $to] = CareerRankingFacts::range($year, $period);
         $counts = [];      // "rol|nivel|país" => n
         $offerRole = [];   // oferta => rol
+        $postings = [];    // "rol|nivel" => [clave del título|empresa => true]
         $ti = 0;
 
         TiTitles::usesStaging();   // carga los mapas del staging antes de abrir la lectura sin búfer
         $pdo = DB::connection()->getPdo();
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
         try {
-            $st = $pdo->prepare("SELECT id, title, title_key, ti_status, country FROM job_offers
+            $st = $pdo->prepare("SELECT id, title, title_key, ti_status, country, company FROM job_offers
                 WHERE published_at BETWEEN ? AND ? AND ti_status NOT IN ('no_ti', 'dudosa')");
             $st->execute([$from, $to]);
             while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
@@ -62,13 +89,15 @@ final class RoleFacts
                     continue;
                 }
                 $ti++;
-                if (! isset($map[$key])) {
+                $match = RoleAssignments::match($map, $key, $r['title']);
+                if ($match === null) {
                     continue;
                 }
-                [$role, $level] = $map[$key];
+                [$role, $level] = $match;
                 $k = $role . '|' . $level . '|' . ($r['country'] ?? '');
                 $counts[$k] = ($counts[$k] ?? 0) + 1;
                 $offerRole[(int) $r['id']] = $role;
+                $postings[$role . '|' . $level][$key . '|' . mb_strtolower(trim((string) $r['company']))] = true;
             }
             $st->closeCursor();
         } finally {
@@ -80,9 +109,13 @@ final class RoleFacts
             [$role, $level, $country] = explode('|', $k, 3);
             $rows[] = self::row(['source' => 'rol', 'role_id' => (int) $role, 'seniority' => $level, 'country' => $country !== '' ? $country : null, 'n' => $n]);
         }
+        foreach ($postings as $k => $set) {
+            [$role, $level] = explode('|', $k, 2);
+            $rows[] = self::row(['source' => 'nivel', 'role_id' => (int) $role, 'seniority' => $level, 'n' => count($set)]);
+        }
         foreach (self::skills($offerRole) as $role => $skills) {
-            foreach ($skills as $entityId => [$name, $n]) {
-                $rows[] = self::row(['source' => 'habilidad', 'role_id' => $role, 'company' => mb_substr($name, 0, 255), 'n' => $n, 'n2' => $entityId]);
+            foreach ($skills as $entityId => [$type, $name, $n]) {
+                $rows[] = self::row(['source' => 'habilidad', 'role_id' => $role, 'seniority' => $type, 'company' => mb_substr($name, 0, 255), 'n' => $n, 'n2' => $entityId]);
             }
         }
         $rows[] = self::row(['source' => 'total', 'n' => $ti, 'n2' => count($offerRole)]);
@@ -90,39 +123,77 @@ final class RoleFacts
         return $rows;
     }
 
-    /** Las entidades más pedidas por rol: [rol => [entidad => [nombre, ofertas]]]. */
+    /** Las entidades más frecuentes por rol y tipo: [rol => [entidad => [tipo, nombre, ofertas]]]. */
     private static function skills(array $offerRole): array
     {
         $byRole = [];   // rol => entidad => ofertas
-        $ids = array_keys($offerRole);
-        foreach (array_chunk($ids, 5000) as $chunk) {
+        $typeOf = [];   // entidad => tipo
+        $matcher = null;
+        foreach (array_chunk(array_keys($offerRole), 2000) as $chunk) {
             $in = implode(',', $chunk);
-            foreach (self::SKILL_PIVOTS as $pivot) {
-                $sql = "SELECT DISTINCT p.job_offer_id, p.market_entity_id FROM {$pivot} p WHERE p.job_offer_id IN ({$in})"
-                    . ' AND p.market_entity_id IS NOT NULL' . IndicatorScope::associationsSql($pivot, 'p');
-                foreach (DB::select($sql) as $r) {
-                    $role = $offerRole[(int) $r->job_offer_id];
+            foreach (self::SKILL_PIVOTS as $pivot => $type) {
+                $pairs = DB::select("SELECT DISTINCT p.job_offer_id, p.market_entity_id FROM {$pivot} p WHERE p.job_offer_id IN ({$in})"
+                    . ' AND p.market_entity_id IS NOT NULL' . IndicatorScope::associationsSql($pivot, 'p'));
+                if ($type === 'methodology' && $pairs) {
+                    $pairs = self::confirmedInText($pairs, $matcher ??= EntityTextMatcher::for('methodology'));
+                }
+                foreach ($pairs as $r) {
                     $e = (int) $r->market_entity_id;
+                    $role = $offerRole[(int) $r->job_offer_id];
                     $byRole[$role][$e] = ($byRole[$role][$e] ?? 0) + 1;
+                    $typeOf[$e] = $type;
                 }
             }
         }
+
         $top = [];
-        $need = [];
         foreach ($byRole as $role => $entities) {
             arsort($entities);
-            $top[$role] = array_slice($entities, 0, self::SKILLS_PER_ROLE, true);
-            $need += array_fill_keys(array_keys($top[$role]), true);
+            $perType = [];
+            foreach ($entities as $e => $n) {
+                if ($n < self::SKILL_MIN_OFFERS) {
+                    break;   // ordenadas de mayor a menor
+                }
+                $t = $typeOf[$e];
+                if (($perType[$t] ?? 0) < self::SKILLS_PER_TYPE) {
+                    $perType[$t] = ($perType[$t] ?? 0) + 1;
+                    $top[$role][$e] = $n;
+                }
+            }
         }
-        $names = $need ? DB::table('market_entities')->whereIn('id', array_keys($need))->pluck('name', 'id')->all() : [];
+        $ids = [];
+        foreach ($top as $entities) {
+            $ids += array_fill_keys(array_keys($entities), true);
+        }
+        $ids = array_keys($ids);
+        $names = $ids ? DB::table('market_entities')->whereIn('id', $ids)->pluck('name', 'id')->all() : [];
         $out = [];
         foreach ($top as $role => $entities) {
             foreach ($entities as $e => $n) {
-                $out[$role][$e] = [(string) ($names[$e] ?? $e), $n];
+                $out[$role][$e] = [$typeOf[$e], (string) ($names[$e] ?? $e), $n];
             }
         }
 
         return $out;
+    }
+
+    /** Pares (oferta, metodología) cuya mención confirma el matcher en título + descripción + requisitos + habilidades. */
+    private static function confirmedInText(array $pairs, EntityTextMatcher $matcher): array
+    {
+        $ids = array_values(array_unique(array_map(fn ($r) => (int) $r->job_offer_id, $pairs)));
+        $text = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            foreach (DB::table('job_offers')->whereIn('id', $chunk)->get(['id', 'title', 'description', 'requirements', 'skills']) as $o) {
+                $text[(int) $o->id] = [(string) $o->title, implode("\n", array_filter([$o->description, $o->requirements, $o->skills]))];
+            }
+        }
+
+        return array_values(array_filter($pairs, function ($r) use ($matcher, $text) {
+            $e = (int) $r->market_entity_id;
+            [$title, $body] = $text[(int) $r->job_offer_id] ?? ['', ''];
+
+            return $matcher->has($e) && $matcher->confirms($e, $title, $body);
+        }));
     }
 
     private static function row(array $values): array
@@ -143,8 +214,27 @@ final class RoleFacts
     }
 
     /**
-     * Datos de la página: roles con ofertas (con carrera, nivel más pedido, habilidades y variación frente al
-     * semestre anterior) y totales.
+     * ¿Datos preliminares? Mientras el catálogo no esté aprobado o el rol no esté asignado a todo el histórico
+     * (scope "validacion", o cobertura del semestre por debajo de VARIATION_MIN_COVERAGE). Entonces no se muestra la
+     * variación: con una muestra, un título con muchas ofertas mueve demasiado a su rol.
+     */
+    public static function preliminary(float ...$coverages): bool
+    {
+        if (RoleAssignments::scope() !== 'todo') {
+            return true;
+        }
+        foreach ($coverages as $c) {
+            if ($c < self::VARIATION_MIN_COVERAGE) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Datos de la página: roles con ofertas (con carrera, nivel más pedido, habilidades por tipo y variación frente
+     * al semestre anterior) y totales.
      */
     public static function page(int $year, string $period): array
     {
@@ -154,18 +244,22 @@ final class RoleFacts
         $prev = $prevReady ? self::rows($py, $pp) : [];
 
         $sum = function (array $rows): array {
-            $by = ['roles' => [], 'levels' => [], 'skills' => [], 'ti' => 0, 'assigned' => 0];
+            $by = ['roles' => [], 'levels' => [], 'postings' => [], 'skills' => [], 'ti' => 0, 'assigned' => 0];
             foreach ($rows as $r) {
+                $id = $r['role_id'];
                 if ($r['source'] === 'total') {
                     $by['ti'] = (int) $r['n'];
                     $by['assigned'] = (int) $r['n2'];
                 } elseif ($r['source'] === 'rol') {
-                    $by['roles'][$r['role_id']] = ($by['roles'][$r['role_id']] ?? 0) + (int) $r['n'];
-                    $by['levels'][$r['role_id']][$r['seniority']] = ($by['levels'][$r['role_id']][$r['seniority']] ?? 0) + (int) $r['n'];
+                    $by['roles'][$id] = ($by['roles'][$id] ?? 0) + (int) $r['n'];
+                    $by['levels'][$id][$r['seniority']] = ($by['levels'][$id][$r['seniority']] ?? 0) + (int) $r['n'];
+                } elseif ($r['source'] === 'nivel') {
+                    $by['postings'][$id][$r['seniority']] = (int) $r['n'];
                 } elseif ($r['source'] === 'habilidad') {
-                    $by['skills'][$r['role_id']][] = [(string) $r['company'], (int) $r['n']];
+                    $by['skills'][$id][] = ['type' => (string) ($r['seniority'] ?? 'technology'), 'name' => (string) $r['company'], 'n' => (int) $r['n']];
                 }
             }
+            $by['coverage'] = $by['ti'] ? round($by['assigned'] / $by['ti'] * 100, 1) : 0.0;
 
             return $by;
         };
@@ -173,6 +267,7 @@ final class RoleFacts
         $before = $sum($prev);
         $totalNow = array_sum($now['roles']);
         $totalBefore = array_sum($before['roles']);
+        $preliminary = self::preliminary($now['coverage'], $before['coverage']);
 
         $careers = DB::table('careers')->pluck('name', 'id')->all();
         $roles = DB::table('job_roles')->where('active', true)->whereIn('id', array_keys($now['roles']) ?: [0])->get()->keyBy('id');
@@ -182,17 +277,28 @@ final class RoleFacts
             if (! $role) {
                 continue;
             }
-            $levels = $now['levels'][$id] ?? [];
-            unset($levels['sin_dato']);
-            arsort($levels);
-            $known = array_sum($levels);
-            $top = array_key_first($levels);
-            $skills = $now['skills'][$id] ?? [];
-            usort($skills, fn ($a, $b) => $b[1] <=> $a[1]);
+            // Nivel más pedido: moda entre los avisos distintos (título + empresa) cuyo título indica el nivel ("sin
+            // dato" no cuenta). Sin filas "nivel" (precálculo anterior), por ofertas.
+            $base = $now['postings'][$id] ?? $now['levels'][$id] ?? [];
+            $all = array_sum($base);
+            unset($base['sin_dato']);
+            arsort($base);
+            $known = array_sum($base);
+            $top = $known >= self::LEVEL_MIN_POSTINGS ? array_key_first($base) : null;   // con muy pocos avisos no se afirma
+
+            $skills = [];
+            foreach ($now['skills'][$id] ?? [] as $s) {
+                $skills[$s['type']][] = ['name' => $s['name'], 'n' => $s['n'], 'pct' => $n ? round($s['n'] / $n * 100, 1) : 0];
+            }
+            foreach ($skills as &$list) {
+                usort($list, fn ($a, $b) => $b['n'] <=> $a['n'] ?: strcmp($a['name'], $b['name']));
+            }
+            unset($list);
+
             // Variación de la PARTICIPACIÓN del rol (sus ofertas / ofertas con rol) frente al semestre anterior: no
             // depende de cuántas ofertas trae cada semestre (el actual puede estar en curso).
             $variation = null;
-            if ($prevReady && $totalBefore > 0 && $totalNow > 0 && ($before['roles'][$id] ?? 0) >= 20 && $n >= 20) {
+            if (! $preliminary && $prevReady && $totalBefore > 0 && $totalNow > 0 && ($before['roles'][$id] ?? 0) >= 20 && $n >= 20) {
                 $variation = round((($n / $totalNow) / ($before['roles'][$id] / $totalBefore) - 1) * 100, 1);
             }
             $out[] = [
@@ -202,9 +308,10 @@ final class RoleFacts
                 'description' => $role->description, 'status' => $role->status,
                 'offers' => $n, 'share' => $totalNow ? round($n / $totalNow * 100, 1) : 0,
                 'level' => $top !== null ? RoleAssignments::LEVELS[$top] ?? $top : null,
-                'level_pct' => $top !== null && $known ? (int) round($levels[$top] / $known * 100) : null,
-                'level_known_pct' => $n ? (int) round($known / $n * 100) : 0,
-                'skills' => array_map(fn ($s) => $s[0], array_slice($skills, 0, 3)),
+                'level_pct' => $top !== null && $known ? (int) round($base[$top] / $known * 100) : null,
+                'level_known_pct' => $all ? (int) round($known / $all * 100) : 0,
+                'level_postings' => $known,
+                'skills' => (object) $skills,
                 'variation' => $variation,
             ];
         }
@@ -214,7 +321,10 @@ final class RoleFacts
             'roles' => $out,
             'ti_offers' => $now['ti'],
             'assigned_offers' => $now['assigned'],
-            'coverage_pct' => $now['ti'] ? round($now['assigned'] / $now['ti'] * 100, 1) : 0,
+            'coverage_pct' => $now['coverage'],
+            'preliminary' => $preliminary,
+            'skill_min_offers' => self::SKILL_MIN_OFFERS,
+            'level_min_postings' => self::LEVEL_MIN_POSTINGS,
             'previous' => ['year' => $py, 'period' => $pp, 'ready' => $prevReady],
         ];
     }
