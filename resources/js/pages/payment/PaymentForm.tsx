@@ -722,7 +722,7 @@ return (
             required
           />
           He leído y acepto la{" "}
-          <a href="#" className="text-[#054E5C] underline ml-1">
+          <a href="#" onClick={(e) => e.preventDefault()} className="text-[#054E5C] underline ml-1">
             Política de Privacidad.
           </a>
         </label>

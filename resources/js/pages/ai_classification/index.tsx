@@ -1,6 +1,6 @@
 import AppLayout from "@/layouts/app-layout";
 import { type BreadcrumbItem } from "@/types";
-import { Head, usePage } from "@inertiajs/react";
+import { Head, router, usePage } from "@inertiajs/react";
 import axios from "axios";
 import Swal from "sweetalert2";
 import { useState } from "react";
@@ -43,7 +43,9 @@ export default function AiClassificationIndex() {
         const u = new URL(window.location.href);
         u.searchParams.set("tab", t);
         if (kind) u.searchParams.set("kind", kind);
-        window.history.replaceState(null, "", u.toString());
+        // Con el router de Inertia: window.history.replaceState(null, …) borraba el estado de Inertia y cada scroll
+        // lanzaba "Cannot read properties of null (reading 'page')".
+        router.replace({ url: u.pathname + u.search, preserveState: true, preserveScroll: true });
     };
 
     const toggle = async () => {
