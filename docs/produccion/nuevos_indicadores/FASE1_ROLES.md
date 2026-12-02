@@ -351,3 +351,33 @@ variación.
 CompTIA y SANS (certificaciones/formación), Cisco Systems (fabricante); lenguajes que son formatos: JSON, XML (y HTML,
 CSS como marcado); duplicados por tipo con la otra versión inactiva: DevOps (metodología / tecnología), LeSS y SAFe
 (metodología / tecnología), CompTIA A+ (certificación / tecnología).
+
+## 9. Asignación del histórico enviada y pasos para producción (2026-12-02, noche)
+
+**Enviada con el catálogo en revisión**, por autorización expresa del área usuaria (costo < 5 USD):
+`php artisan roles:classify-history --submit --catalogo-en-revision`. 89 538 títulos TI (sin los 386 genéricos), 1 791
+peticiones en 4 lotes de la Batch API (`job_role_batches` 1-4). Costo estimado 3,77 USD (fórmula del comando); con el
+consumo real de la validación (995 títulos, 0,051 USD sin descuento de lote) ≈ 3,3 USD. Los títulos se envían **sin el
+texto entre paréntesis** (sección 8), así el rol vale para toda la clave.
+
+Mientras el catálogo no esté aprobado, la página sigue con la muestra de validación: `RoleAssignments::scope()` pasa
+a "todo" solo con el catálogo aprobado **y** filas `ia`. Si al aprobarlo cambia o se rechaza un rol, se reasignan solo
+los títulos de ese rol.
+
+**Recoger (local), cuando terminen los lotes (< 24 h):**
+
+```bash
+php artisan roles:classify-history --collect     # guarda rol y nivel (origen "ia") y recalcula el indicador
+php artisan roles:classify-history --collect     # repetir hasta que no queden lotes "enviado"
+```
+
+**Llevar a QA y producción** (por `title_key`, rol por slug; upsert en bloques con reintento ante deadlock 1213 o
+espera de bloqueo 1205; "ia" reemplaza a "validacion", nunca al revés; no borra):
+
+```bash
+# local
+php artisan roles:export-assignments --source=ia          # storage/app/role_batches/asignaciones_<fecha>.json.gz
+# QA / producción (migración 2026_12_02_000001 ya aplicada)
+php artisan roles:import-assignments /ruta/asignaciones_<fecha>.json.gz --dry-run
+php artisan roles:import-assignments /ruta/asignaciones_<fecha>.json.gz --refresh   # --refresh = indicators:refresh-all --only=roles
+```

@@ -114,6 +114,29 @@ class RoleAssignmentTest extends TestCase
         $this->assertSame([6, 'senior'], $match('Senior DevOps Engineer (Hybrid)'));
     }
 
+    public function test_importa_por_title_key_sin_pisar_lo_de_la_ia(): void
+    {
+        $key = '403a2fa8b4eb17ef0f6a97df804f9f91';   // .NET Developer, en la muestra de validación (rol 6)
+        $file = tempnam(sys_get_temp_dir(), 'rol') . '.json.gz';
+        $write = fn (array $filas) => file_put_contents($file, gzencode(json_encode(['filas' => $filas])));
+
+        // "ia" reemplaza a "validacion"; un slug que no existe aquí se omite
+        $write([[$key, '.NET Developer', 'desarrollador-backend', 'senior', 88, null, 'ia', 'gpt-4.1-mini', '2026-12-03 00:00:00'],
+            ['kx', 'Rol raro', 'no-existe', 'junior', 50, null, 'ia', 'gpt-4.1-mini', null]]);
+        $this->artisan('roles:import-assignments', ['file' => $file])->assertSuccessful();
+        $row = DB::table(RoleAssignments::TABLE)->where('title_key', $key)->first();
+        $this->assertSame([1, 'senior', 'ia'], [(int) $row->job_role_id, $row->level, $row->source]);
+        $this->assertFalse(DB::table(RoleAssignments::TABLE)->where('title_key', 'kx')->exists());
+
+        // "validacion" no pisa a "ia"; las filas nuevas sí entran
+        $write([[$key, '.NET Developer', 'ingeniero-de-software', 'sin_dato', 90, null, 'validacion', null, null],
+            ['k-nueva', 'Backend Dev', 'desarrollador-backend', 'sin_dato', 90, null, 'validacion', null, null]]);
+        $this->artisan('roles:import-assignments', ['file' => $file])->assertSuccessful();
+        $this->assertSame('ia', DB::table(RoleAssignments::TABLE)->where('title_key', $key)->value('source'));
+        $this->assertSame(1, (int) DB::table(RoleAssignments::TABLE)->where('title_key', 'k-nueva')->value('job_role_id'));
+        @unlink($file);
+    }
+
     public function test_aprobado_cuando_todos_los_roles_activos_lo_estan(): void
     {
         DB::table('job_roles')->where('active', true)->update(['status' => 'aprobado']);

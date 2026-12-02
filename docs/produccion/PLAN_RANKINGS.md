@@ -821,6 +821,22 @@ Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 8. Sin 
 - **Página:** variación "—" mientras los datos sean preliminares, chips por tipo con color, leyenda, filtro de tipo
   (`?skill=`) y tooltips de ayuda.
 
+### Metodologías sin mención, tipos de entidad, texto de las ofertas y asignación de roles (2026-12-02)
+
+- **Metodologías:** reglas del matcher para LeSS, SAFe, RUP, XP, OCTAVE, BPM y Cascada
+  (`database/data/entity_aliases/methodologies.php`, SQL `docs/produccion/nuevos_indicadores/01_matcher_aliases_metodologias.sql`)
+  y `entities:exclude-associations --type=methodologies` ejecutado en local: 289 509 de 295 734 asociaciones
+  excluidas (97,9 %), sin borrar. Quedan DevOps 2 516, Agile 1 470, Scrum 770, Kanban 489.
+- **Tipos:** `entities:change-type` (nuevo, idempotente): ISO 27001, CompTIA y SANS → certificación; JSON y XML →
+  tecnología; Cisco Systems inactiva. Pasos para QA/prod en `docs/produccion/nuevos_indicadores/02_metodologias_y_tipos.md`.
+- **Texto de las ofertas:** `description` nunca se llenó para Adzuna, reed, Arbeitnow, Computrabajo ni Jooble; el texto
+  de la API va a `requirements` y solo en parte. Diagnóstico, corrección y recuperación propuestas en
+  `03_descripciones_y_duplicados.md` (sin cambios todavía).
+- **Avisos repetidos:** 26 % de las ofertas TI repiten título + empresa en el mes (reed 39 %). Propuesta: aviso
+  único = título + empresa + mes (solo reporte).
+- **Roles del histórico:** enviados a la Batch API con el catálogo en revisión (89 538 títulos, ≈ 3,3-3,8 USD);
+  `roles:export-assignments` / `roles:import-assignments` para producción. Ver `FASE1_ROLES.md`, sección 9.
+
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**
   (`course_language`): los 6 lenguajes nuevos solo los buscan Adzuna, Arbeitnow, Computrabajo, Jooble, Selecta y

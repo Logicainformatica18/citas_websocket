@@ -26,7 +26,8 @@ class RoleClassifyHistoryCommand extends Command
         {--collect : recoge los lotes terminados y guarda los resultados}
         {--limit= : títulos a considerar (prueba)}
         {--max-requests=500 : peticiones (de 50 títulos) por lote}
-        {--max-in-flight=4 : lotes en curso a la vez}';
+        {--max-in-flight=4 : lotes en curso a la vez}
+        {--catalogo-en-revision : con --submit, envía aunque el catálogo no esté aprobado (autorización expresa)}';
 
     protected $description = 'Hallazgos por rol: asigna rol y nivel a los títulos TI del histórico con la Batch API (staging)';
 
@@ -61,8 +62,9 @@ class RoleClassifyHistoryCommand extends Command
         }
 
         $approved = RoleAssignments::catalogApproved();
-        if ($submit && ! $approved) {
-            $this->error('El catálogo de roles no está aprobado (módulo Clasificación con IA → Catálogo de roles). No se envía nada.');
+        $inReview = (bool) $this->option('catalogo-en-revision');
+        if ($submit && ! $approved && ! $inReview) {
+            $this->error('El catálogo de roles no está aprobado (módulo Clasificación con IA → Catálogo de roles). No se envía nada (o --catalogo-en-revision, con autorización).');
 
             return self::FAILURE;
         }
@@ -76,14 +78,17 @@ class RoleClassifyHistoryCommand extends Command
         $estimate = $assigner->estimate(count($plan['titles']));
         $this->table(['Ofertas TI', 'Títulos ya asignados (IA)', 'En lotes en curso', 'Genéricos (van por oferta, después)', 'Títulos a enviar', 'Peticiones', 'Costo estimado USD'],
             [[$plan['offers'], $plan['assigned'], $plan['in_flight'], $plan['generic'], count($plan['titles']), $estimate['peticiones'], $estimate['usd']]]);
-        if (! $approved) {
-            $this->warn('El catálogo todavía no está aprobado: --submit no enviará nada hasta que lo esté.');
+        if (! $approved && ! $inReview) {
+            $this->warn('El catálogo todavía no está aprobado: --submit no enviará nada hasta que lo esté (salvo con --catalogo-en-revision).');
         }
         if ($dry || $plan['titles'] === []) {
             return self::SUCCESS;
         }
 
-        $result = $assigner->submit($plan['titles'], max(1, (int) $this->option('max-requests')), max(1, (int) $this->option('max-in-flight')));
+        if (! $approved) {
+            $this->warn('Envío con el catálogo en revisión (--catalogo-en-revision): la página sigue con la muestra hasta que se apruebe.');
+        }
+        $result = $assigner->submit($plan['titles'], max(1, (int) $this->option('max-requests')), max(1, (int) $this->option('max-in-flight')), $inReview);
         $this->line(json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         $this->summary();
 

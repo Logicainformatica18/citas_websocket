@@ -96,9 +96,14 @@ class RoleHistoryAssigner
     }
 
     /** Envía lo pendiente en lotes de hasta $maxRequests peticiones, con un tope de lotes en curso. */
-    public function submit(array $titles, int $maxRequests, int $maxInFlight): array
+    /**
+     * $catalogInReview: envío autorizado expresamente con el catálogo aún en revisión (2026-12-02). Los resultados se
+     * guardan con origen "ia", pero la página sigue con la muestra de validación hasta que el catálogo esté aprobado
+     * (RoleAssignments::scope()). Si después cambia un rol, se reasignan solo sus títulos.
+     */
+    public function submit(array $titles, int $maxRequests, int $maxInFlight, bool $catalogInReview = false): array
     {
-        if (! RoleAssignments::catalogApproved()) {
+        if (! $catalogInReview && ! RoleAssignments::catalogApproved()) {
             throw new RuntimeException('El catálogo de roles no está aprobado: primero la revisión del área usuaria.');
         }
         $prompt = RolePrompt::build();
