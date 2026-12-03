@@ -95,23 +95,33 @@ final class IndicatorFacts
         return $rows;
     }
 
-    /** Guarda filas ya calculadas en PHP (pocas) para (indicador, año, periodo). */
-    public static function replaceRows(string $indicator, int $year, string $period, array $rows): int
+    /**
+     * Guarda filas ya calculadas en PHP para (indicador, año, periodo). Acepta un generador: se insertan en bloques de
+     * 1 000 sin tenerlas todas en memoria (las filas de un bloque deben tener las mismas columnas).
+     */
+    public static function replaceRows(string $indicator, int $year, string $period, iterable $rows): int
     {
         $t = microtime(true);
         $now = now()->toDateTimeString();
-        DB::transaction(function () use ($indicator, $year, $period, $rows, $now) {
+        $count = 0;
+        DB::transaction(function () use ($indicator, $year, $period, $rows, $now, &$count) {
             self::rows($indicator, $year, $period)->delete();
-            foreach (array_chunk($rows, 1000) as $chunk) {
-                DB::table(self::TABLE)->insert(array_map(
-                    fn ($r) => $r + ['indicator' => $indicator, 'year' => $year, 'period' => $period, 'calculated_at' => $now],
-                    $chunk
-                ));
+            $chunk = [];
+            foreach ($rows as $r) {
+                $chunk[] = $r + ['indicator' => $indicator, 'year' => $year, 'period' => $period, 'calculated_at' => $now];
+                $count++;
+                if (count($chunk) >= 1000) {
+                    DB::table(self::TABLE)->insert($chunk);
+                    $chunk = [];
+                }
+            }
+            if ($chunk) {
+                DB::table(self::TABLE)->insert($chunk);
             }
         });
-        self::logRun($indicator, $year, $period, count($rows), $t, $now);
+        self::logRun($indicator, $year, $period, $count, $t, $now);
 
-        return count($rows);
+        return $count;
     }
 
     /** Marca un cálculo que no guarda filas en indicator_facts (p. ej. tablas de evolución). */

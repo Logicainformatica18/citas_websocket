@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Services\Indicators\Facts\RoleDetail;
 use App\Services\Indicators\Facts\RoleFacts;
 use App\Services\Indicators\IndicatorFacts;
 use App\Services\JobRoles\RoleAssignments;
 use App\Support\CurrentSemester;
+use App\Support\Xlsx\StreamingXlsxWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 /**
@@ -16,6 +19,10 @@ use Inertia\Inertia;
  * 01_hallazgos_por_rol.png). Roles que pide el mercado agrupados por carrera ISIL; los que no encajan en ninguna son
  * "Oportunidad emergente". Lee el precálculo "roles" (RoleFacts, indicators:refresh-all). La carrera se filtra en la
  * página (los datos de un semestre son pocos: ≈ 90 roles).
+ *
+ * Panel de detalle de un rol (?role=slug, o ?role=sin-rol): prop "roleDetail" (RoleDetail), con búsqueda (?rq=) y
+ * página (?rp=) de los títulos. La página la pide con recargas parciales (only: roleDetail, filters), así abrir el
+ * panel no vuelve a calcular el resto. Catálogo completo: ?catalogo=1 (prop "catalog", ≈ 93 roles).
  */
 class RoleFindingsController extends Controller
 {
@@ -24,10 +31,8 @@ class RoleFindingsController extends Controller
         $year = CurrentSemester::year($request);
         $period = CurrentSemester::period($request);
         $available = RoleAssignments::available();
-
-        $data = $available ? RoleFacts::page($year, $period)
-            : ['roles' => [], 'ti_offers' => 0, 'assigned_offers' => 0, 'coverage_pct' => 0, 'preliminary' => true,
-                'skill_min_offers' => RoleFacts::SKILL_MIN_OFFERS, 'previous' => null];
+        $role = $available ? RoleDetail::resolve($request->get('role')) : null;
+        $q = trim(Str::limit((string) $request->get('rq', ''), 100, ''));
 
         return Inertia::render('DashboardRoles/Index', [
             'filters' => [
@@ -36,16 +41,53 @@ class RoleFindingsController extends Controller
                 'career' => $request->filled('career') ? (string) $request->get('career') : null,
                 // Tipo de habilidad que muestran las tarjetas (language, technology, methodology, certification)
                 'skill' => in_array($request->get('skill'), RoleFacts::SKILL_PIVOTS, true) ? (string) $request->get('skill') : null,
+                'role' => $role?->slug,
+                'rq' => $q,
+                'rp' => max(1, (int) $request->get('rp', 1)),
+                'catalogo' => $request->boolean('catalogo'),
             ],
-            'meta' => [
+            'meta' => fn () => [
                 'year' => $year,
                 'period' => $period,
                 'periodo_label' => CurrentSemester::LABELS[$period] . ' ' . $year,
                 'updated_at' => IndicatorFacts::updatedAt(RoleFacts::INDICATOR, $year, $period),
             ],
-            'data' => $data,
-            'status' => $available ? RoleAssignments::stats() : null,
-            'careers' => DB::table('careers')->where('active', 1)->orderBy('name')->get(['id', 'name']),
+            'data' => fn () => $available ? RoleFacts::page($year, $period)
+                : ['roles' => [], 'ti_offers' => 0, 'assigned_offers' => 0, 'coverage_pct' => 0, 'preliminary' => true,
+                    'skill_min_offers' => RoleFacts::SKILL_MIN_OFFERS, 'previous' => null],
+            'status' => fn () => $available ? RoleAssignments::stats() : null,
+            'careers' => fn () => DB::table('careers')->where('active', 1)->orderBy('name')->get(['id', 'name']),
+            'roleDetail' => fn () => $role ? RoleDetail::get($year, $period, $role, $q, max(1, (int) $request->get('rp', 1))) : null,
+            'catalog' => fn () => $available ? $this->catalog() : [],
         ]);
+    }
+
+    /** Excel con los títulos agrupados en un rol (o sin rol) del semestre, por portal y país. */
+    public function export(Request $request)
+    {
+        $year = CurrentSemester::year($request);
+        $period = CurrentSemester::period($request);
+        $role = RoleAssignments::available() ? RoleDetail::resolve($request->get('role')) : null;
+        abort_if($role === null, 404);
+
+        $path = StreamingXlsxWriter::write(
+            ['Título', 'Ofertas del título', 'Portal', 'País', 'Ofertas'],
+            RoleDetail::exportRows($year, $period, (int) $role->id),
+            Str::limit($role->name, 28, '')
+        );
+
+        return response()->download($path, "hallazgos_rol_{$role->slug}_{$year}-{$period}.xlsx")->deleteFileAfterSend();
+    }
+
+    /** Roles activos del catálogo con su carrera, familia y estado (las ofertas del semestre las pone la página). */
+    private function catalog(): array
+    {
+        $careers = DB::table('careers')->pluck('name', 'id')->all();
+
+        return DB::table('job_roles')->where('active', true)->orderBy('family')->orderBy('name')
+            ->get(['id', 'slug', 'name', 'family', 'kind', 'career_id', 'career2_id', 'status'])
+            ->map(fn ($r) => ['id' => (int) $r->id, 'slug' => $r->slug, 'name' => $r->name, 'family' => $r->family, 'kind' => $r->kind,
+                'status' => $r->status, 'career' => $careers[$r->career_id] ?? null, 'career2' => $careers[$r->career2_id] ?? null])
+            ->all();
     }
 }

@@ -1,11 +1,14 @@
 // Hallazgos por rol (PLAN_RANKINGS.md, Bloque 12; mockup docs/produccion/nuevos_indicadores/mockups/01_hallazgos_por_rol.png).
 // Roles que pide el mercado, agrupados por carrera ISIL; los que no encajan en ninguna son "Oportunidad emergente".
 // Datos: precálculo "roles" (RoleFacts, indicators:refresh-all). Año, semestre y carrera quedan en la URL.
+// Clic en una tarjeta: panel con el detalle del rol (?role=slug; ?role=sin-rol para los títulos sin rol), que se pide
+// con recargas parciales (only: roleDetail, filters). Catálogo completo: ?catalogo=1.
 import AppLayout from "@/layouts/app-layout";
 import { Head, router, usePage } from "@inertiajs/react";
 import { type BreadcrumbItem } from "@/types";
-import { useMemo } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, ListTree, Minus } from "lucide-react";
+import { CatalogDialog, type CatalogRole, RoleDetailSheet, type RoleDetailData, type RolePreview } from "./RoleDetailPanel";
 import HelpIcon from "@/components/ui/HelpIcon";
 import HelpTooltip from "@/components/ui/HelpTooltip";
 import { PERIOD_LABEL, PERIOD_OPTIONS, type Period, useCurrentSemester, yearOptions } from "@/lib/semester";
@@ -22,6 +25,7 @@ type Skill = { name: string; n: number; pct: number };
 
 type Role = {
     id: number;
+    slug: string;
     name: string;
     family: string;
     kind: "carrera" | "emergente" | "transversal";
@@ -41,7 +45,16 @@ type Role = {
 };
 
 type Props = {
-    filters: { year: number; period: Period; career: string | null; skill: SkillType | null };
+    filters: {
+        year: number;
+        period: Period;
+        career: string | null;
+        skill: SkillType | null;
+        role: string | null;
+        rq: string;
+        rp: number;
+        catalogo: boolean;
+    };
     meta: { year: number; period: Period; periodo_label: string; updated_at: string | null };
     data: {
         roles: Role[];
@@ -60,7 +73,12 @@ type Props = {
         titles_ia: number;
     } | null;
     careers: { id: number; name: string }[];
+    roleDetail: RoleDetailData | null;
+    catalog: CatalogRole[];
 };
+
+const URL_ROLES = "/dashboard/indicators/roles";
+const NO_ROLE = "sin-rol";
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: "Dashboard", href: "/dashboard" },
@@ -72,24 +90,93 @@ const nf = new Intl.NumberFormat("es-PE");
 type Section = { key: string; title: string; subtitle: string; roles: Role[] };
 
 export default function RoleFindingsPage() {
-    const { filters, meta, data, status, careers } = usePage<Props>().props;
+    const { filters, meta, data, status, careers, roleDetail, catalog } = usePage<Props>().props;
     const currentSemester = useCurrentSemester();
     const career = filters.career ?? "";
     const skill: SkillType | "" = filters.skill ?? "";
 
-    const go = (params: Partial<{ year: number; period: Period; career: string; skill: string }>) => {
-        const next = { year: meta.year, period: meta.period, career, skill, ...params };
-        router.get(
-            "/dashboard/indicators/roles",
-            {
-                year: next.year,
-                period: next.period,
-                ...(next.career ? { career: next.career } : {}),
-                ...(next.skill ? { skill: next.skill } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+    type Query = { year: number; period: Period; career: string; skill: string; role: string; rq: string; rp: number; catalogo: boolean };
+    // Parámetros de la URL: los filtros actuales con los cambios de "over"
+    const query = (over: Partial<Query>) => {
+        const n: Query = {
+            year: meta.year,
+            period: meta.period,
+            career,
+            skill,
+            role: filters.role ?? "",
+            rq: filters.rq ?? "",
+            rp: filters.rp ?? 1,
+            catalogo: filters.catalogo,
+            ...over,
+        };
+        return {
+            year: n.year,
+            period: n.period,
+            ...(n.career ? { career: n.career } : {}),
+            ...(n.skill ? { skill: n.skill } : {}),
+            ...(n.role ? { role: n.role } : {}),
+            ...(n.role && n.rq ? { rq: n.rq } : {}),
+            ...(n.role && n.rp > 1 ? { rp: n.rp } : {}),
+            ...(n.catalogo ? { catalogo: 1 } : {}),
+        };
     };
+
+    // Año, semestre, carrera o tipo de habilidad: recarga la página (si el panel está abierto, sigue con el nuevo semestre)
+    const go = (params: Partial<{ year: number; period: Period; career: string; skill: string }>) => {
+        router.get(URL_ROLES, query({ ...params, rp: 1 }), { preserveState: true, preserveScroll: true, replace: true });
+    };
+
+    // ===== Panel del rol y catálogo: recargas parciales. Abrir agrega una entrada al historial ("atrás" lo cierra). =====
+    const [sheetOpen, setSheetOpen] = useState(!!filters.role);
+    const [pendingRole, setPendingRole] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [catalogOpen, setCatalogOpen] = useState(filters.catalogo);
+    useEffect(() => setSheetOpen(!!filters.role), [filters.role]);
+    useEffect(() => setCatalogOpen(filters.catalogo), [filters.catalogo]);
+    const partial = {
+        preserveState: true,
+        preserveScroll: true,
+        only: ["roleDetail", "filters"],
+        onStart: () => setLoading(true),
+        onFinish: () => {
+            setLoading(false);
+            setPendingRole(null);
+        },
+    };
+
+    const openRole = (slug: string) => {
+        setPendingRole(slug);
+        setSheetOpen(true);
+        setCatalogOpen(false);
+        router.get(URL_ROLES, query({ role: slug, rq: "", rp: 1, catalogo: false }), partial);
+    };
+    const closeRole = () => {
+        setSheetOpen(false);
+        router.get(URL_ROLES, query({ role: "", rq: "", rp: 1 }), { ...partial, replace: true });
+    };
+    const queryRole = (rq: string, rp: number) => router.get(URL_ROLES, query({ rq, rp }), { ...partial, replace: true });
+    const openCatalog = () => {
+        setCatalogOpen(true);
+        router.get(URL_ROLES, query({ catalogo: true }), { preserveState: true, preserveScroll: true, only: ["filters"] });
+    };
+    const closeCatalog = () => {
+        setCatalogOpen(false);
+        router.get(URL_ROLES, query({ catalogo: false }), { preserveState: true, preserveScroll: true, only: ["filters"], replace: true });
+    };
+
+    const activeRole = pendingRole ?? filters.role;
+    const detail = roleDetail && roleDetail.role.slug === activeRole ? roleDetail : null;
+    const unassigned = Math.max(0, data.ti_offers - data.assigned_offers);
+    const offersById = useMemo(() => new Map(data.roles.map((r) => [r.id, r.offers])), [data.roles]);
+    const preview: RolePreview | null = useMemo(() => {
+        if (!activeRole) return null;
+        if (activeRole === NO_ROLE) return { name: "Sin rol asignado", kind: "sin_rol", offers: unassigned };
+        const r = data.roles.find((x) => x.slug === activeRole);
+        if (r) return { name: r.name, family: r.family, kind: r.kind, career: r.career, career2: r.career2, offers: r.offers, level: r.level };
+        const c = catalog.find((x) => x.slug === activeRole);
+        return c ? { name: c.name, family: c.family, kind: c.kind, career: c.career, career2: c.career2, offers: 0 } : null;
+    }, [activeRole, data.roles, catalog, unassigned]);
+    const exportUrl = activeRole ? `${URL_ROLES}/export?year=${meta.year}&period=${meta.period}&role=${encodeURIComponent(activeRole)}` : null;
 
     const roles = data.roles;
     const withCareer = roles.filter((r) => r.kind === "carrera");
@@ -270,6 +357,30 @@ export default function RoleFindingsPage() {
                     )}
                 </p>
 
+                {status && (
+                    <div className="flex flex-wrap items-center gap-3">
+                        {data.ti_offers > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => openRole(NO_ROLE)}
+                                className="inline-flex items-center gap-2 rounded-2xl border bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-sky-400 dark:bg-slate-900 dark:text-slate-200"
+                            >
+                                Sin rol asignado ({nf.format(unassigned)} ofertas)
+                                <ChevronRight className="h-4 w-4 text-slate-400" />
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={openCatalog}
+                            className="inline-flex items-center gap-2 rounded-2xl border bg-white px-4 py-2 text-sm font-medium text-sky-700 shadow-sm transition hover:border-sky-400 dark:bg-slate-900 dark:text-sky-300"
+                        >
+                            <ListTree className="h-4 w-4" />
+                            Ver catálogo completo ({catalog.length} roles)
+                        </button>
+                        <HelpIcon text="“Sin rol asignado”: títulos de ofertas TI del semestre a los que la IA no asignó ningún rol del catálogo, ordenados por cantidad; sirven para detectar roles que faltan. Clic en cualquier tarjeta para ver los títulos agrupados en ese rol." />
+                    </div>
+                )}
+
                 {/* ================= FILTRO ================= */}
                 <div className="flex flex-wrap items-center gap-3">
                     <label htmlFor="career" className="text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -330,7 +441,15 @@ export default function RoleFindingsPage() {
                         ) : (
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                                 {s.roles.map((r) => (
-                                    <RoleCard key={r.id} role={r} sectionKey={s.key} prevLabel={prevLabel} skill={skill} variationHidden={data.preliminary} />
+                                    <RoleCard
+                                        key={r.id}
+                                        role={r}
+                                        sectionKey={s.key}
+                                        prevLabel={prevLabel}
+                                        skill={skill}
+                                        variationHidden={data.preliminary}
+                                        onOpen={() => openRole(r.slug)}
+                                    />
                                 ))}
                             </div>
                         )}
@@ -346,6 +465,26 @@ export default function RoleFindingsPage() {
                     ofertas tienen rol asignado.
                 </p>
             </div>
+
+            <RoleDetailSheet
+                open={sheetOpen}
+                loading={loading}
+                detail={detail}
+                preview={preview}
+                periodLabel={meta.periodo_label}
+                exportUrl={exportUrl}
+                skillTypes={SKILL_TYPES}
+                onClose={closeRole}
+                onQuery={queryRole}
+            />
+            <CatalogDialog
+                open={catalogOpen}
+                roles={catalog}
+                offersById={offersById}
+                periodLabel={meta.periodo_label}
+                onClose={closeCatalog}
+                onPick={openRole}
+            />
         </AppLayout>
     );
 }
@@ -379,12 +518,14 @@ function RoleCard({
     prevLabel,
     skill,
     variationHidden,
+    onOpen,
 }: {
     role: Role;
     sectionKey: string;
     prevLabel: string;
     skill: SkillType | "";
     variationHidden: boolean;
+    onOpen: () => void;
 }) {
     const levelHelp = role.level
         ? `Nivel de experiencia que más se repite en las ofertas del rol: ${role.level} en el ${role.level_pct} % de los ${nf.format(role.level_postings)} avisos distintos cuyo título indica el nivel (${role.level_known_pct} % de los avisos).`
@@ -408,7 +549,19 @@ function RoleCard({
     const limit = skill ? 5 : 3;
 
     return (
-        <article className="rounded-2xl border p-4 transition hover:border-sky-300 dark:border-slate-700">
+        <article
+            role="button"
+            tabIndex={0}
+            aria-label={`Ver el detalle de ${role.name}`}
+            onClick={onOpen}
+            onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    onOpen();
+                }
+            }}
+            className="cursor-pointer rounded-2xl border p-4 transition hover:border-sky-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 dark:border-slate-700"
+        >
             <div className="flex items-start justify-between gap-3">
                 <h3 className="text-[17px] font-semibold leading-snug text-[#0A2540] dark:text-slate-100" title={role.description ?? undefined}>
                     {role.name}

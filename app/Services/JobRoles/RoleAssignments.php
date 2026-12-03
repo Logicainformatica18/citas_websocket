@@ -75,7 +75,7 @@ final class RoleAssignments
     }
 
     /**
-     * title_key => [job_role_id, nivel, variante|null] de los títulos con un rol ACTIVO, según scope().
+     * title_key => "job_role_id|nivel[|variante]" de los títulos con un rol ACTIVO, según scope().
      *
      * La clave del título (TitleKey) no tiene el texto entre paréntesis o corchetes, así que agrupa variantes. Si el
      * título que se clasificó lo tiene con contenido (p. ej. "Software Engineer (Industrial Automation / C++)"), el
@@ -83,7 +83,10 @@ final class RoleAssignments
      * Sin paréntesis, o con paréntesis de puro ruido (modalidad, género, nivel, porcentaje, código: NOISE), el rol
      * vale para toda la clave. Sin esto, "Software Engineer" heredaba "Automatización Industrial".
      *
-     * @return array<string, array{0:int, 1:string, 2:?string}>
+     * Cada valor es una cadena "rol|nivel" o "rol|nivel|variante" (no un arreglo): con ≈ 90 000 títulos ocupa la
+     * cuarta parte de memoria. Se lee en bloques de 5 000 por title_key. Usar match() para leerlo.
+     *
+     * @return array<string, string>
      */
     public static function map(): array
     {
@@ -93,9 +96,10 @@ final class RoleAssignments
             $q->where('a.source', 'validacion');
         }
         $map = [];
-        foreach ($q->cursor() as $r) {
+        foreach ($q->lazyById(5000, 'a.title_key', 'title_key') as $r) {
             $variant = self::variant((string) $r->title);
-            $map[$r->title_key] = [(int) $r->job_role_id, $r->level, $variant !== TitleKey::normalize((string) $r->title) ? $variant : null];
+            $map[$r->title_key] = (int) $r->job_role_id . '|' . $r->level
+                . ($variant !== TitleKey::normalize((string) $r->title) ? '|' . $variant : '');
         }
 
         return $map;
@@ -104,12 +108,15 @@ final class RoleAssignments
     /** Rol y nivel de una oferta según map(), o null (sin rol o de otra variante del título). */
     public static function match(array $map, string $key, ?string $title): ?array
     {
-        $a = $map[$key] ?? null;
-        if ($a === null || ($a[2] !== null && self::variant((string) $title) !== $a[2])) {
+        if (! isset($map[$key])) {
+            return null;
+        }
+        $a = explode('|', $map[$key], 3);
+        if (isset($a[2]) && self::variant((string) $title) !== $a[2]) {
             return null;
         }
 
-        return [$a[0], $a[1]];
+        return [(int) $a[0], $a[1]];
     }
 
     /** Palabras de un paréntesis que no cambian el rol (modalidad, género, nivel, contrato, códigos). */

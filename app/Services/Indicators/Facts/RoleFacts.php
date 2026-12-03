@@ -14,8 +14,8 @@ use PDO;
  * Hallazgos por rol (PLAN_RANKINGS.md, Bloque 12). Indicador "roles" en indicator_facts, por semestre.
  *
  * Qué cuenta: ofertas TI del semestre (published_at, como los demás indicadores; TI según TiTitles: sin no_ti ni
- * dudosas) cuyo título tiene un rol activo en job_role_title_assignments (RoleAssignments::map(): mientras el
- * catálogo está en revisión, solo la muestra de validación).
+ * dudosas) cuyo título tiene un rol activo en job_role_title_assignments (RoleAssignments::map(): sin filas "ia",
+ * solo la muestra de validación).
  *
  * Filas (columna source = tipo de fila):
  *   rol        role_id, seniority = nivel del título, country, n = ofertas
@@ -26,8 +26,13 @@ use PDO;
  *              company = nombre de la entidad, n2 = su id, n = ofertas del rol que la mencionan
  *   total      n = ofertas TI del semestre, n2 = de ellas, con rol asignado (cobertura)
  *
- * Habilidades: FRECUENCIA (ofertas del rol que mencionan la entidad), las SKILLS_PER_TYPE primeras de cada tipo con
- * al menos SKILL_MIN_OFFERS ofertas; solo entidades activas y sin las asociaciones de entity_association_exclusions
+ * Indicador hermano "roles_titulos" (TITLES_INDICATOR, mismo recorrido): el detalle de cada rol (panel de la página,
+ * RoleDetail). Una fila por rol + título original + portal + país: role_id (0 = ninguno: título TI sin rol del
+ * catálogo), company = título (el primero visto entre los que solo difieren en mayúsculas y espacios), region =
+ * portal (job_offers.source), country, n = ofertas. ≈ 55 000 filas por semestre: el panel las lee paginadas.
+ *
+ * Habilidades: FRECUENCIA (ofertas del rol que mencionan la entidad), hasta SKILLS_STORED_PER_TYPE de cada tipo con
+ * al menos SKILL_MIN_OFFERS ofertas (las tarjetas muestran SKILLS_PER_TYPE; el panel, todas); solo entidades activas y sin las asociaciones de entity_association_exclusions
  * (IndicatorScope::associationsSql). Las metodologías, además, solo si EntityTextMatcher confirma la mención en el
  * texto de la oferta: los scrapers "ByMethodologies" asocian cada resultado de la búsqueda (Arbeitnow devuelve las
  * mismas ofertas para cualquier búsqueda y les asocia las 19 metodologías) y entities:exclude-associations no las
@@ -37,8 +42,17 @@ final class RoleFacts
 {
     public const INDICATOR = 'roles';
 
-    /** Habilidades guardadas por rol y tipo (la página muestra 3 por tipo, o 5 con el filtro de tipo). */
+    /** Títulos por rol, portal y país (panel de detalle). */
+    public const TITLES_INDICATOR = 'roles_titulos';
+
+    /** role_id de los títulos TI sin rol del catálogo. */
+    public const NO_ROLE = 0;
+
+    /** Habilidades por rol y tipo en las tarjetas (3 por tipo, o 5 con el filtro de tipo). */
     public const SKILLS_PER_TYPE = 5;
+
+    /** Habilidades guardadas por rol y tipo (el panel de detalle las muestra todas). */
+    public const SKILLS_STORED_PER_TYPE = 40;
 
     /** Ofertas mínimas del rol que deben mencionar una entidad para mostrarla. */
     public const SKILL_MIN_OFFERS = 5;
@@ -63,13 +77,34 @@ final class RoleFacts
             return ['roles' => 'faltan las tablas (migración 2026_12_02_000001)'];
         }
 
-        return ['roles' => IndicatorFacts::replaceRows(self::INDICATOR, $year, $period, self::compute($year, $period))];
+        // Mapas de títulos TI (staging) y de roles (≈ 90 000 claves) más los títulos del semestre: ≈ 100-200 MB. Como
+        // ApplyStagingCommand y ClassifyHistoryCommand, se sube el límite si es menor (sin tocar php.ini ni .env).
+        $limit = (int) ini_get('memory_limit');   // "128M" → 128; "-1" → -1
+        if ($limit > 0 && $limit < 512 && stripos((string) ini_get('memory_limit'), 'G') === false) {
+            ini_set('memory_limit', '512M');
+        }
+        [$rows, $titles] = self::scan($year, $period);
+
+        return [
+            'roles' => IndicatorFacts::replaceRows(self::INDICATOR, $year, $period, $rows),
+            'titulos' => IndicatorFacts::replaceRows(self::TITLES_INDICATOR, $year, $period, self::titleRows($titles)),
+        ];
     }
 
     /** Filas del semestre (sin guardar). */
     public static function compute(int $year, string $period): array
     {
+        return self::scan($year, $period)[0];
+    }
+
+    /**
+     * Un recorrido de las ofertas TI del semestre: [filas de "roles", títulos]. Títulos:
+     * rol => título en minúsculas => [título visto, ["portal|país" => ofertas]].
+     */
+    private static function scan(int $year, string $period): array
+    {
         $map = RoleAssignments::map();
+        $titles = [];
         [$from, $to] = CareerRankingFacts::range($year, $period);
         $counts = [];      // "rol|nivel|país" => n
         $offerRole = [];   // oferta => rol
@@ -80,7 +115,7 @@ final class RoleFacts
         $pdo = DB::connection()->getPdo();
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
         try {
-            $st = $pdo->prepare("SELECT id, title, title_key, ti_status, country, company FROM job_offers
+            $st = $pdo->prepare("SELECT id, title, title_key, ti_status, country, company, source FROM job_offers
                 WHERE published_at BETWEEN ? AND ? AND ti_status NOT IN ('no_ti', 'dudosa')");
             $st->execute([$from, $to]);
             while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
@@ -90,6 +125,15 @@ final class RoleFacts
                 }
                 $ti++;
                 $match = RoleAssignments::match($map, $key, $r['title']);
+
+                $shown = trim((string) preg_replace('/\s+/u', ' ', (string) $r['title']));
+                $lower = mb_strtolower($shown);
+                $slot = &$titles[$match[0] ?? self::NO_ROLE][$lower];
+                $slot ??= [mb_substr($shown, 0, 255), []];
+                $where = trim((string) $r['source']) . '|' . trim((string) $r['country']);
+                $slot[1][$where] = ($slot[1][$where] ?? 0) + 1;
+                unset($slot);
+
                 if ($match === null) {
                     continue;
                 }
@@ -120,7 +164,21 @@ final class RoleFacts
         }
         $rows[] = self::row(['source' => 'total', 'n' => $ti, 'n2' => count($offerRole)]);
 
-        return $rows;
+        return [$rows, $titles];
+    }
+
+    /** Filas de "roles_titulos" (generador: se insertan en bloques). */
+    private static function titleRows(array $titles): \Generator
+    {
+        foreach ($titles as $role => $list) {
+            foreach ($list as [$title, $where]) {
+                foreach ($where as $k => $n) {
+                    [$portal, $country] = explode('|', $k, 2);
+                    yield ['source' => 'titulo', 'role_id' => (int) $role, 'company' => $title, 'region' => $portal !== '' ? mb_substr($portal, 0, 100) : null,
+                        'country' => $country !== '' ? mb_substr($country, 0, 150) : null, 'n' => $n];
+                }
+            }
+        }
     }
 
     /** Las entidades más frecuentes por rol y tipo: [rol => [entidad => [tipo, nombre, ofertas]]]. */
@@ -155,7 +213,7 @@ final class RoleFacts
                     break;   // ordenadas de mayor a menor
                 }
                 $t = $typeOf[$e];
-                if (($perType[$t] ?? 0) < self::SKILLS_PER_TYPE) {
+                if (($perType[$t] ?? 0) < self::SKILLS_STORED_PER_TYPE) {
                     $perType[$t] = ($perType[$t] ?? 0) + 1;
                     $top[$role][$e] = $n;
                 }
@@ -279,21 +337,8 @@ final class RoleFacts
             }
             // Nivel más pedido: moda entre los avisos distintos (título + empresa) cuyo título indica el nivel ("sin
             // dato" no cuenta). Sin filas "nivel" (precálculo anterior), por ofertas.
-            $base = $now['postings'][$id] ?? $now['levels'][$id] ?? [];
-            $all = array_sum($base);
-            unset($base['sin_dato']);
-            arsort($base);
-            $known = array_sum($base);
-            $top = $known >= self::LEVEL_MIN_POSTINGS ? array_key_first($base) : null;   // con muy pocos avisos no se afirma
-
-            $skills = [];
-            foreach ($now['skills'][$id] ?? [] as $s) {
-                $skills[$s['type']][] = ['name' => $s['name'], 'n' => $s['n'], 'pct' => $n ? round($s['n'] / $n * 100, 1) : 0];
-            }
-            foreach ($skills as &$list) {
-                usort($list, fn ($a, $b) => $b['n'] <=> $a['n'] ?: strcmp($a['name'], $b['name']));
-            }
-            unset($list);
+            $level = self::topLevel($now['postings'][$id] ?? $now['levels'][$id] ?? []);
+            $skills = self::groupSkills($now['skills'][$id] ?? [], $n, self::SKILLS_PER_TYPE);
 
             // Variación de la PARTICIPACIÓN del rol (sus ofertas / ofertas con rol) frente al semestre anterior: no
             // depende de cuántas ofertas trae cada semestre (el actual puede estar en curso).
@@ -302,15 +347,12 @@ final class RoleFacts
                 $variation = round((($n / $totalNow) / ($before['roles'][$id] / $totalBefore) - 1) * 100, 1);
             }
             $out[] = [
-                'id' => (int) $id, 'name' => $role->name, 'family' => $role->family, 'kind' => $role->kind,
+                'id' => (int) $id, 'slug' => $role->slug, 'name' => $role->name, 'family' => $role->family, 'kind' => $role->kind,
                 'career_id' => $role->career_id ? (int) $role->career_id : null, 'career' => $careers[$role->career_id] ?? null,
                 'career2_id' => $role->career2_id ? (int) $role->career2_id : null, 'career2' => $careers[$role->career2_id] ?? null,
                 'description' => $role->description, 'status' => $role->status,
                 'offers' => $n, 'share' => $totalNow ? round($n / $totalNow * 100, 1) : 0,
-                'level' => $top !== null ? RoleAssignments::LEVELS[$top] ?? $top : null,
-                'level_pct' => $top !== null && $known ? (int) round($base[$top] / $known * 100) : null,
-                'level_known_pct' => $all ? (int) round($known / $all * 100) : 0,
-                'level_postings' => $known,
+                ...$level,
                 'skills' => (object) $skills,
                 'variation' => $variation,
             ];
@@ -327,5 +369,47 @@ final class RoleFacts
             'level_min_postings' => self::LEVEL_MIN_POSTINGS,
             'previous' => ['year' => $py, 'period' => $pp, 'ready' => $prevReady],
         ];
+    }
+
+    /**
+     * Nivel más pedido: moda entre los avisos distintos (título + empresa) cuyo título indica el nivel ("sin dato" no
+     * cuenta); con menos de LEVEL_MIN_POSTINGS avisos no se afirma. $base: nivel => avisos (o ofertas).
+     */
+    public static function topLevel(array $base): array
+    {
+        $all = array_sum($base);
+        unset($base['sin_dato']);
+        arsort($base);
+        $known = array_sum($base);
+        $top = $known >= self::LEVEL_MIN_POSTINGS ? array_key_first($base) : null;
+
+        return [
+            'level' => $top !== null ? RoleAssignments::LEVELS[$top] ?? $top : null,
+            'level_pct' => $top !== null && $known ? (int) round($base[$top] / $known * 100) : null,
+            'level_known_pct' => $all ? (int) round($known / $all * 100) : 0,
+            'level_postings' => $known,
+        ];
+    }
+
+    /**
+     * Habilidades por tipo, de mayor a menor, con su % de las $offers ofertas del rol; $limit por tipo (null = todas).
+     *
+     * @param  array<int, array{type:string, name:string, n:int}>  $skills
+     */
+    public static function groupSkills(array $skills, int $offers, ?int $limit = null): array
+    {
+        $out = [];
+        foreach ($skills as $s) {
+            $out[$s['type']][] = ['name' => $s['name'], 'n' => $s['n'], 'pct' => $offers ? round($s['n'] / $offers * 100, 1) : 0];
+        }
+        foreach ($out as &$list) {
+            usort($list, fn ($a, $b) => $b['n'] <=> $a['n'] ?: strcmp($a['name'], $b['name']));
+            if ($limit !== null) {
+                $list = array_slice($list, 0, $limit);
+            }
+        }
+        unset($list);
+
+        return $out;
     }
 }

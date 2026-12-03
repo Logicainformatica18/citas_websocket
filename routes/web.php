@@ -401,6 +401,8 @@ Route::post(
         // Hallazgos por rol (Bloque 12): roles del mercado por carrera ISIL
         Route::get('/indicators/roles', [\App\Http\Controllers\Dashboard\RoleFindingsController::class, 'index'])
             ->name('dashboard.indicators.roles');
+        Route::get('/indicators/roles/export', [\App\Http\Controllers\Dashboard\RoleFindingsController::class, 'export'])
+            ->name('dashboard.indicators.roles.export');
 Route::post(
     '/ranking-carreras/sync',
     [RankingCarrerasController::class, 'syncRoles']

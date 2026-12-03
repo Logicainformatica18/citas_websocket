@@ -408,3 +408,26 @@ Toda la serie (2024-s1 a 2026-s2): 217 794 ofertas TI, 209 522 con rol (96,2 %):
 límite de memoria (con 128 MB el formato anterior se quedaba sin memoria). La importación acepta también el formato
 anterior. En local: importación completa en 4,6 s, sin reintentos ("escritas" cuenta filas que cambian; 0 si ya
 estaban iguales).
+
+## 11. Panel de detalle de un rol, "Sin rol asignado" y catálogo completo (2026-12-03)
+
+Clic en la tarjeta de un rol abre un panel lateral (`?role=slug`, se puede compartir; respeta año y semestre):
+encabezado (familia, carreras o "Oportunidad emergente"/"Transversal", estado, ofertas, nivel más pedido), **títulos
+originales agrupados en el rol** con su cantidad de ofertas, países y portales (búsqueda `?rq=` y páginas de 25
+`?rp=`, en el servidor), distribución por portal y por país, **habilidades completas** por tipo con su % y
+**"Descargar Excel"** (`/dashboard/indicators/roles/export?year=&period=&role=`: título, ofertas del título, portal,
+país, ofertas). "Sin rol asignado (N ofertas)" abre el mismo panel con los títulos TI sin rol (`?role=sin-rol`), para
+detectar roles que faltan. "Ver catálogo completo (93 roles)" (`?catalogo=1`) lista todos los roles activos con
+carrera, familia, estado y ofertas del semestre (0 si no tiene); clic en uno abre su panel.
+
+- **Datos:** indicador hermano `roles_titulos` en `indicator_facts`, calculado en el mismo recorrido de `roles`
+  (`RoleFacts::refresh`): una fila por rol + título + portal + país (role_id 0 = sin rol); ≈ 40 000 filas por
+  semestre. Las habilidades guardadas pasan de 5 a 40 por tipo (las tarjetas siguen mostrando 3 o 5).
+  `RoleDetail` las lee paginadas; la página las pide con recargas parciales de Inertia (`only: roleDetail, filters`).
+  Abrir agrega una entrada al historial: "atrás" cierra el panel.
+- **Índice:** `2026_12_03_000001_add_role_index_to_indicator_facts.php` (idempotente):
+  `php artisan migrate --path=database/migrations/2026_12_03_000001_add_role_index_to_indicator_facts.php --force`.
+  Panel en 20-90 ms (≈ 300 ms sin el índice).
+- **Memoria:** `RoleAssignments::map()` guarda una cadena por título (antes un arreglo) y lee en bloques; el paso
+  `roles` sube `memory_limit` a 512 MB si es menor (pico 142 MB; con 128 MB no alcanzaba ni antes de este cambio).
+- **Recalcular:** `php artisan indicators:refresh-all --only=roles` (6 semestres en ≈ 50 s).

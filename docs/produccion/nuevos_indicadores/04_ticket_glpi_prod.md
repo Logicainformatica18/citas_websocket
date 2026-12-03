@@ -9,6 +9,8 @@ no hace nada).
 1. Código: página "Hallazgos por rol" con todo el histórico (cobertura ≈ 96 % y variación frente al semestre anterior),
    aviso de catálogo en revisión, habilidades por tipo; comandos nuevos `entities:change-type`,
    `roles:export-assignments` y `roles:import-assignments`; `entities:exclude-associations --type=methodologies`.
+   Panel de detalle de cada rol (clic en la tarjeta; `?role=slug`): títulos agrupados con búsqueda y paginación,
+   portal, país, habilidades completas y Excel; "Sin rol asignado" y "Ver catálogo completo".
 2. Rol por título del histórico (89 515 títulos clasificados en local con la Batch API): se importa a
    `job_role_title_assignments`. **No modifica `job_offers`**: el rol se resuelve por `title_key` al precalcular.
 3. Reglas del detector para metodologías y exclusión de las asociaciones de metodologías que el texto de la oferta no
@@ -22,8 +24,7 @@ Mismos pasos en **QA** y luego en **PROD**. Anotar los tiempos en QA.
 
 ## ⚠️ Importante
 
-- **NUNCA ejecutar `php artisan migrate` sin `--path`.** Este ticket no trae migraciones nuevas; solo el comando del
-  paso 4.
+- **NUNCA ejecutar `php artisan migrate` sin `--path`.** Solo el comando del paso 4 (una migración nueva: un índice).
 - **No ejecutar** `php artisan config:cache`, `route:cache` ni `optimize`.
 - No correr `jobs:run-all` ni los scrapers desde el paso 3 hasta el paso 13.
 - No hay variables nuevas en `.env` ni Jobs o colas nuevas. Nada borra datos.
@@ -51,12 +52,14 @@ Mismos pasos en **QA** y luego en **PROD**. Anotar los tiempos en QA.
    (`composer install --no-dev` solo si cambió `composer.lock`.)
 3. Detener `jobs:run-all` y los scrapers (cron o tareas programadas) hasta el paso 13.
 
-### Migraciones (solo si el consolidado no se aplicó)
+### Migraciones
 
 4. ```sh
-   php artisan migrate --path=database/migrations/2026_12_01_000001_create_job_roles_tables.php --path=database/migrations/2026_12_02_000001_create_job_role_assignment_tables.php --force
+   php artisan migrate --path=database/migrations/2026_12_01_000001_create_job_roles_tables.php --path=database/migrations/2026_12_02_000001_create_job_role_assignment_tables.php --path=database/migrations/2026_12_03_000001_add_role_index_to_indicator_facts.php --force
    ```
-   Idempotentes. Si ya estaban aplicadas: "Nothing to migrate".
+   Idempotentes; las dos primeras ya están si se aplicó el consolidado. La nueva, `2026_12_03_000001`, solo agrega el
+   índice `idx_if_ind_period_role` (indicator, year, period, role_id) a `indicator_facts` (INPLACE, LOCK=NONE; en local,
+   1 s): sin él, el panel de un rol tarda ≈ 300 ms en vez de 20-90 ms.
 
 ### Metodologías: reglas del detector y exclusión de asociaciones sin mención
 
@@ -139,11 +142,13 @@ SELECT slug, entity_type, is_active FROM market_entities
  WHERE slug IN ('iso-27001','comptia','sans','json','xml','cisco-systems');
 -- Roles
 SELECT source, COUNT(*), SUM(job_role_id IS NULL) FROM job_role_title_assignments GROUP BY source;   -- ia ≈ 89 515
-SELECT indicator, year, period, calculated_at FROM indicator_fact_runs WHERE indicator = 'roles' ORDER BY year, period;
+SELECT indicator, year, period, calculated_at, `rows` FROM indicator_fact_runs
+ WHERE indicator IN ('roles', 'roles_titulos') ORDER BY indicator, year, period;   -- roles_titulos ≈ 40 000 filas por semestre
 ```
 
 En la web: Indicadores → Roles y Competencias → "Hallazgos por rol": aviso azul "Catálogo de roles en revisión",
-"… (≈ 96 %) tienen un rol asignado" y flechas de variación en las tarjetas.
+"… (≈ 96 %) tienen un rol asignado" y flechas de variación en las tarjetas. Clic en una tarjeta: panel con los títulos
+agrupados; "Descargar Excel" baja un .xlsx; "Sin rol asignado" y "Ver catálogo completo (93 roles)" abren.
 
 ## Después, solo a pedido del área usuaria
 
@@ -159,4 +164,5 @@ En la web: Indicadores → Roles y Competencias → "Hallazgos por rol": aviso a
 - Tipo de una entidad: `php artisan entities:change-type {slug} {tipo anterior}`.
 - Cisco Systems: `UPDATE market_entities SET is_active = 1, inactive_at = NULL, inactive_reason = NULL WHERE slug = 'cisco-systems';`
 - Roles: restaurar `job_role_title_assignments` del respaldo del DBA.
+- Índice (no hace falta quitarlo; si se quiere): `php artisan migrate:rollback --path=database/migrations/2026_12_03_000001_add_role_index_to_indicator_facts.php --force`.
 - Después de revertir: paso 12.

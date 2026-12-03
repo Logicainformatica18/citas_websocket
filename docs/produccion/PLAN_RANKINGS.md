@@ -846,6 +846,15 @@ Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 8. Sin 
 - `indicators:refresh-all` completo re-ejecutado (la corrida del 2026-12-02 se cortó en geo_career 2026-s1).
 - Ticket de producción: `docs/produccion/nuevos_indicadores/04_ticket_glpi_prod.md`. Ver `FASE1_ROLES.md`, sección 10.
 
+### Hallazgos por rol: panel de detalle, "Sin rol asignado" y catálogo completo (2026-12-03)
+
+- Clic en una tarjeta → panel lateral (`?role=slug`): títulos originales agrupados (búsqueda y páginas en el servidor),
+  portal, país, habilidades completas y Excel. "Sin rol asignado" (`?role=sin-rol`) y "Ver catálogo completo"
+  (`?catalogo=1`).
+- Precálculo hermano `roles_titulos` (≈ 40 000 filas por semestre) en el mismo paso `roles`; índice nuevo
+  `2026_12_03_000001_add_role_index_to_indicator_facts.php`. Recalcular: `indicators:refresh-all --only=roles`.
+- Ver `FASE1_ROLES.md`, sección 11.
+
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**
   (`course_language`): los 6 lenguajes nuevos solo los buscan Adzuna, Arbeitnow, Computrabajo, Jooble, Selecta y
