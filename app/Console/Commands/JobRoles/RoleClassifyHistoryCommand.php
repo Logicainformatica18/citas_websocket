@@ -86,7 +86,7 @@ class RoleClassifyHistoryCommand extends Command
         }
 
         if (! $approved) {
-            $this->warn('Envío con el catálogo en revisión (--catalogo-en-revision): la página sigue con la muestra hasta que se apruebe.');
+            $this->warn('Envío con el catálogo en revisión (--catalogo-en-revision): al recogerlos, la página usa el histórico y avisa que el catálogo está en revisión.');
         }
         $result = $assigner->submit($plan['titles'], max(1, (int) $this->option('max-requests')), max(1, (int) $this->option('max-in-flight')), $inReview);
         $this->line(json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));

@@ -214,9 +214,9 @@ final class RoleFacts
     }
 
     /**
-     * ¿Datos preliminares? Mientras el catálogo no esté aprobado o el rol no esté asignado a todo el histórico
-     * (scope "validacion", o cobertura del semestre por debajo de VARIATION_MIN_COVERAGE). Entonces no se muestra la
-     * variación: con una muestra, un título con muchas ofertas mueve demasiado a su rol.
+     * ¿Datos preliminares? Mientras el rol no esté asignado a todo el histórico (scope "validacion", o cobertura del
+     * semestre por debajo de VARIATION_MIN_COVERAGE). Entonces no se muestra la variación: con una muestra, un
+     * título con muchas ofertas mueve demasiado a su rol.
      */
     public static function preliminary(float ...$coverages): bool
     {

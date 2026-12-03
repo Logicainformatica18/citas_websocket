@@ -360,9 +360,8 @@ peticiones en 4 lotes de la Batch API (`job_role_batches` 1-4). Costo estimado 3
 consumo real de la validación (995 títulos, 0,051 USD sin descuento de lote) ≈ 3,3 USD. Los títulos se envían **sin el
 texto entre paréntesis** (sección 8), así el rol vale para toda la clave.
 
-Mientras el catálogo no esté aprobado, la página sigue con la muestra de validación: `RoleAssignments::scope()` pasa
-a "todo" solo con el catálogo aprobado **y** filas `ia`. Si al aprobarlo cambia o se rechaza un rol, se reasignan solo
-los títulos de ese rol.
+~~Mientras el catálogo no esté aprobado, la página sigue con la muestra de validación.~~ Cambiado el 2026-12-03 (sección
+10): la página usa todo el histórico en cuanto hay filas `ia`, con un aviso de catálogo en revisión.
 
 **Recoger (local), cuando terminen los lotes (< 24 h):**
 
@@ -376,8 +375,36 @@ espera de bloqueo 1205; "ia" reemplaza a "validacion", nunca al revés; no borra
 
 ```bash
 # local
-php artisan roles:export-assignments --source=ia          # storage/app/role_batches/asignaciones_<fecha>.json.gz
+php artisan roles:export-assignments --source=ia          # storage/app/role_batches/asignaciones_<fecha>.jsonl.gz
 # QA / producción (migración 2026_12_02_000001 ya aplicada)
-php artisan roles:import-assignments /ruta/asignaciones_<fecha>.json.gz --dry-run
-php artisan roles:import-assignments /ruta/asignaciones_<fecha>.json.gz --refresh   # --refresh = indicators:refresh-all --only=roles
+php artisan roles:import-assignments /ruta/asignaciones_<fecha>.jsonl.gz --dry-run
+php artisan roles:import-assignments /ruta/asignaciones_<fecha>.jsonl.gz --refresh   # --refresh = indicators:refresh-all --only=roles
 ```
+
+## 10. Resultados del histórico y página con todo el histórico (2026-12-03)
+
+**Recogido** (`roles:classify-history --collect`, lotes terminados el 2026-12-03 09:58): 89 516 de 89 538 títulos
+guardados (22 que el modelo omitió quedan pendientes: un nuevo `--submit` los toma), 0 peticiones con error,
+**3,28 USD reales** (9,6 M tokens de entrada, 1,7 M de salida, con descuento de lote). 4 120 títulos (4,6 %) sin
+rol del catálogo (el modelo propone otro: "Desarrollador Cuantitativo", "Instructor Python", "Especialista Splunk"…);
+confianza media 87; 3 079 títulos con confianza < 60.
+
+**Cambio:** al recoger, las filas `ia` reemplazan a las de la muestra (queda 1 de validación), así que esperar la
+aprobación del catálogo dejaba la página sin datos. `RoleAssignments::scope()` ahora es "todo" en cuanto hay filas
+`ia`; la aprobación del catálogo se muestra como aviso aparte ("Catálogo de roles en revisión"). La variación se
+muestra si la cobertura de ambos semestres es ≥ 90 %.
+
+| Semestre | Ofertas TI | Con rol | Cobertura | Roles con variación |
+|---|---|---|---|---|
+| 2025-s1 | 3 869 | 3 721 | 96,2 % | 14 |
+| 2025-s2 | 63 461 | 60 896 | 96,0 % | 45 |
+| 2026-s1 | 71 517 | 69 101 | 96,6 % | 87 |
+| 2026-s2 | 68 913 | 66 486 | 96,5 % | 86 |
+
+Toda la serie (2024-s1 a 2026-s2): 217 794 ofertas TI, 209 522 con rol (96,2 %): 201 187 en roles con carrera ISIL,
+5 885 en "Oportunidad emergente" (9 roles) y 2 450 en transversales.
+
+**Exportar / importar** ahora por líneas (`.jsonl.gz`, 3,7 MB para 89 515 títulos), en bloques: no depende del
+límite de memoria (con 128 MB el formato anterior se quedaba sin memoria). La importación acepta también el formato
+anterior. En local: importación completa en 4,6 s, sin reintentos ("escritas" cuenta filas que cambian; 0 si ya
+estaban iguales).

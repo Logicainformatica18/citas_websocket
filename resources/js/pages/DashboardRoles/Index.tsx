@@ -220,6 +220,18 @@ export default function RoleFindingsPage() {
                         </div>
                     </div>
                 )}
+                {!preliminary && status && !status.catalog_approved && (
+                    <div role="status" className="flex gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+                        <div className="space-y-1 text-sm">
+                            <p className="font-semibold">Catálogo de roles en revisión</p>
+                            <p>
+                                El rol ya está asignado a todo el histórico ({nf.format(status.titles_ia)} títulos), pero el catálogo aún no está aprobado
+                                ({status.catalog.aprobados} de {status.catalog.activos} roles). Si se cambia o se descarta un rol, solo se reasignan sus títulos.
+                            </p>
+                        </div>
+                    </div>
+                )}
 
                 {/* ================= KPIs ================= */}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

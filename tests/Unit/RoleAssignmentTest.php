@@ -82,6 +82,9 @@ class RoleAssignmentTest extends TestCase
         $this->assertFalse(DB::table(RoleAssignments::TABLE)->where('title_key', 'k4')->exists());
         $this->assertSame('completado', DB::table('job_role_batches')->where('id', $bid)->value('status'));
         $this->assertSame(['aplicado', 'error'], DB::table('job_role_batch_requests')->orderBy('id')->pluck('status')->all());
+        // Con filas "ia" la página usa todo el histórico aunque el catálogo siga en revisión (lo avisa aparte)
+        $this->assertFalse(RoleAssignments::catalogApproved());
+        $this->assertSame('todo', RoleAssignments::scope());
     }
 
     public function test_no_envia_con_el_catalogo_en_revision(): void
@@ -118,10 +121,12 @@ class RoleAssignmentTest extends TestCase
     {
         $key = '403a2fa8b4eb17ef0f6a97df804f9f91';   // .NET Developer, en la muestra de validación (rol 6)
         $file = tempnam(sys_get_temp_dir(), 'rol') . '.json.gz';
-        $write = fn (array $filas) => file_put_contents($file, gzencode(json_encode(['filas' => $filas])));
+        $write = fn (array $filas) => file_put_contents($file, gzencode(json_encode(['filas' => $filas])));   // formato anterior
+        $writeLines = fn (array $filas) => file_put_contents($file, gzencode(json_encode(['generado' => 'x', 'origen' => 'ia', 'columnas' => []]) . "\n"
+            . implode("\n", array_map('json_encode', $filas)) . "\n"));
 
-        // "ia" reemplaza a "validacion"; un slug que no existe aquí se omite
-        $write([[$key, '.NET Developer', 'desarrollador-backend', 'senior', 88, null, 'ia', 'gpt-4.1-mini', '2026-12-03 00:00:00'],
+        // Formato por líneas: "ia" reemplaza a "validacion"; un slug que no existe aquí se omite
+        $writeLines([[$key, '.NET Developer', 'desarrollador-backend', 'senior', 88, null, 'ia', 'gpt-4.1-mini', '2026-12-03 00:00:00'],
             ['kx', 'Rol raro', 'no-existe', 'junior', 50, null, 'ia', 'gpt-4.1-mini', null]]);
         $this->artisan('roles:import-assignments', ['file' => $file])->assertSuccessful();
         $row = DB::table(RoleAssignments::TABLE)->where('title_key', $key)->first();

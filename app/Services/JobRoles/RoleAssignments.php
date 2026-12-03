@@ -63,10 +63,15 @@ final class RoleAssignments
             && ! DB::table('job_roles')->where('active', true)->where('status', '<>', 'aprobado')->exists();
     }
 
-    /** Origen de los datos que usa el indicador: "validacion" (preliminar) o "todo". */
+    /**
+     * Origen de los datos que usa el indicador: "todo" en cuanto el histórico tiene rol asignado (filas "ia"), si no
+     * "validacion" (la muestra). No depende de que el catálogo esté aprobado: al recoger los lotes, las filas "ia"
+     * reemplazan a las de la muestra, así que esperar la aprobación dejaría la página sin datos. Mientras el catálogo
+     * esté en revisión, la página lo avisa (catalogApproved()) y, si cambia un rol, se reasignan solo sus títulos.
+     */
     public static function scope(): string
     {
-        return self::catalogApproved() && DB::table(self::TABLE)->where('source', 'ia')->exists() ? 'todo' : 'validacion';
+        return DB::table(self::TABLE)->where('source', 'ia')->exists() ? 'todo' : 'validacion';
     }
 
     /**

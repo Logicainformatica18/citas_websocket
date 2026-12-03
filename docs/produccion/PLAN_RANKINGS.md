@@ -837,6 +837,15 @@ Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 8. Sin 
 - **Roles del histórico:** enviados a la Batch API con el catálogo en revisión (89 538 títulos, ≈ 3,3-3,8 USD);
   `roles:export-assignments` / `roles:import-assignments` para producción. Ver `FASE1_ROLES.md`, sección 9.
 
+### Roles del histórico recogidos y aplicados en local (2026-12-03)
+
+- 89 516 de 89 538 títulos clasificados, 0 errores, 3,28 USD reales; 4 120 sin rol del catálogo.
+- La página usa todo el histórico en cuanto hay filas `ia` (antes esperaba la aprobación del catálogo y quedaba vacía);
+  aviso "Catálogo de roles en revisión". Cobertura 96-97 % por semestre; variaciones visibles.
+- `roles:export-assignments` / `roles:import-assignments` por líneas (`.jsonl.gz`), sin depender del límite de memoria.
+- `indicators:refresh-all` completo re-ejecutado (la corrida del 2026-12-02 se cortó en geo_career 2026-s1).
+- Ticket de producción: `docs/produccion/nuevos_indicadores/04_ticket_glpi_prod.md`. Ver `FASE1_ROLES.md`, sección 10.
+
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**
   (`course_language`): los 6 lenguajes nuevos solo los buscan Adzuna, Arbeitnow, Computrabajo, Jooble, Selecta y

@@ -95,11 +95,12 @@ class RoleHistoryAssigner
             'usd' => round(Cost::usd(self::MODEL, $in, 0, $out, true), 2)];
     }
 
-    /** Envía lo pendiente en lotes de hasta $maxRequests peticiones, con un tope de lotes en curso. */
     /**
+     * Envía lo pendiente en lotes de hasta $maxRequests peticiones, con un tope de lotes en curso.
+     *
      * $catalogInReview: envío autorizado expresamente con el catálogo aún en revisión (2026-12-02). Los resultados se
-     * guardan con origen "ia", pero la página sigue con la muestra de validación hasta que el catálogo esté aprobado
-     * (RoleAssignments::scope()). Si después cambia un rol, se reasignan solo sus títulos.
+     * guardan con origen "ia" y la página los usa (RoleAssignments::scope()) con un aviso de catálogo en revisión.
+     * Si después cambia un rol, se reasignan solo sus títulos.
      */
     public function submit(array $titles, int $maxRequests, int $maxInFlight, bool $catalogInReview = false): array
     {
