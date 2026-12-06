@@ -11,7 +11,8 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: PropsWi
     <AppSidebar />
     <AppContent variant="sidebar">
         <AppSidebarHeader breadcrumbs={breadcrumbs} />
-        {children}
+        {/* Pantalla grande: el contenido no se estira sin límite (máximo ~1600 px, centrado) */}
+        <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-1 flex-col">{children}</div>
     </AppContent>
 </AppShell>
 

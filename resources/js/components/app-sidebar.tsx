@@ -6,9 +6,10 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from "@/components/ui/sidebar";
 
-import { Link, usePage } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import { useState, useEffect } from "react";
 
 import AppLogo from "./app-logo";
@@ -59,11 +60,9 @@ export function AppSidebar() {
     const has = (perm: string) => permissions.includes(perm);
 
     const isAdmin = has("administrar");
-    useEffect(() => {
-        if (isAdmin) {
-            console.log("Usuario ADMIN detectado");
-        }
-    }, []);
+    const { setOpenMobile } = useSidebar();
+    // Panel móvil: se cierra al elegir una opción (además de Esc y tocar fuera, que ya maneja el Sheet)
+    useEffect(() => router.on("navigate", () => setOpenMobile(false)), [setOpenMobile]);
     return (
         <Sidebar variant="inset">
             {/* ================= LOGO ================= */}
@@ -84,7 +83,7 @@ export function AppSidebar() {
                 {/* ================= DASHBOARD ================= */}
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton asChild>
+                        <SidebarMenuButton asChild tooltip="Dashboard Vera">
                             <Link
                                 href="/dashboard"
                                 className="flex items-center gap-3 px-2 py-2 rounded-md hover:bg-sky-100 dark:hover:bg-sky-900/30"
@@ -104,7 +103,7 @@ export function AppSidebar() {
                 >
 
                     {/* ===== MERCADO Y DEMANDA ===== */}
-                    <div className="pt-2 pb-1 text-[10px] uppercase tracking-wide text-gray-400">
+                    <div className="pt-2 pb-1 text-[10px] uppercase tracking-wide text-gray-400 group-data-[collapsible=icon]:hidden">
                         Mercado y Demanda
                     </div>
 
@@ -151,7 +150,7 @@ export function AppSidebar() {
                     />
 
                     {/* ===== ROLES Y COMPETENCIAS ===== */}
-                    <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400">
+                    <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400 group-data-[collapsible=icon]:hidden">
                         Roles y Competencias
                     </div>
 
@@ -162,7 +161,7 @@ export function AppSidebar() {
                     />
 
                     {/* ===== TENDENCIAS ===== */}
-                    <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400">
+                    <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400 group-data-[collapsible=icon]:hidden">
                         Tendencias
                     </div>
 
@@ -171,7 +170,7 @@ export function AppSidebar() {
                         icon={<Brain className={colorTrends} />}
                         label="Tendencias Macro"
                     />
- <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400">
+ <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400 group-data-[collapsible=icon]:hidden">
                         Origen de Datos
                     </div>
                         <MenuItem
@@ -180,7 +179,7 @@ export function AppSidebar() {
                         label="Comandos Fuentes"
                     />
                     {/* ===== ALINEACIÓN ACADÉMICA ===== */}
-                    <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400">
+                    <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400 group-data-[collapsible=icon]:hidden">
                         Alineación Académica
                     </div>
 
@@ -297,7 +296,8 @@ function CollapsibleSection({
     const [open, setOpen] = useState(true); // 👈 CONTRAÍDO POR DEFECTO
 
     return (
-        <div className="px-2">
+        <div className="px-2 group-data-[collapsible=icon]:px-0">
+            {/* En modo íconos (tablet horizontal) se ocultan los títulos de sección y quedan los íconos de cada opción */}
             <button
                 onClick={() => setOpen(!open)}
                 className="
@@ -306,6 +306,7 @@ function CollapsibleSection({
                     text-xs uppercase tracking-wide font-semibold
                     text-gray-600 dark:text-gray-400
                     hover:bg-gray-100 dark:hover:bg-gray-800
+                    group-data-[collapsible=icon]:hidden
                 "
             >
                 <div className="flex items-center gap-2">
@@ -319,7 +320,7 @@ function CollapsibleSection({
             </button>
 
             {open && (
-                <div className="mt-1 pl-4 space-y-1">
+                <div className="mt-1 pl-4 space-y-1 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:pl-0">
                     {children}
                 </div>
             )}
@@ -344,7 +345,7 @@ function MenuItem({
     return (
         <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton asChild>
+                <SidebarMenuButton asChild tooltip={label}>
                     <Link
                         href={href}
                         className="

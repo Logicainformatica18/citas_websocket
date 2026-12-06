@@ -6,6 +6,8 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
 @custom-variant dark (&:is(.dark *));
+/* Dispositivos táctiles (celular, tablet): Tailwind 4.0 aún no trae pointer-coarse */
+@custom-variant pointer-coarse (@media (pointer: coarse));
 
 @theme {
     --font-sans:
@@ -213,6 +215,25 @@
 @layer base {
   * {
     color: rgb(var(--tw-prose-body) / 1);
+  }
+}
+/* Responsive: objetivos táctiles de 44 px SOLO con puntero táctil; en escritorio (mouse) no cambia nada.
+   En la capa base: una clase de utilidad explícita (min-h-*, min-w-*) sigue mandando. data-touch-exempt lo desactiva. */
+@layer base {
+  @media (pointer: coarse) {
+    :is(button, [role="button"], [role="tab"]):not([role="checkbox"], [role="switch"], [role="radio"], [data-touch-exempt]),
+    [data-sidebar="menu-button"], [role="menuitem"], [role="option"], select,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"]) {
+      min-height: 44px;
+    }
+    :is(button, [role="button"], [role="tab"]):not([role="checkbox"], [role="switch"], [role="radio"], [data-touch-exempt]) {
+      min-width: 44px;
+    }
+    .leaflet-touch .leaflet-bar a {
+      width: 44px;
+      height: 44px;
+      line-height: 44px;
+    }
   }
 }
 @keyframes fadeIn {

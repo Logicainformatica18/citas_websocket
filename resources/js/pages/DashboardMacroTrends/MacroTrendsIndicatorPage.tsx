@@ -112,7 +112,7 @@ export default function MacroTrendsIndicatorPage() {
       ranking.last_page
     ).map((page, index) =>
       page === "..." ? (
-        <span key={index} className="px-2 text-sm text-gray-400">
+        <span key={`gap-${index}`} className="px-2 text-sm text-gray-400">
           ...
         </span>
       ) : (
