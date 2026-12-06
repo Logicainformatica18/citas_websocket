@@ -1,0 +1,47 @@
+// Páginas Inertia (GET sin parámetros) que recorren la auditoría y la verificación responsive.
+// group: orden de prioridad de la fase 3. main: una de las 5 páginas principales (capturas antes / después).
+export const PAGES = [
+    { path: '/dashboard', name: 'dashboard', group: 'dashboard', main: true },
+    { path: '/dashboard/ranking/languages', name: 'ranking-lenguajes', group: 'rankings', main: true },
+    { path: '/dashboard/ranking/technologies', name: 'ranking-tecnologias', group: 'rankings', main: true },
+    { path: '/dashboard/ranking-certificaciones', name: 'ranking-certificaciones', group: 'rankings' },
+    { path: '/dashboard/ranking-carreras', name: 'ranking-carreras', group: 'rankings' },
+    { path: '/dashboard/indicators/macro-trends', name: 'tendencias-macro', group: 'tendencias' },
+    { path: '/entity-trends', name: 'tendencias-reportes', group: 'tendencias' },
+    { path: '/dashboard/indicators/seniority', name: 'nivel-profesional', group: 'indicadores' },
+    { path: '/dashboard/indicators/companies', name: 'empresas', group: 'indicadores' },
+    { path: '/dashboard/indicators/job-demand-geo', name: 'demanda-ciudad', group: 'indicadores', main: true },
+    { path: '/dashboard/indicadores/modalidad-laboral', name: 'modalidad-laboral', group: 'indicadores' },
+    { path: '/dashboard/indicators/pe-alignment', name: 'alineamiento-pe', group: 'indicadores' },
+    { path: '/dashboard/indicators/course-alignment', name: 'alineamiento-cursos', group: 'indicadores' },
+    { path: '/dashboard/indicators/roles', name: 'hallazgos-rol', group: 'roles', main: true },
+    { path: '/sources', name: 'fuentes', group: 'admin' },
+    { path: '/silabos', name: 'silabos', group: 'admin' },
+    { path: '/careers', name: 'carreras', group: 'admin' },
+    { path: '/courses', name: 'cursos', group: 'admin' },
+    { path: '/course-linking', name: 'vinculacion-cursos', group: 'admin' },
+    { path: '/languages', name: 'cat-lenguajes', group: 'admin' },
+    { path: '/technologies', name: 'cat-tecnologias', group: 'admin' },
+    { path: '/methodologies', name: 'cat-metodologias', group: 'admin' },
+    { path: '/competencies', name: 'cat-competencias', group: 'admin' },
+    { path: '/tech-positions', name: 'cat-roles-tech', group: 'admin' },
+    { path: '/market-entities', name: 'cat-entidades', group: 'admin' },
+    { path: '/job-offers', name: 'empleos', group: 'admin' },
+    { path: '/job-offers/title-exclusions', name: 'exclusiones-titulo', group: 'admin' },
+    { path: '/ai-classification', name: 'clasificacion-ia', group: 'admin' },
+    { path: '/topics-ia', name: 'topics-ia', group: 'admin' },
+    { path: '/admin/ai-trainings', name: 'entrenamiento-ia', group: 'admin' },
+    { path: '/scrapings', name: 'scrapings', group: 'admin' },
+    { path: '/users', name: 'usuarios', group: 'admin' },
+    { path: '/roles', name: 'roles', group: 'admin' },
+    { path: '/settings/profile', name: 'perfil', group: 'cuenta' },
+    { path: '/settings/password', name: 'contrasena', group: 'cuenta' },
+    { path: '/settings/appearance', name: 'apariencia', group: 'cuenta' },
+    { path: '/login', name: 'login', group: 'cuenta', guest: true },
+    { path: '/forgot-password', name: 'olvido-contrasena', group: 'cuenta', guest: true },
+];
+
+export const AUDIT_WIDTHS = [390, 768, 1280, 1920];
+export const TARGET_SIZES = [
+    [360, 780], [390, 844], [430, 932], [768, 1024], [1024, 768], [1024, 1366], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440],
+];

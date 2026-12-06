@@ -22,3 +22,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Pruebas responsive (sesión local de Playwright)
+scripts/responsive/.auth.json
