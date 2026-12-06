@@ -53,7 +53,7 @@ export default function CompetencyAIDrawer({ competency, onClose }: Props) {
       />
 
       {/* PANEL */}
-      <div className="relative w-[560px] h-screen flex flex-col bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-gray-800 shadow-2xl animate-slide-in">
+      <div className="relative w-[560px] max-w-full h-dvh overflow-y-auto flex flex-col bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-gray-800 shadow-2xl animate-slide-in">
 
         {/* HEADER */}
         <div className="sticky top-0 z-10 p-6 flex justify-between items-start bg-gradient-to-r from-[#00B6E8] to-sky-600 dark:from-slate-800 dark:to-slate-900 text-white">

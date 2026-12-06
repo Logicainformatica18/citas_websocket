@@ -175,7 +175,8 @@ function SummaryCard({
 }) {
   return (
     <div
-      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-4 text-center relative group"
+      tabIndex={tooltip ? 0 : undefined} // con toque: el foco muestra el tooltip
+      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-4 text-center relative group outline-none"
     >
       <p className="text-3xl font-bold text-slate-900 dark:text-white">
         {value}
@@ -192,8 +193,8 @@ function SummaryCard({
 
       {/* TOOLTIP */}
       {tooltip && (
-        <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover:block
-                        bg-black text-white text-xs rounded px-2 py-1 whitespace-nowrap z-10">
+        <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus:block
+                        bg-black text-white text-xs rounded px-2 py-1 w-max max-w-[calc(100vw-3rem)] sm:max-w-xs z-10">
           {tooltip}
         </div>
       )}

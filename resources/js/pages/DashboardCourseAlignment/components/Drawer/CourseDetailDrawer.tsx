@@ -53,7 +53,7 @@ export default function CourseDetailDrawer({ course, onClose }: Props) {
       {/* ================= PANEL ================= */}
       <div
         className="
-          relative w-[560px] h-full flex flex-col
+          relative w-[560px] max-w-full h-full flex flex-col
           bg-white dark:bg-slate-900
           border-l border-gray-200 dark:border-gray-800
           shadow-2xl

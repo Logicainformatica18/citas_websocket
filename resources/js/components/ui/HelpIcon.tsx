@@ -1,5 +1,6 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { Info } from "lucide-react";
+import { useTapTooltip } from "@/components/ui/tooltip";
 import { useEffect, useState } from "react";
 
 interface Props {
@@ -11,6 +12,7 @@ const PULSE_DURATION = 30 * 60 * 1000; // 30 min
 
 export default function HelpIcon({ text, pulseKey }: Props) {
   const [shouldPulse, setShouldPulse] = useState(false);
+  const tap = useTapTooltip();
 
   useEffect(() => {
     if (!pulseKey || typeof window === "undefined") return;
@@ -36,11 +38,18 @@ export default function HelpIcon({ text, pulseKey }: Props) {
 
   return (
     <Tooltip.Provider delayDuration={200}>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
+      <Tooltip.Root {...tap.root}>
+        <Tooltip.Trigger asChild {...tap.trigger}>
+          {/* span con rol de botón (puede estar dentro de otro botón o enlace); abre con toque y con teclado.
+              El área táctil crece con ::after sin cambiar el tamaño visible */}
           <span
+            role="button"
+            tabIndex={0}
+            aria-label={text}
+            data-touch-exempt
             className={`
-              inline-flex items-center justify-center
+              relative after:absolute after:-inset-3 after:content-['']
+              inline-flex items-center justify-center shrink-0
               w-5 h-5
               rounded-full
               bg-[#D5F3FB]
@@ -60,9 +69,10 @@ export default function HelpIcon({ text, pulseKey }: Props) {
         <Tooltip.Content
           side="top"
           align="center"
+          collisionPadding={12}
           className="
             z-50
-            max-w-xs
+            max-w-[min(20rem,calc(100vw-24px))]
             bg-[#0A4E61]
             text-white
             text-xs

@@ -206,8 +206,10 @@ export function CompanyEvolutionModal({
     >
       <DialogContent
         className="
-          !w-[80vw]
-          !max-w-[65vw]
+          sm:!w-[calc(100vw-2rem)]
+          sm:!max-w-[calc(100vw-2rem)]
+          lg:!w-[80vw]
+          lg:!max-w-[65vw]
           p-0
         "
       >

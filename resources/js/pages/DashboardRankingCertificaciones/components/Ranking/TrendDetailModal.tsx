@@ -32,7 +32,7 @@ export default function TrendDetailModal({
       />
 
       {/* MODAL */}
-      <div className="relative w-full max-w-2xl mx-4 rounded-2xl bg-white dark:bg-[#0F2A3A] shadow-xl overflow-hidden">
+      <div className="relative w-full max-w-2xl mx-4 rounded-2xl bg-white dark:bg-[#0F2A3A] shadow-xl overflow-hidden max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto max-sm:[&>div:first-child]:sticky max-sm:[&>div:first-child]:top-0 max-sm:[&>div:first-child]:z-10 max-sm:[&>div:first-child]:bg-inherit">
         {/* HEADER */}
         <div className="px-6 py-4 border-b dark:border-[#1E3A4A] flex justify-between items-start">
           <div>

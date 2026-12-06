@@ -112,6 +112,16 @@ export default function TrendDetailModal({
           mx-4
           rounded-3xl
           overflow-hidden
+          max-h-[calc(100dvh-2rem)] overflow-y-auto
+          max-sm:fixed
+          max-sm:inset-0
+          max-sm:m-0
+          max-sm:h-dvh
+          max-sm:max-h-dvh
+          max-sm:w-full
+          max-sm:max-w-none
+          max-sm:rounded-none
+          max-sm:overflow-y-auto
           bg-[#F5F7FB]
           dark:bg-[#0F172A]
           shadow-2xl

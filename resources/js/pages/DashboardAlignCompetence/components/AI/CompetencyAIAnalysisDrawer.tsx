@@ -81,7 +81,7 @@ export default function CompetencyAIAnalysisDrawer({
       />
 
       {/* DRAWER */}
-      <div className="w-full max-w-md bg-white dark:bg-gray-900 border-l dark:border-gray-800 p-6 overflow-y-auto">
+      <div className="w-full max-w-md max-sm:max-w-none bg-white dark:bg-gray-900 border-l dark:border-gray-800 p-6 overflow-y-auto">
         {/* HEADER */}
         <div className="flex items-start justify-between mb-4">
           <div>

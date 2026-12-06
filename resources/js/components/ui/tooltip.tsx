@@ -56,4 +56,36 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+/**
+ * Tooltips que también abren con toque (celular y tablet), sin cambiar el hover del escritorio.
+ * Uso: const tap = useTapTooltip(); <Tooltip {...tap.root}><TooltipTrigger asChild {...tap.trigger}>…
+ * Un toque abre o cierra; tocar fuera lo cierra (Radix). Con skipInteractive, si el disparador es un botón o
+ * enlace con acción propia, el toque ejecuta esa acción y no abre el tooltip.
+ */
+function useTapTooltip({ skipInteractive = false }: { skipInteractive?: boolean } = {}) {
+  const [open, setOpen] = React.useState(false)
+  const touch = React.useRef(false)
+
+  return {
+    root: { open, onOpenChange: setOpen },
+    trigger: {
+      onPointerDown: (e: React.PointerEvent) => {
+        touch.current = e.pointerType !== "mouse"
+      },
+      // Solo el foco con teclado abre el tooltip (no el foco automático al abrir un modal)
+      onFocus: (e: React.FocusEvent) => {
+        if (!(e.currentTarget as Element).matches(":focus-visible")) e.preventDefault()
+      },
+      onClick: (e: React.MouseEvent) => {
+        if (!touch.current) return
+        const hit = (e.target as Element).closest("a, button, input, select, textarea, [role=button], [role=link]")
+        if (skipInteractive && hit && (e.currentTarget as Element).contains(hit)) return
+        e.preventDefault() // evita que Radix lo cierre en el mismo toque
+        e.stopPropagation() // el ⓘ dentro de una tarjeta clicable no abre la tarjeta
+        setOpen((o) => !o)
+      },
+    },
+  }
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, useTapTooltip }

@@ -10,6 +10,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  useTapTooltip,
 } from "@/components/ui/tooltip";
 import {
   Database,
@@ -87,11 +88,13 @@ export function JobMarketStatusModal({
      TOOLTIP HELP
   ===================================================== */
 
-  const Help = ({ text }: { text: string }) => (
+  const Help = ({ text }: { text: string }) => {
+    const tap = useTapTooltip(); // también abre con toque
+    return (
     <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="inline-flex cursor-help">
+      <Tooltip {...tap.root}>
+        <TooltipTrigger asChild {...tap.trigger}>
+          <span role="button" tabIndex={0} aria-label={text} data-touch-exempt className="relative inline-flex cursor-help after:absolute after:-inset-3 after:content-['']">
             <HelpCircle className="h-4 w-4 text-slate-400 hover:text-[#00B6E8]" />
           </span>
         </TooltipTrigger>
@@ -104,6 +107,7 @@ export function JobMarketStatusModal({
       </Tooltip>
     </TooltipProvider>
   );
+  };
 
   /* =====================================================
      CARD ITEM

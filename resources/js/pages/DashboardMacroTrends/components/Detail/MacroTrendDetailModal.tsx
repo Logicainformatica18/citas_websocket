@@ -25,12 +25,12 @@ export default function MacroTrendDetailModal({
       />
 
       {/* MODAL */}
-      <div className="relative z-10 w-full max-w-3xl rounded-2xl bg-white p-8 shadow-2xl dark:bg-[#0F172A]">
+      <div className="relative z-10 w-full max-w-3xl rounded-2xl bg-white p-8 shadow-2xl dark:bg-[#0F172A] max-h-[calc(100dvh-2rem)] overflow-y-auto max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto max-sm:p-5 max-sm:pt-14">
 
         {/* Close */}
         <button
           onClick={onClose}
-          className="absolute right-5 top-5 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+          className="absolute right-5 top-5 max-sm:fixed max-sm:z-20 text-slate-400 hover:text-slate-600 dark:hover:text-white"
         >
           <X className="h-5 w-5" />
         </button>

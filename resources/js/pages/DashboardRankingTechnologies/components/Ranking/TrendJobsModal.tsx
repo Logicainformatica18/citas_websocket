@@ -119,7 +119,7 @@ export default function TrendJobsModal({
       onClick={onClose} // 👈 CLICK FUERA CIERRA
     >
       <div
-        className="bg-white dark:bg-[#0F2A3A] w-full max-w-5xl rounded-xl shadow-lg overflow-hidden"
+        className="bg-white dark:bg-[#0F2A3A] w-full max-w-5xl rounded-xl shadow-lg overflow-hidden max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto max-sm:[&>div:first-child]:sticky max-sm:[&>div:first-child]:top-0 max-sm:[&>div:first-child]:z-10 max-sm:[&>div:first-child]:bg-inherit"
         onClick={(e) => e.stopPropagation()} // 👈 BLOQUEA CLICK INTERNO
       >
         {/* ================= HEADER ================= */}

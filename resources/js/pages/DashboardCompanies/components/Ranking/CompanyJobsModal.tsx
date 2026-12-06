@@ -96,7 +96,7 @@ export default function CompanyJobsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-[780px] max-h-[85vh] overflow-y-auto rounded-2xl shadow-2xl
+        className="w-[780px] max-w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto rounded-2xl max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto shadow-2xl
         bg-white dark:bg-slate-900
         border border-slate-200 dark:border-slate-700
         p-6"

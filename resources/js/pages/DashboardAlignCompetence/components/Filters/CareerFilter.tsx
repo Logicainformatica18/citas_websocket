@@ -215,6 +215,8 @@ export default function CareerFilter() {
               py-2
               opacity-0
               group-hover:opacity-100
+              group-focus-within:opacity-100
+              max-w-[calc(100vw-3rem)]
               transition
               pointer-events-none
               text-center

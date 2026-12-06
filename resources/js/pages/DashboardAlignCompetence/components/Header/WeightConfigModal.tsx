@@ -82,6 +82,8 @@ export function WeightConfigModal({
             max-w-lg
             -translate-x-1/2
             -translate-y-1/2
+            max-h-[calc(100dvh-2rem)] overflow-y-auto
+            max-sm:inset-0 max-sm:max-w-none max-sm:max-h-dvh max-sm:h-dvh max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none
             rounded-2xl
             bg-white
             p-6

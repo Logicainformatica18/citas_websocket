@@ -88,7 +88,7 @@ export default function CompetencyCoursesModal({
 
       {/* Contenedor */}
       <div className="fixed inset-0 flex items-center justify-center p-6">
-        <Dialog.Panel className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-6 space-y-6">
+        <Dialog.Panel className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-6 space-y-6 max-h-[calc(100dvh-3rem)] overflow-y-auto max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto max-sm:p-4">
 
           {/* HEADER */}
           <div className="flex justify-between items-start">

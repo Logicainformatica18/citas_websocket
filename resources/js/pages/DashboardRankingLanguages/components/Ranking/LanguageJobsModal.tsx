@@ -92,6 +92,14 @@ export default function LanguageJobsModal({
             w-full max-w-6xl
             rounded-2xl shadow-xl
             flex flex-col max-h-[85vh]
+            max-sm:fixed
+            max-sm:inset-0
+            max-sm:m-0
+            max-sm:h-dvh
+            max-sm:max-h-dvh
+            max-sm:w-full
+            max-sm:max-w-none
+            max-sm:rounded-none
             bg-white dark:bg-[#0F2A3A]
             border dark:border-[#1E3A4A]
           "
