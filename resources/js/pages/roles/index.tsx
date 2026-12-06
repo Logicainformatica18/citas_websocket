@@ -65,7 +65,7 @@ export default function Roles() {
 
   return (
     <AppLayout breadcrumbs={breadcrumbs}>
-      <div className="p-8">
+      <div className="p-4 sm:p-6 lg:p-8">
         <h1 className="text-2xl font-bold mb-4">Listado de Roles</h1>
         <p className="text-muted-foreground mb-6">Administra los roles y permisos del sistema.</p>
 
@@ -79,6 +79,7 @@ export default function Roles() {
           Nuevo Rol
         </button>
 
+        <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200 bg-white dark:bg-black shadow-md rounded">
           <thead className="bg-gray-100 dark:bg-gray-800">
             <tr>
@@ -126,6 +127,7 @@ export default function Roles() {
             ))}
           </tbody>
         </table>
+        </div>
 
         <div className="flex justify-center mt-6 space-x-2">
           {[...Array(pagination.last_page)].map((_, index) => {

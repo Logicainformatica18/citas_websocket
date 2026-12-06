@@ -95,13 +95,16 @@ export default function DashboardLovable({
                 <DashboardSync dashboard={activeDashboard} />
 
                 {/* CONTENEDOR GENERAL */}
-                <div className="bg-[#F7FBFD] dark:bg-gray-950 px-6 py-6 h-[calc(100vh-64px)] overflow-hidden">
+                {/* Desde lg: dos columnas a la altura de la pantalla. En celular y tablet: una columna (primero VERA a ancho completo,
+                    con alto de pantalla dinámico para que el campo de texto no quede tapado por el teclado; debajo el
+                    tablero) */}
+                <div className="bg-[#F7FBFD] dark:bg-gray-950 px-4 py-4 sm:px-6 sm:py-6 lg:h-[calc(100dvh-64px)] lg:overflow-hidden">
                     {/* LAYOUT 2 COLUMNAS */}
-                    <div className="flex gap-6 h-full">
+                    <div className="flex flex-col gap-6 lg:flex-row lg:h-full">
                         {/* =========================
                 COLUMNA IZQUIERDA
             ========================= */}
-                        <section className="flex-1 min-w-0 flex flex-col h-full">
+                        <section className="flex-1 min-w-0 flex flex-col lg:h-full">
                             {/* HEADER */}
                             <div className="mb-6 shrink-0">
                                 <DashboardHeader
@@ -115,7 +118,7 @@ export default function DashboardLovable({
                             </div>
 
                             {/* SCROLL SOLO DE WIDGETS */}
-                            <div className="flex-1 overflow-y-auto pr-2">
+                            <div className="lg:flex-1 lg:overflow-y-auto lg:pr-2">
                                 <DashboardLovableWidgets
                                     key={activeDashboard.id}   // 🔥 ESTO ES LA CLAVE
                                     ref={widgetsRef}
@@ -127,7 +130,7 @@ export default function DashboardLovable({
                 COLUMNA DERECHA — VERA AI
             ========================= */}
                         {isChatOpen && (
-                           <aside className="w-[420px] shrink-0 h-full relative">
+                           <aside className="relative order-first w-full shrink-0 h-[calc(100dvh-5rem)] min-h-[420px] lg:order-none lg:w-[420px] lg:h-full lg:min-h-0">
 
   {/* Help flotante superior */}
   <div className="absolute top-3 right-3 z-10">

@@ -150,7 +150,7 @@ const handleSearch = (e: any) => {
     ===================================================== */
    return (
   <AppLayout breadcrumbs={breadcrumbs}>
-    <div className="p-8 bg-gray-50 dark:bg-gray-900 min-h-screen text-gray-900 dark:text-gray-100 transition">
+    <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 dark:bg-gray-900 min-h-screen text-gray-900 dark:text-gray-100 transition">
 
       {/* 🔷 HEADER ISIL */}
       <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-300 dark:border-gray-700">

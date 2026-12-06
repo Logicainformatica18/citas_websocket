@@ -165,7 +165,7 @@ export default function JobOffersIndex() {
 
   return (
   <AppLayout breadcrumbs={breadcrumbs}>
-    <div className="p-8 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen transition-colors">
+    <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen transition-colors">
 
       {/* 🔎 FILTROS */}
       <JobOfferFilters filters={filters} />

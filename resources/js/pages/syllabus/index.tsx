@@ -169,19 +169,19 @@ const handleSearch = async (value: string) => {
 
 return (
   <AppLayout breadcrumbs={breadcrumbs}>
-    <div className="p-8 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
+    <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
 
       {/* HEADER ISIL */}
-    <div className="flex items-center justify-between mb-6 border-b border-gray-200 dark:border-gray-800 pb-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-gray-200 dark:border-gray-800 pb-4">
 
-  <h1 className="text-3xl font-semibold flex items-center gap-2">
+  <h1 className="text-2xl sm:text-3xl font-semibold flex items-center gap-2">
     <FileText className="text-[#1CBCE8] w-7 h-7" />
     <span className="text-[#0C647A] dark:text-[#1CBCE8]">
       Gestión de Sílabos
     </span>
   </h1>
 
-  <div className="flex items-center gap-3">
+  <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
 
     {/* BUSCADOR */}
     <input
@@ -189,7 +189,7 @@ return (
       placeholder="Buscar curso..."
       value={search}
       onChange={(e) => handleSearch(e.target.value)}
-      className="px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md text-sm
+      className="w-full sm:w-auto px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md text-sm
       bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200
       focus:ring-2 focus:ring-[#1CBCE8] focus:outline-none"
     />

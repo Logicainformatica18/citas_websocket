@@ -51,8 +51,9 @@ const filters = pageProps?.filters ?? {};
                 Ranking de ciudades por demanda
             </h3>
 
-            {/* TABLA */}
-            <table className="w-full text-sm">
+            {/* TABLA: en celular hace scroll dentro de su contenedor, con la ciudad fija a la izquierda */}
+            <div className="-mx-4 overflow-x-auto px-4">
+            <table className="w-full min-w-[480px] text-sm [&_td:first-child]:sticky [&_td:first-child]:left-0 [&_td:first-child]:bg-white [&_th:first-child]:sticky [&_th:first-child]:left-0 [&_th:first-child]:bg-white dark:[&_td:first-child]:bg-[#0F2A3A] dark:[&_th:first-child]:bg-[#0F2A3A]">
                 <thead>
                     <tr className="text-left text-slate-500">
                         <th>Ciudad</th>
@@ -81,9 +82,10 @@ const filters = pageProps?.filters ?? {};
                     ))}
                 </tbody>
             </table>
+            </div>
 
-            {/* PAGINACIÓN */}
-            <div className="flex items-center justify-between pt-3 border-t text-xs text-slate-500 dark:text-slate-400">
+            {/* PAGINACIÓN: en celular solo anterior, actual y siguiente */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs text-slate-500 dark:text-slate-400">
                 <span>
                     Mostrando{" "}
                     <strong>
@@ -99,13 +101,14 @@ const filters = pageProps?.filters ?? {};
                     de <strong>{ranking.total}</strong>
                 </span>
 
-                <div className="flex gap-1">
+                <div className="flex flex-wrap gap-1">
                     {ranking.links.map((link, i) => (
                         <button
                             key={i}
                             disabled={!link.url}
                             onClick={() => goTo(link.url)}
                             className={`
+                                ${i === 0 || i === ranking.links.length - 1 || link.active ? "" : "max-sm:hidden"}
                                 px-2 py-1 rounded-md border text-xs transition
                                 ${
                                     link.active

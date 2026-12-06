@@ -65,7 +65,7 @@ export default function ModalityDoughnutChart({ data }: Props) {
   };
 
   return (
-    <div className="rounded-2xl border bg-white p-6 shadow-sm dark:bg-[#0F2A3A] dark:border-slate-700">
+    <div className="rounded-2xl border bg-white p-4 sm:p-6 shadow-sm dark:bg-[#0F2A3A] dark:border-slate-700">
       <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">
         Distribución de vacantes por modalidad
       </h3>

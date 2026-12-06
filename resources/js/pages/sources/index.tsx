@@ -100,7 +100,7 @@ const [selectedSource, setSelectedSource] =
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <div className="p-8 min-h-screen space-y-6 bg-gray-50 dark:bg-gray-950">
+            <div className="p-4 sm:p-6 lg:p-8 min-h-screen space-y-6 bg-gray-50 dark:bg-gray-950">
 
                 {/* HEADER */}
                 <div className="flex justify-between items-center">
@@ -168,7 +168,9 @@ const [selectedSource, setSelectedSource] =
                         />
                     </div>
 
-                    <table className="min-w-full text-sm">
+                    {/* Scroll dentro de la tarjeta (nunca de la página), con la columna Acciones fija */}
+                    <div className="overflow-x-auto">
+                    <table className="min-w-full text-sm [&_td:first-child]:sticky [&_td:first-child]:left-0 [&_td:first-child]:z-[1] [&_td:first-child]:bg-white dark:[&_td:first-child]:bg-gray-900 [&_th:first-child]:sticky [&_th:first-child]:left-0 [&_th:first-child]:z-[1] [&_th:first-child]:bg-gray-50 dark:[&_th:first-child]:bg-gray-800">
                         <thead className="bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
                             <tr>
                                 <th className="px-4 py-3">Acciones</th>
@@ -270,6 +272,7 @@ const [selectedSource, setSelectedSource] =
                             ))}
                         </tbody>
                     </table>
+                    </div>
 
                     {/* PAGINACIÓN */}
                     <div className="flex justify-end p-4 space-x-2">

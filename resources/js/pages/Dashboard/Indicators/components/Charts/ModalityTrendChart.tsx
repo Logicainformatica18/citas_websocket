@@ -19,7 +19,7 @@ type TrendItem = {
 
 const CustomLegend = ({ payload }: any) => {
   return (
-    <div className="flex justify-center gap-6 pt-2">
+    <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 pt-2">
       {payload.map((entry: any) => (
         <div
           key={entry.value}
@@ -76,7 +76,7 @@ export default function ModalityTrendChart({
   const tooltipText = isDark ? "#E2E8F0" : "#0F172A";
 
   return (
-    <div className="rounded-2xl border bg-white p-6 shadow-sm dark:bg-[#0F2A3A] dark:border-slate-700">
+    <div className="rounded-2xl border bg-white p-4 sm:p-6 shadow-sm dark:bg-[#0F2A3A] dark:border-slate-700">
       {/* HEADER */}
       <div className="mb-4">
         <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">

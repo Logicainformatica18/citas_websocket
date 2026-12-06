@@ -102,7 +102,7 @@ export default function CourseLinkingIndex() {
 
   return (
     <AppLayout breadcrumbs={breadcrumbs}>
-      <div className="p-8 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
+      <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
 
         {/* HEADER ISIL */}
         <div className="flex items-center justify-between mb-6 border-b border-gray-200 dark:border-gray-800 pb-4">

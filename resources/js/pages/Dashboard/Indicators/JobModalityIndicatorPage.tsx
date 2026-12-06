@@ -115,7 +115,7 @@ export default function JobModalityIndicatorPage() {
       {/* HEADER */}
       <JobModalityIndicatorHeader meta={meta} filters={filters} />
 
-      <div className="bg-background px-6 py-6 space-y-8">
+      <div className="bg-background px-4 py-6 sm:px-6 space-y-8">
 
         {/* ================= FILTROS ================= */}
         <GeographicFilters
@@ -157,11 +157,11 @@ export default function JobModalityIndicatorPage() {
         {/* ================= CHARTS ================= */}
     {/* ================= CHARTS ================= */}
 <div className="grid gap-6 md:grid-cols-2">
-  <div className="rounded-2xl border bg-white p-6 shadow-sm dark:bg-[#0F172A]">
+  <div className="min-w-0 rounded-2xl border bg-white p-2 sm:p-6 shadow-sm dark:bg-[#0F172A]">
     <ModalityDoughnutChart data={data} />
   </div>
 
-  <div className="rounded-2xl border bg-white p-6 shadow-sm dark:bg-[#0F172A]">
+  <div className="min-w-0 rounded-2xl border bg-white p-2 sm:p-6 shadow-sm dark:bg-[#0F172A]">
     <ModalityTrendChart data={trendData} />
   </div>
 </div>

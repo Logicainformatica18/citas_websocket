@@ -67,7 +67,7 @@ const [openEvolutionModal, setOpenEvolutionModal] = useState(false);
       <Head title="Indicador | Ranking de Empresas | Observatorio ISIL" />
 
       <DashboardProvider>
-        <div className="bg-background px-6 py-6">
+        <div className="bg-background px-4 py-6 sm:px-6">
           <div className="flex gap-6">
             <div className="flex-1 space-y-6">
 

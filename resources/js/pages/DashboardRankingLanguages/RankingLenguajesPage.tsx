@@ -176,7 +176,7 @@ const [openEvolutionModal, setOpenEvolutionModal] = useState(false);
         <Head title="Ranking de Lenguajes | Observatorio ISIL" />
 
         <DashboardProvider>
-          <div className="bg-background px-6 py-6">
+          <div className="bg-background px-4 py-6 sm:px-6">
             <div className="space-y-6">
 
               <RankingHeader

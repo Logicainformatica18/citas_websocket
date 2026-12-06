@@ -248,7 +248,7 @@ useEffect(() => {
             <Head title="Alineación del Perfil de Egreso | Observatorio ISIL" />
 
             <DashboardProvider>
-          <div className="bg-background px-6 py-6 space-y-8">
+          <div className="bg-background px-4 py-6 sm:px-6 space-y-8">
 
                     {/* HEADER */}
                     <PeAlignmentHeader

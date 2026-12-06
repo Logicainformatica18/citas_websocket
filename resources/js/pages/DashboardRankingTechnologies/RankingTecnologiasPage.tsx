@@ -267,9 +267,9 @@ const loadTechnologyReports = (
       <Head title="Ranking de Tecnologías | Observatorio ISIL" />
 
       <DashboardProvider>
-        <div className="bg-background px-6 py-6">
+        <div className="bg-background px-4 py-6 sm:px-6">
           <div className="flex gap-6">
-            <div className="flex-1 space-y-6">
+            <div className="min-w-0 flex-1 space-y-6">
 
               {/* ================= HEADER ================= */}
               <RankingHeader

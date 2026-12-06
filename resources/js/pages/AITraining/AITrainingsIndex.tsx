@@ -127,7 +127,7 @@ export default function AITrainingsIndex() {
 
  return (
   <AppLayout breadcrumbs={breadcrumbs}>
-    <div className="p-8 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
+    <div className="p-4 sm:p-6 lg:p-8 text-gray-900 dark:text-gray-100 min-h-screen transition-colors duration-200">
 
       {/* 🔹 HEADER ISIL */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 border-b border-gray-200 dark:border-gray-800 gap-3">
@@ -292,12 +292,13 @@ export default function AITrainingsIndex() {
 
       {/* PAGINACIÓN ISIL */}
       {pagination.last_page > 1 && (
-        <div className="flex justify-center mt-6 gap-1">
+        <div className="flex flex-wrap justify-center mt-6 gap-1">
           {Array.from({ length: pagination.last_page }, (_, i) => i + 1).map((p) => (
             <button
               key={p}
               onClick={() => fetchPage(`/admin/ai-trainings?page=${p}`)}
-              className={`px-3 py-1 rounded text-sm font-medium transition
+              className={`${p === 1 || p === pagination.last_page || Math.abs(p - pagination.current_page) <= 1 ? "" : "max-sm:hidden"}
+                px-3 py-1 rounded text-sm font-medium transition
                 ${
                   pagination.current_page === p
                     ? "bg-[#1CBCE8] text-white shadow"
