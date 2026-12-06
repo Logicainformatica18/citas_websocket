@@ -149,3 +149,18 @@ Fecha: 2026-12-06 · rama `observer` · base local `observatorio_2` · Chrome co
 - `/dashboard/indicators/macro-trends`: claves repetidas en una lista de React.
 - `/settings/appearance`: lista sin `key`.
 - `/silabos`: WebSocket a `localhost:8080` (Reverb apagado en local; en producción depende de que Reverb esté activo).
+
+## Estado tras la fase 2 (2026-12-06)
+
+Nueva corrida de `audit.mjs` (38 páginas × 390, 768, 1280 y 1920 px): **0 páginas con scroll horizontal** en
+ningún ancho y un solo error de consola (WebSocket de Sílabos a `localhost:8080`, solo local: no aplica).
+
+| Categoría | Antes | Resueltos | Quedan | Notas |
+|---|---|---|---|---|
+| Scroll horizontal de página | 14 | 14 | 0 | Menú en panel hasta 1023 px, `min-w-0` en el contenido, tablas y paginación |
+| Tablas sin scroll propio | 3 | 3 | 0 | Fuentes (Acciones fija), Roles, Demanda por ciudad (ciudad fija) |
+| Tablas de 7+ columnas sin primera columna fija ni tarjetas | 9 | 0 | 9 | Ya hacen scroll dentro de su contenedor; fase 3 decide columna fija o tarjetas por tabla |
+| Objetivos táctiles < 44 px | 36 | 20 | 16 | Botones, pestañas, selects y menú a 44 px con puntero táctil. Quedan enlaces con forma de botón (32–42 px), casillas nativas de 13 px y paginaciones con `min-w` de 36–38 px. Los ⓘ que aún mide el script son falsos positivos: el área táctil crece con `::after` |
+| Consola | 4 | 3 | 0 | `archivo is not defined` y keys de React corregidos; el WebSocket local no aplica |
+| Layout y componentes (revisión manual) | 13 | 11 | 2 | Quedan: etiquetas superpuestas en las tarjetas de los rankings (alta) y gráficos página por página (parcial: ejes de 3 gráficos ya ajustados). Metodologías no aplica |
+| **Total** | **79** | **50** | **27** | 2 no aplican |
