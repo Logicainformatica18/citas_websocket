@@ -164,3 +164,49 @@ ningún ancho y un solo error de consola (WebSocket de Sílabos a `localhost:808
 | Consola | 4 | 3 | 0 | `archivo is not defined` y keys de React corregidos; el WebSocket local no aplica |
 | Layout y componentes (revisión manual) | 13 | 11 | 2 | Quedan: etiquetas superpuestas en las tarjetas de los rankings (alta) y gráficos página por página (parcial: ejes de 3 gráficos ya ajustados). Metodologías no aplica |
 | **Total** | **79** | **50** | **27** | 2 no aplican |
+
+## Estado tras la fase 3 (2026-12-06)
+
+| Categoría | Tras la fase 2 | Resueltos en la fase 3 | Quedan | Qué se hizo |
+|---|---|---|---|---|
+| Etiquetas superpuestas en tarjetas de ranking | 1 | 1 | 0 | Lenguajes, Tecnologías y Certificaciones: en celular el bloque Laboral / Tendencias pasa debajo, en fila, con separador; el sello "Actualizado" envuelve |
+| Tablas de 7+ columnas | 9 | 9 | 0 | Ver la tabla de abajo (tarjetas en las páginas de la usuaria, primera columna fija en administración) |
+| Objetivos táctiles < 44 px | 16 | 15 | 1 | Área de toque ampliada solo con puntero táctil (sin cambio en escritorio); paginación compacta en celular. Queda el crédito «Leaflet» del mapa (texto del proveedor del mapa, no se toca) |
+| Gráficos página por página | 1 | 1 | 0 | Nivel Profesional, VERA, Modalidad, Alineación y Cursos revisados (ver abajo) |
+| Modales | — | 1 | 0 | Revisión a 390 y 768 px abriendo 41 modales en 25 páginas (crear, editar, detalle, evolución, datos generales) con captura de cada uno; solo el de "Ver evolución" de los rankings desbordaba |
+| **Total (de los 79)** | **27** | **26** | **1** | 2 no aplican (WebSocket local y Metodologías) |
+
+**Tablas de 7+ columnas: qué se usó en cada una.**
+
+| Página | Tabla | Solución |
+|---|---|---|
+| Alineación de Cursos (usuaria) | Cursos de la carrera | Vista de tarjetas en celular (< 768 px): nombre, botón IA, insignias y n.º de competencias; tabla desde 768 px |
+| Tendencias Macro (usuaria) | Tendencias | Ya tenía tarjetas en celular; sin cambios |
+| Rankings y Hallazgos por rol (usuaria) | — | Ya son tarjetas; no tienen tablas de 7+ columnas |
+| Demanda por ciudad (usuaria, 4 columnas) | Ciudades | Scroll interno con la columna Ciudad fija (fase 2) |
+| Tendencias de entidades | Tendencias | Primera columna fija (Acciones) con scroll interno |
+| Sílabos | Sílabos | Primera columna fija (casilla de selección) con scroll interno |
+| Carreras | Carreras | Primera columna fija (casilla) con scroll interno |
+| Cursos ISIL | Cursos | Primera columna fija (casilla) con scroll interno |
+| Empleos | Ofertas | Primera columna fija (casilla) con scroll interno |
+| Exclusión por título | Patrones | Primera columna fija (Patrón) con scroll interno |
+| Topics IA | Topics | Primera columna fija (Acciones) con scroll interno |
+| Entrenamiento IA | Entrenamientos | Primera columna fija (Acciones) con scroll interno |
+| Usuarios | Usuarios | Primera columna fija (Acciones) con scroll interno |
+| Clasificación con IA | Detalles técnicos (corridas, lotes, pruebas) | Cada tabla con su propio scroll dentro del apartado plegable; sin columna fija (la primera es el id, no orienta) |
+
+La columna fija usa la clase compartida `stickyFirstCol` (`resources/js/lib/responsive.ts`): fondo opaco, sombra de 1 px y
+resaltado de fila al pasar el mouse.
+
+**Gráficos.** Nivel Profesional: en celular el nombre de la carrera va sobre la barra (antes la barra quedaba en 0 px) y los
+totales usan tipografía menor; torta con radio menor. VERA: título que no pisa el botón ⚙️, etiquetas del eje X abreviadas a
+12 caracteres y rotadas, leyenda completa debajo y, en celular, tarjetas apiladas con su alto natural (la grilla con arrastre
+queda para tablet y escritorio). Modalidad Laboral, Alineación de Competencias y Alineación de Cursos ya estaban bien tras la
+fase 2. Los tooltips de recharts abren con toque.
+
+**Verificación final.** `node scripts/responsive/audit.mjs --check --widths=360,390,430,768,1024,1280,1440,1920,2560 --shots=no`: **342 combinaciones página × ancho sin scroll horizontal ni errores de consola** (código de salida 0). Objetivos táctiles por debajo de 1280 px: solo el crédito «Leaflet» del mapa. Único mensaje de consola: el WebSocket de Sílabos a `localhost:8080` (Reverb apagado en local; el modo `--check` lo ignora). Capturas: `docs/responsive/capturas/antes/` y `docs/responsive/capturas/despues/` (5 páginas principales a 390, 768 y 1440 px). `npm run build` sin errores (solo el aviso habitual de bloques de más de 500 kB).
+
+**Pase a producción:** `git pull origin observer` y `npm run build`. Sin migraciones, sin variables nuevas en `.env`, sin comandos de caché y sin cambios de backend.
+
+**Observado, fuera de alcance:** el modal de una tendencia macro muestra el título vacío (usa `trend.name`, que llega vacío);
+pasa en todos los tamaños y es de datos, no de diseño.
