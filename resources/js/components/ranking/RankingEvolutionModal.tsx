@@ -285,7 +285,7 @@ export function RankingEvolutionModal({
 
         </DialogHeader>
 
-        <div className="flex flex-col max-h-[85vh]">
+        <div className="flex min-w-0 flex-col max-h-[85vh] max-sm:max-h-[calc(100dvh-3.5rem)]">
 
           {/* =======================================
               HEADER
@@ -293,7 +293,7 @@ export function RankingEvolutionModal({
 
           <div
             className="
-              px-6 py-5
+              px-4 py-4 sm:px-6 sm:py-5
               border-b
 
               border-slate-200
@@ -301,11 +301,11 @@ export function RankingEvolutionModal({
             "
           >
 
-            <div className="flex items-start justify-between gap-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
 
               {/* LEFT */}
 
-              <div>
+              <div className="min-w-0">
 
                 <h2
                   className="
@@ -334,7 +334,7 @@ export function RankingEvolutionModal({
 
               {/* RIGHT */}
 
-              <div className="flex items-center gap-3 pr-6">
+              <div className="flex flex-wrap items-center gap-3 sm:pr-6">
 
                 {/* FILTER */}
 
@@ -454,7 +454,7 @@ export function RankingEvolutionModal({
               CONTENT
           ======================================= */}
 
-          <div className="overflow-y-auto px-6 py-5 space-y-5">
+          <div className="overflow-y-auto px-4 py-4 space-y-5 sm:px-6 sm:py-5">
 
             {loading && (
 
@@ -507,7 +507,7 @@ export function RankingEvolutionModal({
                   bg-slate-50
                   dark:bg-white/[0.02]
 
-                  p-5
+                  p-4 sm:p-5
                 "
               >
 
@@ -515,15 +515,15 @@ export function RankingEvolutionModal({
                     HEADER PERIODO
                 ====================================== */}
 
-                <div className="flex justify-between items-start mb-6">
+                <div className="flex min-w-0 justify-between items-start mb-6">
 
                   {/* LEFT */}
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
 
                     <div
                       className="
-                        w-12 h-12
+                        w-10 h-10 sm:w-12 sm:h-12 shrink-0
                         rounded-2xl
 
                         bg-emerald-50
@@ -548,13 +548,13 @@ export function RankingEvolutionModal({
 
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
 
                       <p
                         className="
-                          text-[26px]
+                          text-xl sm:text-[26px]
                           font-black
-                          leading-none
+                          leading-tight sm:leading-none
                         "
                       >
                         {getLabel(item)}
@@ -927,7 +927,7 @@ export function RankingEvolutionModal({
 
             <div
               className="
-                p-5
+                p-4 sm:p-5 gap-2
                 border-t
 
                 border-slate-200
@@ -946,7 +946,7 @@ export function RankingEvolutionModal({
                   setPage((p) => p - 1);
                 }}
                 className="
-                  px-5 py-2
+                  px-3 sm:px-5 py-2
 
                   rounded-xl
 
@@ -1003,7 +1003,7 @@ export function RankingEvolutionModal({
                   setPage((p) => p + 1);
                 }}
                 className="
-                  px-5 py-2
+                  px-3 sm:px-5 py-2
 
                   rounded-xl
 
