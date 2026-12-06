@@ -5,6 +5,7 @@ import UserModal from './modal';
 import UserRolesModal from './UserRolesModal';
 import axios from 'axios';
 import { Paintbrush, Trash2, Settings } from 'lucide-react';
+import { stickyFirstColGray } from '@/lib/responsive';
 
 const breadcrumbs = [{ title: 'Usuarios', href: '/users' }];
 
@@ -83,7 +84,7 @@ type Pagination<T> = {
 
                                 <div className="overflow-x-auto mt-4">
                                     <table
-                                        className="min-w-full divide-y divide-gray-200 bg-white dark:bg-black shadow-md rounded">
+                                        className={`min-w-full divide-y divide-gray-200 bg-white dark:bg-black shadow-md rounded ${stickyFirstColGray} dark:[&_td:first-child]:!bg-black`}>
                                         <thead className="bg-gray-100 dark:bg-gray-800">
                                             <tr>
                                                 <th className="px-4 py-2 text-black dark:text-white">Acciones</th>

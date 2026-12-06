@@ -15,6 +15,7 @@ import {
   Loader2,
 } from "lucide-react";
 import TopicModal from "./TopicModal";
+import { stickyFirstCol } from '@/lib/responsive';
 
 /* ======================================================
    Tipos
@@ -313,7 +314,7 @@ const [runningTopicId, setRunningTopicId] = useState<number | null>(null);
 
         {/* TABLE */}
         <div className="overflow-x-auto border rounded-lg">
-          <table className="min-w-full text-sm">
+          <table className={`min-w-full text-sm ${stickyFirstCol}`}>
             <thead className="bg-[#1CBCE8] text-white uppercase text-xs">
               <tr>
                 <th className="px-4 py-2">Acciones</th>

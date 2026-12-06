@@ -6,6 +6,7 @@ import axios from "axios";
 import Swal from "sweetalert2";
 import { Trash2, Search, Edit, TrendingUp, Plus, Sparkles } from "lucide-react";
 import EntityTrendModal from "./EntityTrendModal";
+import { stickyFirstCol } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [
   { title: "Entity Trends", href: "/entity-trends" },
@@ -228,7 +229,7 @@ const fetchPage = async (url: string) => {
 
         {/* TABLE */}
         <div className="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm">
-          <table className="min-w-full text-sm">
+          <table className={`min-w-full text-sm ${stickyFirstCol}`}>
 
             <thead className="bg-[#1CBCE8] dark:bg-[#1CBCE8]/20 text-white dark:text-[#1CBCE8] uppercase text-xs">
               <tr>

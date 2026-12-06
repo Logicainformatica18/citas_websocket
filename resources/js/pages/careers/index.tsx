@@ -6,6 +6,7 @@ import axios from 'axios';
 import { Trash2, Plus, Link2, GraduationCap } from 'lucide-react';
 import CareerModal from './CareerModal';
 import CareerCoursesModal from './CareerCoursesModal';
+import { stickyFirstCol } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Carreras Profesionales', href: '/careers' }];
 
@@ -146,7 +147,7 @@ export default function CareersIndex() {
 
       {/* TABLA */}
       <div className="overflow-x-auto rounded-lg shadow border border-gray-200 dark:border-gray-800">
-        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+        <table className={`min-w-full divide-y divide-gray-200 dark:divide-gray-800 ${stickyFirstCol}`}>
 
           {/* HEADER ISIL */}
           <thead className="bg-[#1CBCE8] dark:bg-[#1CBCE8]/20 text-white dark:text-[#1CBCE8] uppercase text-xs">

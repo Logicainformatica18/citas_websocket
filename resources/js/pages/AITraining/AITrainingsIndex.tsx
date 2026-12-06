@@ -4,7 +4,8 @@ import { usePage } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Plus, Trash2, Copy, Zap, Power, Edit,Award,Sparkles,Search } from 'lucide-react';
-import AITrainingModal from './AITrainingModal';
+import AITrainingModal from './AITrainingModal';
+import { stickyFirstCol } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [
   { title: 'Entrenamiento IA', href: '/admin/ai-trainings' },
@@ -182,7 +183,7 @@ export default function AITrainingsIndex() {
 
       {/* 🔹 TABLA ISIL */}
       <div className="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-lg shadow">
-        <table className="min-w-full text-sm bg-white dark:bg-gray-900">
+        <table className={`min-w-full text-sm bg-white dark:bg-gray-900 ${stickyFirstCol}`}>
 
           {/* HEADER */}
           <thead className="bg-[#1CBCE8] dark:bg-[#1CBCE8]/20 text-white dark:text-[#1CBCE8] uppercase text-xs">

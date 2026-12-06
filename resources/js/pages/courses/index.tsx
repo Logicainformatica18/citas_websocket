@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Paintbrush, Trash2, Search, BookOpen } from 'lucide-react';
 import CourseModal from './modal';
+import { stickyFirstCol } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Cursos', href: '/courses' }];
 
@@ -216,7 +217,7 @@ const {
 
       {/* TABLA ISIL */}
       <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800 shadow">
-        <table className="min-w-full table-auto text-sm">
+        <table className={`min-w-full table-auto text-sm ${stickyFirstCol}`}>
 
           {/* HEAD */}
           <thead className="bg-[#1CBCE8] dark:bg-[#1CBCE8]/20 text-white dark:text-[#1CBCE8] uppercase text-xs tracking-wide">

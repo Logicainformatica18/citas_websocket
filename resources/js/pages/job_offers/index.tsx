@@ -10,6 +10,7 @@ import JobOfferModal from './JobOfferModal';
 import JobOfferCsvModal from './JobOfferCsvModal';
 import JobOfferFilters from './JobOfferFilters';
 import JobOfferDetailModal from "./JobOfferDetailModal";
+import { stickyFirstCol } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Ofertas de Empleo', href: '/job-offers' },
@@ -236,7 +237,7 @@ export default function JobOffersIndex() {
 
       {/* TABLA */}
       <div className="overflow-x-auto border rounded-xl shadow bg-white dark:bg-gray-900 dark:border-gray-700">
-        <table className="min-w-full text-sm">
+        <table className={`min-w-full text-sm ${stickyFirstCol}`}>
           <thead className="bg-[#1CBCE8]/90 dark:bg-[#1CBCE8]/30 text-white dark:text-[#1CBCE8] uppercase text-xs font-semibold">
             <tr>
               <th className="px-4 py-3 text-center">

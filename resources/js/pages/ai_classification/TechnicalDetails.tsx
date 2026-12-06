@@ -13,7 +13,7 @@ export default function TechnicalDetails({ summary, prompts, tests }: { summary:
                 <Wrench className="h-4 w-4 text-teal-500" />Detalles técnicos
                 <span className={`font-normal ${muted}`}>(para el equipo técnico)</span>
             </summary>
-            <div className="mt-4 space-y-6 overflow-x-auto">
+            <div className="mt-4 min-w-0 space-y-6 break-words">
                 <div>
                     <h4 className="mb-1 font-semibold">Comandos de consola</h4>
                     <ul className={`list-disc space-y-1 pl-5 ${muted}`}>
@@ -45,7 +45,7 @@ export default function TechnicalDetails({ summary, prompts, tests }: { summary:
 
                 <div>
                     <h4 className="mb-1 font-semibold">Últimas corridas (ai_runs)</h4>
-                    <table className="text-xs">
+                    <div className="overflow-x-auto"><table className="text-xs">
                         <thead><tr>{["#", "Comando", "Tipo", "Inicio", "Fin", "Estado", "Procesados", "Heredados", "Por regla", "Llamadas", "Tokens", "Costo"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                         <tbody>
                             {summary.runs.map((r: any) => (
@@ -58,14 +58,14 @@ export default function TechnicalDetails({ summary, prompts, tests }: { summary:
                                 </tr>
                             ))}
                         </tbody>
-                    </table>
+                    </table></div>
                     {summary.runs[0]?.errors && <pre className="mt-2 whitespace-pre-wrap text-xs text-rose-700 dark:text-rose-300">{summary.runs[0].errors}</pre>}
                 </div>
 
                 {summary.batches?.length > 0 && (
                     <div>
                         <h4 className="mb-1 font-semibold">Lotes de la Batch API (ai_batches)</h4>
-                        <table className="text-xs">
+                        <div className="overflow-x-auto"><table className="text-xs">
                             <thead><tr>{["#", "Tipo", "Pasada", "Estado", "Proveedor", "Solicitudes", "Elementos", "Costo", "Enviado", "Aplicado"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                             <tbody>
                                 {summary.batches.map((b: any) => (
@@ -75,14 +75,14 @@ export default function TechnicalDetails({ summary, prompts, tests }: { summary:
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </table></div>
                     </div>
                 )}
 
                 {tests.length > 0 && (
                     <div>
                         <h4 className="mb-1 font-semibold">Pruebas de versión (ai_prompt_tests)</h4>
-                        <table className="text-xs">
+                        <div className="overflow-x-auto"><table className="text-xs">
                             <thead><tr>{["#", "Tipo", "Base → borrador (ids)", "Muestra", "Estado", "Concordancia", "Costo", "Error"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                             <tbody>
                                 {tests.map((t) => (
@@ -92,7 +92,7 @@ export default function TechnicalDetails({ summary, prompts, tests }: { summary:
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </table></div>
                     </div>
                 )}
             </div>

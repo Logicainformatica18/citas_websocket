@@ -5,7 +5,8 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import Echo from '@/lib/echo';
 import { Trash2, Plus, FileText } from 'lucide-react';
-import SyllabusModal from './SyllabusModal';
+import SyllabusModal from './SyllabusModal';
+import { stickyFirstCol } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Sílabos', href: '/syllabus' }];
 
@@ -218,7 +219,7 @@ return (
 
       {/* TABLA */}
       <div className="overflow-x-auto rounded-lg shadow border border-gray-200 dark:border-gray-800">
-        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+        <table className={`min-w-full divide-y divide-gray-200 dark:divide-gray-800 ${stickyFirstCol}`}>
 
           {/* HEADER ISIL */}
           <thead className="bg-[#1CBCE8] dark:bg-[#1CBCE8]/20 text-white dark:text-[#1CBCE8] uppercase text-xs tracking-wide">

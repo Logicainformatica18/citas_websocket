@@ -9,7 +9,8 @@ import KeywordModal, { type Keyword } from "./KeywordModal";
 import PreviewView, { type Preview } from "./PreviewView";
 import AnalysisPanel from "./AnalysisPanel";
 import SuggestionsPanel from "./SuggestionsPanel";
-import { ProcessBar, useProcess, isActive, type JobOfferProcess } from "../ProcessStatus";
+import { ProcessBar, useProcess, isActive, type JobOfferProcess } from "../ProcessStatus";
+import { stickyFirstCol } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: "Ofertas de Empleo", href: "/job-offers" },
@@ -196,7 +197,7 @@ export default function TitleExclusionsIndex() {
                             <span className="self-center text-gray-500">{visible.length} patrones</span>
                         </div>
                         <div className="overflow-x-auto border rounded-xl shadow bg-white dark:bg-gray-900 dark:border-gray-700">
-                            <table className="min-w-full text-sm">
+                            <table className={`min-w-full text-sm ${stickyFirstCol}`}>
                                 <thead className="bg-[#1CBCE8]/90 dark:bg-[#1CBCE8]/30 text-white dark:text-[#1CBCE8] uppercase text-xs">
                                     <tr>
                                         <th className="px-3 py-2 text-left">Patrón</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Comparación</th>
