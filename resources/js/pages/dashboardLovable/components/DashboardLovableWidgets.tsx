@@ -19,6 +19,7 @@ import withReactContent from "sweetalert2-react-content";
 
 // import { fetchWidgets } from "./DashboardAI/useDashboardAPI";
 import WidgetCard from "./DashboardAI/WidgetCard";
+import { useIsNarrow } from "@/hooks/use-mobile";
 
 // 🔄 CONTEXTO
 import { useDashboard } from "@/pages/dashboards/DashboardContext";
@@ -69,6 +70,9 @@ const DashboardLovableWidgets = forwardRef<
 
     const containerRef = useRef<HTMLDivElement>(null);
     const [gridWidth, setGridWidth] = useState<number | null>(null);
+    // Celular (< 640 px): tarjetas apiladas en el orden guardado y con su alto natural; la grilla con arrastre y
+    // redimensión (alto fijo por fila) queda para tablet y escritorio, y así el celular no guarda posiciones.
+    const narrow = useIsNarrow();
 
 
 
@@ -232,6 +236,88 @@ const DashboardLovableWidgets = forwardRef<
     }, [activeDashboard?.id]);
 
 
+    /* Contenido de cada elemento (sección o tarjeta): igual en la grilla y en la lista de celular */
+    const renderItem = (item: (typeof items)[number]) => (
+        <>
+                        {item.type === "section" ? (
+                            <SectionCard
+                                section={item.data}
+
+                                /* ✏️ EDITAR */
+                                onEdit={async (section) => {
+                                    const { value: title } = await MySwal.fire({
+                                        title: "Editar sección",
+                                        input: "text",
+                                        inputValue: section.title,
+                                        showCancelButton: true,
+                                        confirmButtonText: "Guardar",
+                                        cancelButtonText: "Cancelar",
+                                        inputValidator: (value) => {
+                                            if (!value) return "El título no puede estar vacío";
+                                        },
+                                    });
+
+                                    if (!title) return;
+
+                                    try {
+                                        axios.put(
+                                            `/api/ai/dashboards/${activeDashboard.id}/sections/${section.id}`,
+                                            { title }
+                                        );
+
+
+                                        // 🔄 actualizar estado local
+                                        setSections((prev) =>
+                                            prev.map((s) =>
+                                                s.id === section.id ? { ...s, title } : s
+                                            )
+                                        );
+
+                                        MySwal.fire("✅ Actualizado", "", "success");
+                                    } catch (e) {
+                                        MySwal.fire("Error", "No se pudo editar la sección", "error");
+                                    }
+                                }}
+
+
+                                /* 🗑️ ELIMINAR */
+                                onDelete={async (section) => {
+                                    const result = await MySwal.fire({
+                                        title: "¿Eliminar sección?",
+                                        text: "Esta acción no se puede deshacer",
+                                        icon: "warning",
+                                        showCancelButton: true,
+                                        confirmButtonText: "Eliminar",
+                                        cancelButtonText: "Cancelar",
+                                    });
+
+                                    if (!result.isConfirmed) return;
+
+                                    try {
+                                        await axios.delete(
+                                            `/api/ai/dashboards/${activeDashboard.id}/sections/${section.id}`
+                                        );
+
+                                        // 🔄 eliminar del estado local
+                                        setSections((prev) =>
+                                            prev.filter((s) => s.id !== section.id)
+                                        );
+
+                                        MySwal.fire("🗑️ Eliminada", "", "success");
+                                    } catch (e) {
+                                        MySwal.fire("Error", "No se pudo eliminar la sección", "error");
+                                    }
+                                }}
+
+                            />
+                        ) : (
+                            <WidgetCard widget={item.data} />
+
+                        )}
+
+        </>
+    );
+
     if (loading) return <div className="animate-pulse">Cargando…</div>;
 
     /* ===============================
@@ -239,6 +325,15 @@ const DashboardLovableWidgets = forwardRef<
     =============================== */
     return (
         <div ref={containerRef} className="w-full min-w-0 relative">
+            {narrow ? (
+                <div className="flex flex-col gap-3">
+                    {[...items]
+                        .sort((p, q) => (p.layout.y - q.layout.y) || (p.layout.x - q.layout.x))
+                        .map((item) => (
+                            <div key={item.key}>{renderItem(item)}</div>
+                        ))}
+                </div>
+            ) : (
             <ReactGridLayout
                 cols={12}
                 rowHeight={76}
@@ -348,85 +443,11 @@ borderBottom: "4px solid #64748B",
                     <div key={item.key}
                         data-grid={item.layout}   // 🔥 ESTO ES LO QUE FALTABA
                     >
-                        {item.type === "section" ? (
-                            <SectionCard
-                                section={item.data}
-
-                                /* ✏️ EDITAR */
-                                onEdit={async (section) => {
-                                    const { value: title } = await MySwal.fire({
-                                        title: "Editar sección",
-                                        input: "text",
-                                        inputValue: section.title,
-                                        showCancelButton: true,
-                                        confirmButtonText: "Guardar",
-                                        cancelButtonText: "Cancelar",
-                                        inputValidator: (value) => {
-                                            if (!value) return "El título no puede estar vacío";
-                                        },
-                                    });
-
-                                    if (!title) return;
-
-                                    try {
-                                        axios.put(
-                                            `/api/ai/dashboards/${activeDashboard.id}/sections/${section.id}`,
-                                            { title }
-                                        );
-
-
-                                        // 🔄 actualizar estado local
-                                        setSections((prev) =>
-                                            prev.map((s) =>
-                                                s.id === section.id ? { ...s, title } : s
-                                            )
-                                        );
-
-                                        MySwal.fire("✅ Actualizado", "", "success");
-                                    } catch (e) {
-                                        MySwal.fire("Error", "No se pudo editar la sección", "error");
-                                    }
-                                }}
-
-
-                                /* 🗑️ ELIMINAR */
-                                onDelete={async (section) => {
-                                    const result = await MySwal.fire({
-                                        title: "¿Eliminar sección?",
-                                        text: "Esta acción no se puede deshacer",
-                                        icon: "warning",
-                                        showCancelButton: true,
-                                        confirmButtonText: "Eliminar",
-                                        cancelButtonText: "Cancelar",
-                                    });
-
-                                    if (!result.isConfirmed) return;
-
-                                    try {
-                                        await axios.delete(
-                                            `/api/ai/dashboards/${activeDashboard.id}/sections/${section.id}`
-                                        );
-
-                                        // 🔄 eliminar del estado local
-                                        setSections((prev) =>
-                                            prev.filter((s) => s.id !== section.id)
-                                        );
-
-                                        MySwal.fire("🗑️ Eliminada", "", "success");
-                                    } catch (e) {
-                                        MySwal.fire("Error", "No se pudo eliminar la sección", "error");
-                                    }
-                                }}
-
-                            />
-                        ) : (
-                            <WidgetCard widget={item.data} />
-
-                        )}
-
+                        {renderItem(item)}
                     </div>
                 ))}
             </ReactGridLayout>
+            )}
         </div>
     );
 });
@@ -463,6 +484,7 @@ function SectionCard({
                 className="
           drag-handle
           absolute left-3
+          max-sm:hidden
           cursor-move
           text-gray-400
           select-none

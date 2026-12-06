@@ -6,6 +6,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
+import { useIsNarrow } from "@/hooks/use-mobile";
 
 type Props = {
   data: {
@@ -58,6 +59,7 @@ export function SeniorityModalityPieChart({ data }: Props) {
     { name: "Presencial", value: data.onsite, key: "onsite" },
   ].filter((d) => d.value > 0);
 
+  const narrow = useIsNarrow();
   const total = chartData.reduce((acc, d) => acc + d.value, 0);
 
   if (!chartData.length) {
@@ -71,7 +73,7 @@ export function SeniorityModalityPieChart({ data }: Props) {
   }
 
   return (
-    <div className="border rounded-xl p-6 bg-white dark:bg-[#0F2A3A] dark:border-[#1E3A4A]">
+    <div className="border rounded-xl p-4 sm:p-6 bg-white dark:bg-[#0F2A3A] dark:border-[#1E3A4A]">
       <p className="text-base font-semibold mb-4 text-slate-900 dark:text-slate-100">
         Distribución de modalidad laboral (%)
       </p>
@@ -83,8 +85,8 @@ export function SeniorityModalityPieChart({ data }: Props) {
               data={chartData}
               dataKey="value"
               nameKey="name"
-              innerRadius={75}
-              outerRadius={115}
+              innerRadius={narrow ? 55 : 75}
+              outerRadius={narrow ? 85 : 115}
               paddingAngle={4}
               labelLine={{ stroke: "#94A3B8", strokeWidth: 1 }}
               label={renderLabel}

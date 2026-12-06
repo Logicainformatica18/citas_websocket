@@ -60,7 +60,7 @@ export function SeniorityBarChart({ data }: Props) {
         </div>
 
         {/* Leyenda */}
-        <div className="flex items-center gap-6 text-sm font-medium">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium">
           <LegendItem color={COLORS.junior} label="Junior" />
           <LegendItem color={COLORS.mid} label="Mid" />
           <LegendItem color={COLORS.senior} label="Senior" />
@@ -74,19 +74,20 @@ export function SeniorityBarChart({ data }: Props) {
           const pct = (v: number) => (v / maxTotal) * 100;
 
           return (
-            <div key={row.carrera} className="flex items-center gap-4">
+            <div key={row.carrera} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
 
               {/* Nombre */}
-              <span className="w-56 shrink-0 text-right text-sm font-medium text-slate-800 dark:text-slate-200 leading-tight">
+              <span className="text-left text-sm font-medium sm:w-56 sm:shrink-0 sm:text-right text-slate-800 dark:text-slate-200 leading-tight">
                 {row.carrera}
               </span>
 
+              <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
               {/* Barra */}
               <div className="relative flex h-9 flex-1 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
 
                 {row.junior > 0 && (
                   <div
-                    className="flex items-center justify-center text-xs font-semibold text-white transition-all duration-500"
+                    className="flex min-w-0 items-center justify-center overflow-hidden text-xs font-semibold text-white transition-all duration-500"
                     style={{
                       width: `${pct(row.junior)}%`,
                       backgroundColor: COLORS.junior,
@@ -98,7 +99,7 @@ export function SeniorityBarChart({ data }: Props) {
 
                 {row.mid > 0 && (
                   <div
-                    className="flex items-center justify-center text-xs font-semibold text-white transition-all duration-500"
+                    className="flex min-w-0 items-center justify-center overflow-hidden text-xs font-semibold text-white transition-all duration-500"
                     style={{
                       width: `${pct(row.mid)}%`,
                       backgroundColor: COLORS.mid,
@@ -110,7 +111,7 @@ export function SeniorityBarChart({ data }: Props) {
 
                 {row.senior > 0 && (
                   <div
-                    className="flex items-center justify-center text-xs font-semibold text-slate-900 transition-all duration-500"
+                    className="flex min-w-0 items-center justify-center overflow-hidden text-xs font-semibold text-slate-900 transition-all duration-500"
                     style={{
                       width: `${pct(row.senior)}%`,
                       backgroundColor: COLORS.senior,
@@ -122,16 +123,17 @@ export function SeniorityBarChart({ data }: Props) {
               </div>
 
               {/* Total */}
-              <span className="w-10 text-right text-sm font-bold text-slate-600 dark:text-slate-300">
+              <span className="min-w-10 shrink-0 text-right text-sm font-bold text-slate-600 tabular-nums dark:text-slate-300">
                 {total}
               </span>
+              </div>
             </div>
           );
         })}
       </div>
 
       {/* SUMMARY */}
-      <div className="mt-8 grid grid-cols-3 gap-4">
+      <div className="mt-8 grid grid-cols-3 gap-2 sm:gap-4">
         <SummaryCard label="Menciones Junior" value={totals.junior} color={COLORS.junior} />
         <SummaryCard label="Menciones Mid" value={totals.mid} color={COLORS.mid} />
   <SummaryCard
@@ -176,9 +178,9 @@ function SummaryCard({
   return (
     <div
       tabIndex={tooltip ? 0 : undefined} // con toque: el foco muestra el tooltip
-      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-4 text-center relative group outline-none"
+      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-2 sm:p-4 text-center relative group outline-none"
     >
-      <p className="text-3xl font-bold text-slate-900 dark:text-white">
+      <p className="text-xl font-bold text-slate-900 tabular-nums sm:text-3xl dark:text-white">
         {value}
       </p>
 
@@ -193,7 +195,7 @@ function SummaryCard({
 
       {/* TOOLTIP */}
       {tooltip && (
-        <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus:block
+        <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 max-sm:left-auto max-sm:right-0 max-sm:translate-x-0 hidden group-hover:block group-focus:block
                         bg-black text-white text-xs rounded px-2 py-1 w-max max-w-[calc(100vw-3rem)] sm:max-w-xs z-10">
           {tooltip}
         </div>

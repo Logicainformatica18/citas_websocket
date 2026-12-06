@@ -209,7 +209,11 @@ export default function WidgetCard({
     onColorChange,
     onDelete,
 }) {
-    const narrow = useIsNarrow(); // celular: etiquetas del eje X rotadas
+    const narrow = useIsNarrow(); // celular: etiquetas del eje X rotadas y abreviadas, leyenda completa debajo
+    const shortTick = (v: unknown) => {
+        const t = String(v ?? "");
+        return narrow && t.length > 12 ? `${t.slice(0, 11)}…` : t;
+    };
 
 
 
@@ -559,7 +563,7 @@ export default function WidgetCard({
 
 
             <h3
-                className="text-sm font-semibold tracking-wide mb-1"
+                className="text-sm font-semibold tracking-wide mb-1 pr-10" // deja libre el botón ⚙️ de la esquina
                 style={{
                     color: theme.text,
                     textTransform: "uppercase",
@@ -584,7 +588,8 @@ export default function WidgetCard({
 
 
 
-            <div className="h-[360px]">
+            {/* En celular la tarjeta crece con la leyenda (barras y torta) en vez de recortarla */}
+            <div className={narrow && widget.chart_type !== "line" ? "" : "h-[360px]"}>
                 {widget.chart_type === "bar" && (
                     <div
                         style={{
@@ -598,7 +603,7 @@ export default function WidgetCard({
 
 
                         {/* 🧩 Gráfico principal */}
-                        <div style={{ flex: 1, minHeight: "240px" }}>
+                        <div style={{ flex: narrow ? "none" : 1, height: narrow ? 260 : undefined, minHeight: "240px" }}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart
                                     data={filteredData}
@@ -623,6 +628,7 @@ export default function WidgetCard({
                                         angle={-30}
                                         textAnchor="end"
                                         height={60}
+                                        tickFormatter={shortTick}
                                     />
 
 
@@ -730,6 +736,7 @@ export default function WidgetCard({
                                 axisLine={false}
                                 tickLine={false}
                                 {...(narrow ? { angle: -30, textAnchor: "end", height: 60 } : {})}
+                                tickFormatter={shortTick}
                             />
 
                             <YAxis
@@ -774,7 +781,7 @@ export default function WidgetCard({
     }}
   >
     {/* 📊 Gráfico */}
-    <div style={{ flex: 1, minHeight: 220 }}>
+    <div style={{ flex: narrow ? "none" : 1, height: narrow ? 240 : undefined, minHeight: 220 }}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
@@ -1329,7 +1336,7 @@ export default function WidgetCard({
 
 
             <div
-                className="absolute bottom-2 left-2 cursor-move opacity-50 hover:opacity-100 drag-handle"
+                className="absolute bottom-2 left-2 cursor-move opacity-50 hover:opacity-100 drag-handle max-sm:hidden"
                 title="Mover widget"
             >
                 <svg
