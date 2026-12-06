@@ -149,8 +149,8 @@ return (
     <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 dark:bg-gray-900 min-h-screen text-gray-900 dark:text-gray-100">
 
       {/* HEADER ISIL */}
-      <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-200 dark:border-gray-800">
-        <h1 className="text-3xl font-semibold flex items-center gap-2">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-gray-200 dark:border-gray-800">
+        <h1 className="text-2xl sm:text-3xl font-semibold flex items-center gap-2">
           <Award className="w-6 h-6 text-[#1CBCE8]" />
           <span className="text-[#0C647A] dark:text-[#1CBCE8]">Competencias</span>
         </h1>
@@ -303,7 +303,7 @@ return (
 
       {/* PAGINACIÓN ESTILO ISIL */}
       {pagination.last_page > 1 && (
-        <div className="flex justify-center mt-6 gap-1">
+        <div className="flex flex-wrap justify-center mt-6 gap-1">
 
           {(() => {
             const pages = [];

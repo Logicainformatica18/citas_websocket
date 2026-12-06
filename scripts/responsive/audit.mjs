@@ -1,5 +1,8 @@
-// Auditoría responsive (fase 1) y capturas. Uso:
+// Auditoría responsive y capturas. Uso:
 //   node scripts/responsive/audit.mjs [--out=carpeta] [--widths=390,768,1280,1920] [--only=nombre,nombre] [--main-shots=docs/responsive/capturas/antes]
+// Verificación (sale con código 1 si alguna página tiene scroll horizontal o errores de consola):
+//   node scripts/responsive/audit.mjs --check [--widths=360,390,430,768,1024,1280,1440,1920,2560] --shots=no
+//   Errores ignorados por defecto: WebSocket a localhost:8080 (Reverb apagado en local). Otro patrón: RESP_IGNORE=regex.
 // Variables: RESP_BASE (por defecto http://citas_websocket.test), RESP_CHANNEL (chrome | msedge | vacío = chromium de Playwright).
 // Solo local: la sesión la crea scripts/responsive/session-cookie.php (APP_ENV=local).
 import { execFileSync } from 'node:child_process';
@@ -16,6 +19,8 @@ const widths = args.widths ? args.widths.split(',').map(Number) : AUDIT_WIDTHS;
 const only = args.only ? args.only.split(',') : null;
 const mainShots = args['main-shots'] || null;
 const SHOT = args.shots !== 'no';
+const CHECK = 'check' in args;
+const IGNORE = new RegExp(process.env.RESP_IGNORE || 'WebSocket connection to .ws://localhost:8080');
 fs.mkdirSync(OUT, { recursive: true });
 
 export function authState(file) {
@@ -83,3 +88,16 @@ if (mainShots) {
 await browser.close();
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1));
 console.log('Resultados en', path.join(OUT, 'results.json'));
+
+if (CHECK) {
+    const fails = [];
+    for (const r of results) {
+        if (r.overflowPage > 0) fails.push(`${r.path} @${r.w}: scroll horizontal de página (+${r.overflowPage} px; ${r.offenders?.[0]?.el ?? ''})`);
+        for (const e of (r.errors || []).filter((e) => !IGNORE.test(e))) fails.push(`${r.path} @${r.w}: consola: ${e}`);
+    }
+    if (fails.length) {
+        console.error(`\nVERIFICACIÓN FALLIDA (${fails.length}):\n- ` + fails.join('\n- '));
+        process.exit(1);
+    }
+    console.log(`\nVerificación correcta: ${results.length} combinaciones página × ancho sin scroll horizontal ni errores de consola.`);
+}
