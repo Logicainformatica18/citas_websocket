@@ -29,8 +29,45 @@ export default function CourseAlignmentTableGrid({
     }
   };
 
+  const AiButton = ({ course }: { course: any }) => (
+    <button
+      onClick={(e) => {
+        e.stopPropagation(); // 🔥 evita activar el click del row
+        analyzeWithAI(course.id);
+      }}
+      disabled={loadingId === course.id}
+      className="inline-flex shrink-0 items-center gap-1.5 bg-indigo-600 text-white text-xs px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition disabled:opacity-50"
+    >
+      <Brain size={14} />
+      {loadingId === course.id ? "Analizando..." : "IA"}
+    </button>
+  );
+
   return (
-    <table className="w-full text-sm">
+    <>
+    {/* Celular: tarjetas (curso, estado, demanda, tendencias y competencias); desde md, la tabla */}
+    <ul className="divide-y md:hidden">
+      {courses.map((course: any) => (
+        <li
+          key={course.id}
+          onClick={() => onSelectCourse?.(course)}
+          className="cursor-pointer space-y-2 px-4 py-4 transition-colors hover:bg-muted/20"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="min-w-0 text-[13px] font-medium uppercase">{course.name}</p>
+            <AiButton course={course} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <EstadoBadge estado={course.estado} />
+            <EmpleoBadge empleo={course.empleo} />
+            <TendenciaBadge tendencias={course.tendencias} />
+          </div>
+          <p className="text-xs text-muted-foreground">Competencias: {course.competencias}</p>
+        </li>
+      ))}
+    </ul>
+
+    <table className="hidden w-full text-sm md:table">
       <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
         <tr className="text-left">
           <th className="px-6 py-4">Curso</th>
@@ -74,23 +111,13 @@ export default function CourseAlignmentTableGrid({
             </td>
 
             <td className="px-4 py-4 text-center">
-             <button
-  onClick={(e) => {
-    e.stopPropagation(); // 🔥 evita activar el click del row
-    analyzeWithAI(course.id);
-  }}
-  disabled={loadingId === course.id}
-  className="inline-flex items-center gap-1.5 bg-indigo-600 text-white text-xs px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition disabled:opacity-50"
->
-  <Brain size={14} />
-  {loadingId === course.id ? "Analizando..." : "IA"}
-</button>
-
+              <AiButton course={course} />
             </td>
           </tr>
         ))}
       </tbody>
     </table>
+    </>
   );
 }
 
