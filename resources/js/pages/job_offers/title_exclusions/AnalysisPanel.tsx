@@ -110,7 +110,7 @@ export default function AnalysisPanel({ analysis, lastDelete, busy, confirmWord,
 
             {showDelete && r && (
                 <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white dark:bg-gray-900 rounded-xl p-6 w-full max-w-lg border dark:border-gray-700 space-y-3 text-sm">
+                    <div className="bg-white dark:bg-gray-900 rounded-xl p-6 w-full max-w-lg border dark:border-gray-700 space-y-3 text-sm max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
                         <h3 className="text-lg font-bold text-red-600">Eliminar definitivamente</h3>
                         <p>Se borrarán <b>{fmt(r.excluded)}</b> ofertas y <b>{fmt(r.associations_total)}</b> filas asociadas:</p>
                         <ul className="list-disc pl-5">

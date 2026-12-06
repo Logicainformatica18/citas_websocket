@@ -102,6 +102,7 @@ const LOVABLE_DEFAULT_PALETTE = [
 ];
 
 import { useLovableChartTheme } from "@/hooks/useLovableChartTheme";
+import { useIsNarrow } from "@/hooks/use-mobile";
 const humanizeMetric = (key?: string) => {
     if (!key) return "";
 
@@ -208,6 +209,7 @@ export default function WidgetCard({
     onColorChange,
     onDelete,
 }) {
+    const narrow = useIsNarrow(); // celular: etiquetas del eje X rotadas
 
 
 
@@ -727,6 +729,7 @@ export default function WidgetCard({
                                 tick={{ fill: "#0A4E61", fontSize: 11 }}
                                 axisLine={false}
                                 tickLine={false}
+                                {...(narrow ? { angle: -30, textAnchor: "end", height: 60 } : {})}
                             />
 
                             <YAxis

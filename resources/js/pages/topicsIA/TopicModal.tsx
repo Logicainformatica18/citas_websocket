@@ -195,7 +195,7 @@ export default function TopicModal({
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
       <div
         ref={modalRef}
-        className="bg-white dark:bg-slate-800 w-full max-w-xl rounded-xl shadow-xl p-6 relative"
+        className="bg-white dark:bg-slate-800 w-full max-w-xl rounded-xl shadow-xl p-6 relative max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto"
       >
         {/* Cerrar */}
         <button

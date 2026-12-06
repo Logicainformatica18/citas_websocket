@@ -108,7 +108,7 @@ export default function OcrTextModal() {
       />
 
       {/* Modal */}
-      <div className="relative mx-4 w-full max-w-4xl rounded-xl bg-white shadow-2xl ring-1 ring-black/10">
+      <div className="relative mx-4 w-full max-w-4xl rounded-xl bg-white shadow-2xl ring-1 ring-black/10 max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="text-lg font-semibold">

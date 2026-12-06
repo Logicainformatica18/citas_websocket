@@ -251,7 +251,7 @@ export default function PaymentsIndex() {
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/50" onClick={() => setPreviewOpen(false)} />
           <div className="absolute inset-0 flex items-center justify-center p-4">
-            <div className="relative w-full max-w-5xl rounded-xl bg-white shadow-2xl ring-1 ring-gray-100 p-3">
+            <div className="relative w-full max-w-5xl rounded-xl bg-white shadow-2xl ring-1 ring-gray-100 p-3 max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
               <button
                 onClick={() => setPreviewOpen(false)}
                 className="absolute right-2 top-2 rounded-md p-1 hover:bg-gray-100"

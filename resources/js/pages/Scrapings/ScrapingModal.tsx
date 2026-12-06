@@ -105,7 +105,7 @@ const saveAllBackups = async () => {
 };
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
-      <div className="bg-white dark:bg-gray-900 rounded shadow-lg p-6 w-full max-w-4xl h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-gray-900 rounded shadow-lg p-6 w-full max-w-4xl h-[90vh] overflow-y-auto max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
         <h2 className="text-xl font-bold mb-4">
           {scraping ? "Editar Scraping" : "Nuevo Scraping"}
         </h2>

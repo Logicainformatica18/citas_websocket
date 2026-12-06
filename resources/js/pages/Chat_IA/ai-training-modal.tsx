@@ -94,7 +94,7 @@ export default function AITrainingModal({ open, onClose, onSaved, editItem }: Pr
 
   return (
     <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center z-50">
-      <div className="bg-white dark:bg-gray-900 rounded-lg w-[650px] p-6 shadow-lg border border-gray-300 dark:border-gray-700 relative animate-fade-in">
+      <div className="bg-white dark:bg-gray-900 rounded-lg w-[650px] max-w-full p-6 shadow-lg border border-gray-300 dark:border-gray-700 relative animate-fade-in max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-3 right-3 text-gray-500 dark:text-gray-300 hover:text-red-500"

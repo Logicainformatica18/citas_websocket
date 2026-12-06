@@ -124,7 +124,7 @@ export default function JobOfferModal({ open, onClose, onImported }: Props) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white dark:bg-gray-900 rounded-lg w-[900px] p-6 space-y-4 shadow-lg border border-gray-200 dark:border-gray-700">
+      <div className="bg-white dark:bg-gray-900 rounded-lg w-[900px] max-w-full p-6 space-y-4 shadow-lg border border-gray-200 dark:border-gray-700 max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
         <h2 className="text-xl font-bold mb-2 text-gray-800 dark:text-gray-100">
           Importar Ofertas por busqueda
         </h2>

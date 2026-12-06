@@ -1,3 +1,4 @@
+import { useIsNarrow } from "@/hooks/use-mobile";
 import {
   BarChart,
   Bar,
@@ -45,6 +46,9 @@ const getStatusOrder = (mercado: number, reportes: number) => {
    COMPONENT
 ====================================================== */
 export default function CompetencyAlignmentChart({ competencies }: Props) {
+  // Celular: etiquetas del eje más angostas y abreviadas para que las barras se vean
+  const narrow = useIsNarrow();
+  const labelWidth = narrow ? 130 : 220;
   const data = competencies
     .map((c) => {
       const mercado = c.market_match ? 1 : 0;
@@ -97,18 +101,18 @@ export default function CompetencyAlignmentChart({ competencies }: Props) {
             <YAxis
               type="category"
               dataKey="name"
-              width={220}
+              width={labelWidth}
               tick={({ x, y, payload }) => (
                 <g transform={`translate(${x},${y})`}>
                   <text
-                    x={-210}              // 👈 empuja a la izquierda
+                    x={-(labelWidth - 10)}              // 👈 empuja a la izquierda
                     y={0}
                     dy={4}
                     textAnchor="start"   // 👈 alineación izquierda
                     fill="#374151"
                     fontSize={12}
                   >
-                    {shortenLabel(payload.value)}
+                    {shortenLabel(payload.value, narrow ? 18 : 32)}
                     <title>{payload.value}</title>
                   </text>
                 </g>

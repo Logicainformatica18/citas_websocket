@@ -248,7 +248,7 @@ export default function SourceModal({
             <div
                 onClick={(e) => e.stopPropagation()}
                 className="
-                    w-full max-w-3xl
+                    w-full max-w-3xl max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto
                     p-6
                     rounded-2xl shadow-2xl
                     bg-white dark:bg-gray-900

@@ -138,7 +138,7 @@ export default function MarketEntityModal({
     >
       <div
         ref={modalRef}
-        className="w-full max-w-3xl bg-white dark:bg-[#0f172a] rounded-2xl shadow-2xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-3xl bg-white dark:bg-[#0f172a] rounded-2xl shadow-2xl flex flex-col max-h-[90vh] max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto"
       >
         {/* HEADER */}
         <div className="px-8 py-6 border-b border-gray-200 dark:border-gray-700">

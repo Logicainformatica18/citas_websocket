@@ -122,7 +122,7 @@ export default function CareerCoursesModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 dark:bg-black/60 flex items-center justify-center z-50 backdrop-blur-sm transition-colors">
-      <div className="bg-white dark:bg-gray-900 rounded-xl w-full max-w-5xl text-gray-900 dark:text-gray-100 shadow-2xl border border-gray-200 dark:border-gray-700 border-t-4 border-t-[#1CBCE8] flex flex-col max-h-[85vh] overflow-hidden transition-all">
+      <div className="bg-white dark:bg-gray-900 rounded-xl w-full max-w-5xl text-gray-900 dark:text-gray-100 shadow-2xl border border-gray-200 dark:border-gray-700 border-t-4 border-t-[#1CBCE8] flex flex-col max-h-[85vh] overflow-hidden transition-all max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
         {/* Header ISIL */}
         <div className="p-5 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
           <h2 className="text-xl font-semibold flex items-center gap-2">

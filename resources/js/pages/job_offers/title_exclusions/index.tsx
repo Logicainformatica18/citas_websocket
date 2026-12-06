@@ -284,7 +284,7 @@ export default function TitleExclusionsIndex() {
 
             {examples && (
                 <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white dark:bg-gray-900 rounded-xl shadow-lg p-6 w-full max-w-4xl max-h-[92vh] overflow-y-auto border dark:border-gray-700">
+                    <div className="bg-white dark:bg-gray-900 rounded-xl shadow-lg p-6 w-full max-w-4xl max-h-[92vh] overflow-y-auto border dark:border-gray-700 max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
                         <div className="flex justify-between items-center mb-3">
                             <h2 className="text-lg font-bold">Ejemplos de <code>{examples.keyword.pattern}</code></h2>
                             <button onClick={() => setExamples(null)} className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full"><X className="w-5 h-5" /></button>

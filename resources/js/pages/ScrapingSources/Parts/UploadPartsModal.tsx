@@ -61,7 +61,7 @@ export default function UploadPartsModal({ open, onClose, sourceId }: Props) {
 
     return (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-lg">
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-lg max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
 
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-xl font-bold">Cargar partes del PDF</h2>

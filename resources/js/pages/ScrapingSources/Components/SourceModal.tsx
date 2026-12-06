@@ -144,7 +144,7 @@ const [form, setForm] = useState({
                 className="
                     bg-white dark:bg-gray-900
                     p-7 rounded-2xl
-                    w-full max-w-7xl     /* MÁS ANCHO */
+                    w-full max-w-7xl     /* MÁS ANCHO */ max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto
                     shadow-2xl border dark:border-gray-700
                     animate-fadeIn
                     max-h-[90vh] overflow-hidden

@@ -1,3 +1,4 @@
+import { useIsNarrow } from "@/hooks/use-mobile";
 import {
   BarChart,
   Bar,
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function CourseAlignmentChart({ courses }: Props) {
+  const narrow = useIsNarrow(); // celular: eje X rotado y abreviado
   /* =========================================
      DISTRIBUCIÓN
   ========================================= */
@@ -74,7 +76,11 @@ export default function CourseAlignmentChart({ courses }: Props) {
             <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
             <XAxis
               dataKey="name"
-              tick={{ fill: "#64748B", fontSize: 13 }}
+              tick={{ fill: "#64748B", fontSize: narrow ? 11 : 13 }}
+              {...(narrow
+                ? { angle: -35, textAnchor: "end", height: 70, interval: 0,
+                    tickFormatter: (v: string) => (String(v).length > 14 ? String(v).slice(0, 13) + "…" : v) }
+                : {})}
             />
             <YAxis
               allowDecimals={false}

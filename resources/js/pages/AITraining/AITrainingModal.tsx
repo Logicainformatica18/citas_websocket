@@ -105,7 +105,7 @@ export default function AITrainingModal({ open, onClose, onSaved, editItem }: Pr
     >
       <div
         className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-300 dark:border-gray-700
-                   w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-fade-in"
+                   w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-fade-in max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto"
       >
         {/* Header */}
         <div className="flex justify-between items-center px-6 py-4 border-b border-gray-200 dark:border-gray-700">

@@ -113,7 +113,7 @@ const handleFiles = useCallback((files: FileList | File[]) => {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-gray-900 rounded-lg w-[600px] p-6 space-y-4 shadow-lg border border-gray-700 relative">
+      <div className="bg-gray-900 rounded-lg w-[600px] max-w-full p-6 space-y-4 shadow-lg border border-gray-700 relative max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
         <h2 className="text-xl font-bold mb-2 text-white">
           Carga Masiva de Sílabos
         </h2>

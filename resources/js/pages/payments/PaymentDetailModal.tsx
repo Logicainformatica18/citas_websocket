@@ -79,7 +79,7 @@ export default function PaymentDetailModal({ open, paymentId, onClose }: Props) 
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="absolute inset-0 flex items-center justify-center p-4">
-        <div className="w-full max-w-3xl rounded-xl bg-white shadow-2xl ring-1 ring-gray-100">
+        <div className="w-full max-w-3xl rounded-xl bg-white shadow-2xl ring-1 ring-gray-100 max-sm:fixed max-sm:inset-0 max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:overflow-y-auto">
           <div className="flex items-center justify-between border-b px-4 py-3">
             <h3 className="text-lg font-semibold">Detalle del pago {p ? `#${p.id}` : ''}</h3>
             <button onClick={onClose} className="rounded-md p-1 hover:bg-gray-100">
