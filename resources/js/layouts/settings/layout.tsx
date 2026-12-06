@@ -45,7 +45,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                 size="sm"
                                 variant="ghost"
                                 asChild
-                                className={cn('w-full justify-start', {
+                                className={cn('w-full justify-start pointer-coarse:h-11', {
                                     'bg-muted': currentPath === item.href,
                                 })}
                             >

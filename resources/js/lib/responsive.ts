@@ -13,6 +13,15 @@ export const stickyFirstCol = [
     '[&_tr:hover>td:first-child]:bg-[#E7F9FD] dark:[&_tr:hover>td:first-child]:bg-[#16323d]',
 ].join(' ');
 
-/** Igual, para tablas con cabecera gris clara. */
+/**
+ * Amplía el área de toque de enlaces de texto e íconos pequeños solo en pantallas táctiles (pointer: coarse),
+ * con un ::after transparente: el aspecto no cambia y en escritorio no hay ningún efecto.
+ */
+export const tapArea = "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-3 pointer-coarse:after:-inset-y-4 pointer-coarse:after:content-['']";
+
+/** Igual, con más margen para checkboxes nativos (13 px): se pone en el <label> que envuelve al input. */
+export const tapAreaCheckbox = "relative inline-flex align-middle pointer-coarse:after:absolute pointer-coarse:after:-inset-4 pointer-coarse:after:content-['']";
+
+/** Como stickyFirstCol, para tablas con cabecera gris clara. */
 export const stickyFirstColGray = stickyFirstCol
     .replace('[&_th:first-child]:bg-[#1CBCE8] dark:[&_th:first-child]:bg-[#123b48]', '[&_th:first-child]:bg-gray-100 dark:[&_th:first-child]:bg-gray-800');

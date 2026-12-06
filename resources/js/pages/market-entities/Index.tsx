@@ -6,6 +6,7 @@ import axios from "axios";
 import Swal from "sweetalert2";
 import { Trash2, Search, Edit, Plus, Database } from "lucide-react";
 import MarketEntityModal from "./MarketEntityModal";
+import { tapAreaCheckbox } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [
   { title: "Market Entities", href: "/market-entities" },
@@ -253,11 +254,11 @@ const { entities: initialPagination, careers } = usePage<{
   )}
 </td>
                     <td className="px-4 py-3 text-center">
-                      <input
-                        type="checkbox"
+                      <label className={tapAreaCheckbox}><input
+                        type="checkbox" aria-label="Tendencia"
                         checked={item.has_trend}
                         onChange={() => toggleTrend(item)}
-                      />
+                      /></label>
                     </td>
                   </tr>
                 ))

@@ -15,7 +15,7 @@ import {
   Loader2,
 } from "lucide-react";
 import TopicModal from "./TopicModal";
-import { stickyFirstCol } from '@/lib/responsive';
+import { stickyFirstCol, tapAreaCheckbox } from '@/lib/responsive';
 
 /* ======================================================
    Tipos
@@ -389,11 +389,11 @@ const [runningTopicId, setRunningTopicId] = useState<number | null>(null);
                     <td className="px-4 py-2 capitalize">{item.intent}</td>
                     <td className="px-4 py-2 text-center">{item.last_run_status}</td>
                     <td className="px-4 py-2 text-center">
-                      <input
-                        type="checkbox"
+                      <label className={tapAreaCheckbox}><input
+                        type="checkbox" aria-label="Activo"
                         checked={item.active === 1}
                         onChange={() => toggleActive(item)}
-                      />
+                      /></label>
                     </td>
                     <td className="px-4 py-2 text-center text-red-500">{item.fail_count}</td>
                     <td className="px-4 py-2 text-center text-green-600">{item.success_count}</td>

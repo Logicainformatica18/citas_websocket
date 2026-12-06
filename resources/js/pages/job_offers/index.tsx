@@ -10,7 +10,7 @@ import JobOfferModal from './JobOfferModal';
 import JobOfferCsvModal from './JobOfferCsvModal';
 import JobOfferFilters from './JobOfferFilters';
 import JobOfferDetailModal from "./JobOfferDetailModal";
-import { stickyFirstCol } from '@/lib/responsive';
+import { stickyFirstCol, tapAreaCheckbox } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Ofertas de Empleo', href: '/job-offers' },
@@ -193,10 +193,10 @@ export default function JobOffersIndex() {
             {exportProc.result.truncated_rows > 0 && ` · ${exportProc.result.truncated_rows.toLocaleString('es-PE')} filas no caben en Excel`}
           </a>
         )}
-        <Link href="/ai-classification" className="ml-auto px-4 py-2 rounded-md shadow flex items-center gap-2 border">
+        <Link href="/ai-classification" className="ml-auto px-4 py-2 rounded-md shadow flex items-center gap-2 border pointer-coarse:min-h-11">
           <Sparkles className="w-4 h-4" /> Clasificación con IA
         </Link>
-        <Link href="/job-offers/title-exclusions" className="px-4 py-2 rounded-md shadow flex items-center gap-2 bg-[#0C647A] hover:bg-[#0a5466] text-white">
+        <Link href="/job-offers/title-exclusions" className="px-4 py-2 rounded-md shadow flex items-center gap-2 bg-[#0C647A] hover:bg-[#0a5466] text-white pointer-coarse:min-h-11">
           <ShieldOff className="w-4 h-4" /> Exclusión por título (roles no TI)
         </Link>
       </div>
@@ -241,13 +241,13 @@ export default function JobOffersIndex() {
           <thead className="bg-[#1CBCE8]/90 dark:bg-[#1CBCE8]/30 text-white dark:text-[#1CBCE8] uppercase text-xs font-semibold">
             <tr>
               <th className="px-4 py-3 text-center">
-                <input
+                <label className={tapAreaCheckbox}><input
                   type="checkbox"
                   checked={items.length > 0 && items.every(i => selectedIds.includes(i.id))}
                   onChange={e =>
                     setSelectedIds(e.target.checked ? items.map(i => i.id) : [])
                   }
-                />
+                /></label>
               </th>
               <th className="px-4 py-3 text-left">Acciones</th>
               <th className="px-4 py-3">Título</th>
@@ -269,7 +269,7 @@ export default function JobOffersIndex() {
                 className="hover:bg-[#E7F9FD] dark:hover:bg-[#1CBCE8]/10 transition-colors"
               >
                 <td className="px-4 py-2 text-center">
-                  <input
+                  <label className={tapAreaCheckbox}><input
                     type="checkbox"
                     checked={selectedIds.includes(item.id)}
                     onChange={e =>
@@ -279,7 +279,7 @@ export default function JobOffersIndex() {
                           : prev.filter(x => x !== item.id)
                       )
                     }
-                  />
+                  /></label>
                 </td>
 
                 <td className="px-4 py-2">

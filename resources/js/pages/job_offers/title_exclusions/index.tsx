@@ -10,7 +10,7 @@ import PreviewView, { type Preview } from "./PreviewView";
 import AnalysisPanel from "./AnalysisPanel";
 import SuggestionsPanel from "./SuggestionsPanel";
 import { ProcessBar, useProcess, isActive, type JobOfferProcess } from "../ProcessStatus";
-import { stickyFirstCol } from '@/lib/responsive';
+import { stickyFirstCol, tapArea, tapAreaCheckbox } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: "Ofertas de Empleo", href: "/job-offers" },
@@ -125,7 +125,7 @@ export default function TitleExclusionsIndex() {
         <AppLayout breadcrumbs={breadcrumbs}>
             <div className="p-4 sm:p-6 lg:p-8 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen space-y-5">
                 <div className="flex flex-wrap items-center gap-3 border-b pb-4 dark:border-gray-700">
-                    <Link href="/job-offers" className="text-gray-500 hover:text-gray-800"><ArrowLeft className="w-5 h-5" /></Link>
+                    <Link href="/job-offers" aria-label="Volver a Empleos" className={`text-gray-500 hover:text-gray-800 ${tapArea}`}><ArrowLeft className="w-5 h-5" /></Link>
                     <h1 className="text-2xl font-semibold text-[#0C647A] dark:text-[#1CBCE8] flex items-center gap-2">
                         <ShieldOff className="w-6 h-6" /> Exclusión de ofertas por título (roles no TI)
                     </h1>
@@ -147,7 +147,7 @@ export default function TitleExclusionsIndex() {
                     <div className="rounded-lg border dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
                         <div className="text-xs text-gray-500">Ofertas excluidas de los indicadores</div>
                         <div className="text-2xl font-semibold">{fmt(summary.excluded_offers)} <span className="text-sm text-gray-500">de {fmt(summary.total_offers)} ({pct} %)</span></div>
-                        <Link href="/job-offers?excluded=excluded" className="text-xs text-[#1CBCE8] hover:underline">ver ofertas excluidas</Link>
+                        <Link href="/job-offers?excluded=excluded" className={`text-xs text-[#1CBCE8] hover:underline ${tapArea}`}>ver ofertas excluidas</Link>
                     </div>
                     <div className="rounded-lg border dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
                         <div className="text-xs text-gray-500">Patrones activos</div>
@@ -221,7 +221,7 @@ export default function TitleExclusionsIndex() {
                                                 {k.matches_count === null ? "—" : fmt(k.matches_count)}
                                             </td>
                                             <td className="px-3 py-1.5 text-center text-xs">{ORIGIN[k.origin] ?? k.origin}</td>
-                                            <td className="px-3 py-1.5 text-center"><input type="checkbox" checked={k.is_active} onChange={() => toggle(k)} /></td>
+                                            <td className="px-3 py-1.5 text-center"><label className={tapAreaCheckbox}><input type="checkbox" aria-label="Activo" checked={k.is_active} onChange={() => toggle(k)} /></label></td>
                                             <td className="px-3 py-1.5 whitespace-nowrap">
                                                 <button onClick={() => showExamples(k)} className="text-[#1CBCE8] hover:underline mr-3 inline-flex items-center gap-1">
                                                     <Eye className="w-4 h-4" /> {loadingExamples === k.id ? "…" : "ejemplos"}

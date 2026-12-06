@@ -33,6 +33,8 @@ export default function CompanyPagination({ paginator }: Props) {
         {paginator.links.map((link: any, index: number) => {
           const isActive = link.active;
           const isDisabled = !link.url;
+          // Celular: solo anterior, página actual y siguiente
+          const isEdge = index === 0 || index === paginator.links.length - 1;
 
           return (
             <button
@@ -40,7 +42,8 @@ export default function CompanyPagination({ paginator }: Props) {
               disabled={isDisabled}
               onClick={() => link.url && router.get(link.url)}
               className={`
-                min-w-[38px]
+                min-w-[38px] pointer-coarse:min-w-11
+                ${isActive || isEdge ? "" : "max-sm:hidden"}
                 rounded-lg
                 border
                 px-3

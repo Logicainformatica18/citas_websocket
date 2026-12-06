@@ -222,7 +222,7 @@ const fetchPage = async (url: string) => {
             <option value="pendiente">Pendientes</option>
             <option value="en_proceso">En proceso (Batch API)</option>
           </select>
-          <Link href="/ai-classification?tab=review&kind=trends" className="px-3 py-2 rounded-md border flex items-center gap-2">
+          <Link href="/ai-classification?tab=review&kind=trends" className="px-3 py-2 rounded-md border flex items-center gap-2 pointer-coarse:min-h-11">
             <Sparkles className="w-4 h-4" /> Clasificación con IA
           </Link>
         </div>

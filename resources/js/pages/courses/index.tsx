@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Paintbrush, Trash2, Search, BookOpen } from 'lucide-react';
 import CourseModal from './modal';
-import { stickyFirstCol } from '@/lib/responsive';
+import { stickyFirstCol, tapArea, tapAreaCheckbox } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Cursos', href: '/courses' }];
 
@@ -223,13 +223,13 @@ const {
           <thead className="bg-[#1CBCE8] dark:bg-[#1CBCE8]/20 text-white dark:text-[#1CBCE8] uppercase text-xs tracking-wide">
             <tr>
               <th className="px-4 py-2 text-center">
-                <input
+                <label className={tapAreaCheckbox}><input
                   type="checkbox"
                   checked={items.length > 0 && items.every((i) => selectedIds.includes(i.id))}
                   onChange={(e) =>
                     setSelectedIds(e.target.checked ? items.map((i) => i.id) : [])
                   }
-                />
+                /></label>
               </th>
               <th className="px-4 py-2 text-left">Acciones</th>
               <th className="px-4 py-2 text-left">ID</th>
@@ -252,7 +252,7 @@ const {
               >
                 {/* CHECKBOX */}
                 <td className="px-4 py-2 text-center">
-                  <input
+                  <label className={tapAreaCheckbox}><input
                     type="checkbox"
                     checked={selectedIds.includes(item.id)}
                     onChange={(e) =>
@@ -262,7 +262,7 @@ const {
                           : prev.filter((id) => id !== item.id)
                       )
                     }
-                  />
+                  /></label>
                 </td>
 
                 {/* ACCIONES */}
@@ -293,7 +293,7 @@ const {
                     <Link
                       href="/course-linking"
                       title="Vincular en la página Vinculación de cursos"
-                      className="px-2 py-0.5 rounded text-xs border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+                      className={`${tapArea} px-2 py-0.5 rounded text-xs border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors`}
                     >
                       Sin código
                     </Link>

@@ -81,9 +81,14 @@ const filters = pageProps?.filters ?? {};
             active={currentPage === 1}
             onClick={goToPage}
           />
-          <span className="px-1 text-gray-400">…</span>
+          <span className="px-1 text-gray-400 max-sm:hidden">…</span>
         </>
       )}
+
+      {/* Celular: solo anterior / página actual / siguiente */}
+      <span className="text-sm text-gray-600 sm:hidden dark:text-slate-300">
+        Página {currentPage} de {lastPage}
+      </span>
 
       {/* PÁGINAS */}
       {pages.map((page) => (
@@ -98,7 +103,7 @@ const filters = pageProps?.filters ?? {};
       {/* … N */}
       {pages[pages.length - 1] < lastPage && (
         <>
-          <span className="px-1 text-gray-400">…</span>
+          <span className="px-1 text-gray-400 max-sm:hidden">…</span>
           <PageButton
             page={lastPage}
             active={currentPage === lastPage}
@@ -144,7 +149,7 @@ function PageButton({
     <button
       onClick={() => onClick(page)}
       className={`
-        min-w-[36px]
+        min-w-[36px] pointer-coarse:min-w-11 max-sm:hidden
         px-3 py-2
         rounded-lg
         text-sm

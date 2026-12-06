@@ -87,10 +87,23 @@ export function measure({ checkTargets, width }) {
     if (checkTargets) {
         const seen = new Set();
         for (const el of document.querySelectorAll('a[href], button, [role=button], [role=tab], [role=checkbox], [role=switch], input:not([type=hidden]), select')) {
+            // inputs ocultos (sr-only) de interruptores: el objetivo real es su label
+            if (el.closest('.sr-only')) continue;
             if (!visible(el)) continue;
             const r = el.getBoundingClientRect();
             if (r.right < 0 || r.left > vw) continue;
             if (r.width >= 44 && r.height >= 44) continue;
+            // área de toque ampliada con ::after (posición absoluta e inset negativo) en el propio elemento o en su label
+            const hit = (node) => {
+                const box = node.getBoundingClientRect();
+                const a = getComputedStyle(node, '::after');
+                if (a.content === 'none' || a.position !== 'absolute') return [box.width, box.height];
+                const n = (v) => Math.min(0, parseFloat(v) || 0);
+                return [box.width - n(a.left) - n(a.right), box.height - n(a.top) - n(a.bottom)];
+            };
+            const holder = el.closest('label') || el;
+            const [hw, hh] = hit(holder);
+            if (hw >= 44 && hh >= 44) continue;
             // inputs de texto: solo cuenta la altura
             if (['INPUT', 'SELECT'].includes(el.tagName) && !['checkbox', 'radio'].includes(el.type) && r.height >= 40) continue;
             const key = label(el);

@@ -6,7 +6,7 @@ import axios from 'axios';
 import { Trash2, Plus, Link2, GraduationCap } from 'lucide-react';
 import CareerModal from './CareerModal';
 import CareerCoursesModal from './CareerCoursesModal';
-import { stickyFirstCol } from '@/lib/responsive';
+import { stickyFirstCol, tapAreaCheckbox } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Carreras Profesionales', href: '/careers' }];
 
@@ -153,13 +153,13 @@ export default function CareersIndex() {
           <thead className="bg-[#1CBCE8] dark:bg-[#1CBCE8]/20 text-white dark:text-[#1CBCE8] uppercase text-xs">
             <tr>
               <th className="px-4 py-2 text-center">
-                <input
+                <label className={tapAreaCheckbox}><input
                   type="checkbox"
                   checked={items.length > 0 && items.every(i => selectedIds.includes(i.id))}
                   onChange={(e) =>
                     setSelectedIds(e.target.checked ? items.map((i) => i.id) : [])
                   }
-                />
+                /></label>
               </th>
               <th className="px-4 py-2">Acciones</th>
               <th className="px-4 py-2">Nombre</th>
@@ -180,7 +180,7 @@ export default function CareersIndex() {
               >
                 {/* checkbox */}
                 <td className="px-4 py-2 text-center">
-                  <input
+                  <label className={tapAreaCheckbox}><input
                     type="checkbox"
                     checked={selectedIds.includes(item.id)}
                     onChange={(e) =>
@@ -190,7 +190,7 @@ export default function CareersIndex() {
                           : prev.filter((id) => id !== item.id)
                       )
                     }
-                  />
+                  /></label>
                 </td>
 
                 {/* acciones */}
