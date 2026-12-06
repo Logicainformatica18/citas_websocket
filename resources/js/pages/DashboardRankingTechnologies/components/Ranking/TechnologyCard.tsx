@@ -95,9 +95,9 @@ export default function TechnologyCard({
   `}
 />
 
-            <div className="flex justify-between gap-3">
+            <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:gap-3">
                 {/* ================= LEFT ================= */}
-                <div className="flex-1 space-y-4">
+                <div className="min-w-0 flex-1 space-y-4">
                     {/* ================= HEADER ================= */}
                     <div className="flex items-center gap-3">
                         <span
@@ -136,7 +136,7 @@ export default function TechnologyCard({
 
                     {/* ================= RESULTADO PONDERADO ================= */}
                     <div className="pt-6 space-y-3">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                             <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                                 Resultado ponderado
                             </span>
@@ -176,7 +176,7 @@ export default function TechnologyCard({
                                     }
                 `}
                             >
-                                <div className="flex items-center justify-between text-xs uppercase text-gray-500">
+                                <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs uppercase text-gray-500">
                                     <span className="flex items-center gap-1">
                                         <Briefcase className="h-3 w-3" />
                                         Laboral
@@ -243,7 +243,7 @@ export default function TechnologyCard({
                 </div>
 
                 {/* ================= RIGHT ================= */}
-             <div className="flex flex-col items-end justify-between text-right">
+             <div className="flex flex-row items-center justify-between gap-3 border-t pt-3 text-left sm:flex-col sm:items-end sm:border-0 sm:pt-0 sm:text-right dark:border-[#1E3A4A]">
 
   <div>
     <span className="text-4xl font-extrabold text-[#0EA5E9] leading-none">

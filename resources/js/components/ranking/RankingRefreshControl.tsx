@@ -118,8 +118,8 @@ export function RankingRefreshControl({ basePath, calculatedAtLabel, canRefresh,
 
   return (
     <>
-      <Badge className="gap-1.5 bg-white text-[#0A2540] shadow">
-        <Clock className="h-3 w-3 text-teal-400" />
+      <Badge className="h-auto max-w-full gap-1.5 whitespace-normal bg-white text-left text-[#0A2540] shadow">
+        <Clock className="h-3 w-3 shrink-0 text-teal-400" />
         {calculatedAtLabel ? `Actualizado: ${calculatedAtLabel} (hora de Perú)` : "Sin calcular"}
       </Badge>
 
