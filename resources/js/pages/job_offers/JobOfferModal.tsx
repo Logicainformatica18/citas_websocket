@@ -1,5 +1,6 @@
 import { useState } from "react";
 import axios from "axios";
+import { formatDateEs } from "@/lib/dates";
 
 type Props = {
   open: boolean;
@@ -13,25 +14,8 @@ const modalityMap: Record<string, string> = {
   hybrid: "Híbrido",
 };
 
-const formatDate = (input: any) => {
-  if (!input) return "N/A";
-  try {
-    if (!isNaN(input)) {
-      return new Date(Number(input) * 1000).toLocaleDateString("es-PE", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    }
-    return new Date(input).toLocaleDateString("es-PE", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return "N/A";
-  }
-};
+// Fechas "YYYY-MM-DD" como fecha local (no medianoche UTC) y timestamps Unix en segundos
+const formatDate = (input: unknown) => formatDateEs(input, "N/A");
 
 // Normalizador de datos de preview
 const normalizePreview = (raw: any, source: string) => {

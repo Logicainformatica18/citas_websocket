@@ -6,7 +6,9 @@ use App\Console\Commands\Traits\JobFilterTrait;
 use App\Helpers\RegionHelper;
 use App\Models\JobOffer;
 use App\Services\AiClassification\TitleKey;
+use App\Services\JobOffers\DuplicateMarker;
 use App\Services\JobOffers\TitleExclusionMatcher;
+use App\Services\JobOffers\VacancyKey;
 use App\Services\Matching\OfferEntityLinker;
 use App\Support\HtmlText;
 use App\Support\JobFunctions;
@@ -21,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  *     detectada (sin IA); la exclusión por palabras clave (job_title_exclusion_keywords) la aplica el
  *     modelo al crear (JobOffer::booted) y la clasificación TI con IA la hace después ai:classify
  *     (dentro de jobs:run-all), que hereda por title_key; el rol se asigna por title_key (Hallazgos por rol).
- *   - entidades: OfferEntityLinker (lenguajes, tecnologías, certificaciones) con el texto completo.
+ *   - entidades: OfferEntityLinker (lenguajes, tecnologías, certificaciones y metodologías) con el texto completo.
  *   - descripción completa en description (texto con párrafos y viñetas), requisitos en requirements y
  *     funciones con JobFunctions, desde la creación; si la oferta ya existía sin descripción, se completa.
  *
@@ -37,10 +39,11 @@ final class JobOfferImporter
     /** requirements y functions son TEXT (64 KB). */
     private const TEXT_MAX_BYTES = 60000;
 
-    private const ENTITY_TYPES = ['languages', 'technologies', 'certifications'];
+    /** Mismos tipos que el detalle de la oferta; metodologías con el detector (reglas de LeSS, SAFe…). */
+    private const ENTITY_TYPES = ['languages', 'technologies', 'certifications', 'methodologies'];
 
     /** @var array<string, int> */
-    public array $stats = ['insertadas' => 0, 'completadas' => 0, 'existentes' => 0, 'duplicadas' => 0, 'no_ti' => 0, 'excluidas' => 0, 'invalidas' => 0, 'con_descripcion' => 0];
+    public array $stats = ['insertadas' => 0, 'completadas' => 0, 'existentes' => 0, 'duplicadas' => 0, 'no_ti' => 0, 'excluidas' => 0, 'invalidas' => 0, 'con_descripcion' => 0, 'variantes_region' => 0, 'requisitos_corregidos' => 0];
 
     /** @var array<string, array{0: ?string, 1: ?string}> iso2 => [país, capital] y caché de búsquedas */
     private array $geoCache = [];
@@ -69,7 +72,9 @@ final class JobOfferImporter
 
         $html = (string) ($o['description'] ?? '');
         $description = $this->text($html);
-        $requirementsSection = $this->text($o['requirements_field'] ?? null);
+        // requisitos: solo la sección que la fuente separa, sin instrucciones de postulación; si no la separa, null
+        // (todo el texto queda en description)
+        $requirementsSection = self::requirementsOnly($this->text($o['requirements_field'] ?? null));
         $body = OfferEntityLinker::body($html, $o['requirements_field'] ?? null, $o['functions_field'] ?? null);
 
         // Entidades del catálogo que menciona la oferta (también deciden si es TI cuando el título es ambiguo)
@@ -90,12 +95,12 @@ final class JobOfferImporter
         if (($functions['functions'] ?? null) === null && ($o['functions_field'] ?? null)) {
             $functions = JobFunctions::fromDescription($html);
         }
-        $requirements = $requirementsSection ?? ($description !== null ? $this->cut(OfferEntityLinker::plain($html)) : null);
+        $requirements = $requirementsSection;
 
         // 1) misma fuente
         $existing = JobOffer::where('source', $this->source)->where('external_id', (string) $o['external_id'])->first();
         if ($existing) {
-            return $this->refresh($existing, $description, $requirements, $functions, $entities, 'existentes', 'existente');
+            return $this->refresh($existing, $description, $requirements, $functions, $entities, 'existentes', 'existente', own: true);
         }
 
         // 2) misma URL (índice único) o 3) misma oferta publicada por otra fuente
@@ -145,11 +150,24 @@ final class JobOfferImporter
         $this->attach($offer, $entities);
         $this->stats['con_descripcion'] += $description !== null ? 1 : 0;
 
+        // misma vacante ya publicada para otra región o por otra fuente: la fila se guarda, pero se marca
+        // (duplicate_of_id) para que cuente una vez en los indicadores
+        if ($offer->vacancy_key && DuplicateMarker::available()) {
+            $marker = new DuplicateMarker();
+            $marker->mark([$offer->vacancy_key]);
+            $this->stats['variantes_region'] += $marker->stats['marcadas'];
+        }
+
         return $this->count('insertadas', 'insertada');
     }
 
-    /** Oferta ya guardada: completa descripción, requisitos y funciones vacíos y asocia las entidades. */
-    private function refresh(JobOffer $offer, ?string $description, ?string $requirements, array $functions, array $entities, string $stat, string $result): string
+    /**
+     * Oferta ya guardada: completa descripción y funciones vacías y asocia las entidades.
+     * $own (misma fuente): requirements se corrige con la sección limpia aunque ya tuviera valor (antes se
+     * guardaba el texto completo cuando la fuente no separaba requisitos). En ofertas de otras fuentes solo se
+     * completa si está vacío.
+     */
+    private function refresh(JobOffer $offer, ?string $description, ?string $requirements, array $functions, array $entities, string $stat, string $result, bool $own = false): string
     {
         if ($this->dryRun) {
             return $this->count($stat, $result);
@@ -158,8 +176,9 @@ final class JobOfferImporter
         if ($description !== null && trim((string) $offer->description) === '') {
             $changes['description'] = $description;
         }
-        if ($requirements !== null && trim((string) $offer->requirements) === '') {
+        if ($own ? $requirements !== $offer->requirements : ($requirements !== null && trim((string) $offer->requirements) === '')) {
             $changes['requirements'] = $requirements;
+            $this->stats['requisitos_corregidos'] += $own ? 1 : 0;
         }
         if ($changes) {
             $offer->forceFill($changes)->save();
@@ -168,6 +187,29 @@ final class JobOfferImporter
         $this->attach($offer, $entities);
 
         return $changes || $filled ? $this->count('completadas', 'completada') : $this->count($stat, $result);
+    }
+
+    /** Frases de instrucciones de postulación (no son requisitos del puesto). */
+    private const APPLICATION_LINE = '~cover letter|carta de presentaci[oó]n|anschreiben|please (provide|submit|send|include|attach|apply|mention)|'
+        . 'encourage you to apply|apply (now|here|today|via|through|at|on our)|how to apply|to apply,? (please|send|click|visit)|'
+        . '(start|in) your application|read every application|send (us )?your (cv|resume|résumé|portfolio)|'
+        . 'applications? (will|are|is) (be )?(reviewed|accepted|considered|closed?)|application deadline|only shortlisted|'
+        . 'equal opportunity employer|interested in joining us|env[ií]a(nos)? tu (cv|curr[ií]culum|hoja de vida)|postula (aqu[ií]|ahora|a trav[eé]s)|'
+        . 'bewerbung(sunterlagen)?|bewerben sie sich|bewirb dich|senden sie (uns )?ihre~iu';
+
+    /**
+     * Sección de requisitos sin las líneas de instrucciones de postulación ("Please provide a cover letter…").
+     * null si no queda contenido real.
+     */
+    public static function requirementsOnly(?string $plain): ?string
+    {
+        if ($plain === null) {
+            return null;
+        }
+        $lines = array_filter(preg_split('/\R/u', $plain) ?: [], fn ($l) => ! preg_match(self::APPLICATION_LINE, $l));
+        $text = trim(preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)) ?? '');
+
+        return mb_strlen(preg_replace('/[\s\-•*]+/u', '', $text) ?? '') < 15 ? null : $text;
     }
 
     private function crossSourceDuplicate(string $title, ?string $company, ?Carbon $published): ?JobOffer
@@ -195,13 +237,7 @@ final class JobOfferImporter
     /** "Bosch Group GmbH" → "bosch group"; "Kavak.com, Inc." → "kavak"; "Banbajío S.A. de C.V." → "banbajío". */
     public static function companyKey(?string $company): string
     {
-        $c = mb_strtolower(trim((string) $company));
-        $c = preg_replace('/\.(com|io|ai|co)\b/u', '', $c) ?? $c;
-        $c = preg_replace('/\b(s\.?\s?a\.?\s?p\.?\s?i\.?|s\.?\s?a\.?\s?c\.?|s\.?\s?a\.?|s\.?\s?de\s?r\.?\s?l\.?|s\.?\s?l\.?)(\s+de\s+c\.?\s?v\.?)?(?=\s|,|$)/u', ' ', $c) ?? $c;
-        $c = preg_replace('/\b(inc|llc|ltd|limited|gmbh|ag|se|kg|co|corp|corporation|sas|sapi|plc|bv|oy|ab)\b\.?/u', ' ', $c) ?? $c;
-        $c = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $c) ?? $c;
-
-        return trim(preg_replace('/\s+/u', ' ', $c) ?? $c);
+        return VacancyKey::company($company);
     }
 
     private function attach(JobOffer $offer, array $entities): void

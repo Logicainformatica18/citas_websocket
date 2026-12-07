@@ -36,9 +36,27 @@ final class OfferEntityLinker
     /** @var array{confirmed: int, rejected: int} */
     public array $stats = ['confirmed' => 0, 'rejected' => 0];
 
+    /**
+     * Metodologías: no tienen ranking propio, así que no están en config/entity_rankings.php (mismo criterio que
+     * entities:exclude-associations). Se asocian con el detector igual que los demás tipos.
+     */
+    public const METHODOLOGIES = [
+        'entity_type' => 'methodology',
+        'pivot_table' => 'methodology_job',
+        'catalog_table' => 'methodologies',
+        'offer_relation' => 'methodologies',
+        'label' => 'metodologías',
+    ];
+
+    /** Configuración de un tipo: la del ranking (config/entity_rankings.php) o la de las metodologías. */
+    public static function typeConfig(string $type): ?array
+    {
+        return $type === 'methodologies' ? self::METHODOLOGIES : (config("entity_rankings.{$type}") ?: null);
+    }
+
     private function __construct(string $type)
     {
-        $cfg = config("entity_rankings.{$type}");
+        $cfg = self::typeConfig($type);
         $this->matcher = EntityTextMatcher::for($cfg['entity_type']);
         $this->relation = $cfg['offer_relation'];
 

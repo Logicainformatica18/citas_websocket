@@ -99,11 +99,11 @@ function TitleExclusion({ info }: { info: any }) {
     );
 }
 
-/** Lenguajes, tecnologías y certificaciones asociados y si el detector los confirma. */
+/** Lenguajes, tecnologías, certificaciones y metodologías asociados, si el detector los confirma y si la asociación está excluida. */
 function Entities({ entities }: { entities: any }) {
     if (!entities) return null;
     return (
-        <div className="mb-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+        <div className="mb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-sm">
             {Object.entries(entities).map(([type, group]: any) => (
                 <div key={type} className="p-3 border rounded-lg dark:border-gray-700">
                     <div className="font-semibold capitalize mb-1">{group.label} ({group.items.length})</div>
@@ -120,7 +120,9 @@ function Entities({ entities }: { entities: any }) {
                                     </span>
                                 )}
                                 {e.excluded_association && (
-                                    <span className="text-[10px] px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" title="entity_association_exclusions">no cuenta en el ranking</span>
+                                    <span className="text-[10px] px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" title="entity_association_exclusions: el detector no la confirma; no cuenta en los indicadores">
+                                        {type === "methodologies" ? "asociación excluida" : "asociación excluida · no cuenta en el ranking"}
+                                    </span>
                                 )}
                             </li>
                         ))}

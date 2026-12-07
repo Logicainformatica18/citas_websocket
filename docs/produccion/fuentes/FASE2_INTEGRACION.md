@@ -12,10 +12,10 @@ Hay un comando por fuente: `php artisan jobs:import-source {fuente}`. Corre dent
 3. **Exclusión por palabras clave.** La aplica el modelo `JobOffer` al crear: si el título coincide con una exclusión activa, la oferta no se guarda.
 4. **Clasificación TI con IA.** La hace `ai:classify` en `jobs:run-all`. Si el título ya tiene decisión, la oferta la hereda al crearse por `title_key`.
 5. **Rol y nivel.** Se asignan por `title_key` (Hallazgos por rol), igual que para las demás fuentes.
-6. **Entidades.** Se detectan lenguajes, tecnologías y certificaciones con `OfferEntityLinker`, sobre el texto completo del aviso.
+6. **Entidades.** Se detectan lenguajes, tecnologías, certificaciones y metodologías con `OfferEntityLinker`, sobre el texto completo del aviso. Las metodologías usan el mismo detector y alias del catálogo, por ejemplo «SAFe» y «LeSS» solo si se escriben con esas mayúsculas. Las asociaciones excluidas se respetan.
 7. **Textos guardados desde la creación:**
    - `description`: el texto completo, con párrafos y viñetas;
-   - `requirements`: la sección de requisitos o, si no la hay, el texto completo;
+   - `requirements`: solo la sección de requisitos que la fuente entrega separada, sin las líneas de instrucciones de postulación («Please provide a cover letter…», «apply now», «Bewerbung»…). Si la fuente no la separa, queda vacío y todo va en `description`. Hoy lo separan Lever, SmartRecruiters y Workable. Con `--refresh` se corrige lo ya guardado de la misma fuente;
    - `functions`: la sección de funciones de la fuente o la heurística `FunctionsSection`.
    Si la oferta ya existía sin descripción, se completa.
 
@@ -24,6 +24,12 @@ Hay un comando por fuente: `php artisan jobs:import-source {fuente}`. Corre dent
 - misma URL (índice único);
 - entre fuentes: misma empresa normalizada («Stripe, Inc.» = «Stripe») + mismo `title_key` + publicación a ±10 días.
   Las ofertas históricas no tienen `title_key`; para ellas se calcula a partir del título.
+
+**Vacantes repetidas por región o fuente (se guardan, cuentan una vez):**
+- Cada oferta tiene `vacancy_key` = md5(empresa normalizada + título sin sufijos de región). Se quitan sufijos como «- US Remote», «- EMEA Remote», «- LatAm», «(Remote)» o «| Brazil», incluidos los países del catálogo `cities`. Las ciudades no se quitan.
+- `job-offers:mark-duplicates` agrupa por clave. Dentro de cada ventana de 10 días deja como canónica la más antigua, y en las demás pone `duplicate_of_id`. Solo marca si cambia el título (variante de región) o la fuente; nunca borra filas.
+- `IndicatorScope` y `RoleFacts` excluyen `duplicate_of_id IS NOT NULL`, así que los indicadores cuentan la vacante una vez. El módulo Empleos sigue mostrando todas las filas.
+- El importador marca al insertar. El comando corre en `jobs:run-all` después de `ai:classify`; la primera vez rellena `vacancy_key` de todo el histórico.
 
 **Eficiencia.** Los avisos ya guardados con descripción se omiten antes de pedir su detalle. El límite de cada corrida cuenta solo ofertas nuevas.
 
@@ -52,6 +58,7 @@ Cada fuente tiene su fila, con el mismo nombre que `job_offers.source`; ahí se 
 ```
 php artisan jobs:import-source lever --limit=5        # una fuente, límite pequeño
 php artisan jobs:import-source --all --dry-run        # todas, sin escribir
-php artisan jobs:import-source smartrecruiters --refresh --limit=20   # completa descripción/funciones de lo ya guardado
+php artisan jobs:import-source smartrecruiters --refresh --limit=20   # vuelve a pasar por lo ya guardado: descripción/funciones vacías, requisitos limpios, entidades y metodologías
 php artisan jobs:test-source lever --limit=20 --show=3               # medición sin escribir (fase 1)
+php artisan job-offers:mark-duplicates --dry-run --examples=10      # vista previa del marcado por región/fuente
 ```

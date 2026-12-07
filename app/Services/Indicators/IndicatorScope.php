@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  * distribución, tendencias y totales que ve el usuario). Las vistas operativas (módulo
  * job-offers, estado de scraping, importaciones, logs) NO lo usan: muestran todo lo recolectado.
  *
- *  a) Ofertas: se ignoran las de estado no_ti (job_offers.ti_status, estado ÚNICO: lo escriben la
+ *  a) Ofertas: se ignoran las marcadas como duplicadas (job_offers.duplicate_of_id: la misma vacante de la
+ *     misma empresa en varias regiones o fuentes, ver DuplicateMarker; las filas no se borran) y las de estado no_ti (job_offers.ti_status, estado ÚNICO: lo escriben la
  *     exclusión por keywords —origen keyword—, la clasificación con IA y la revisión manual). Las
  *     dudosas, pendientes y en proceso cuentan. Si la columna aún no existe (código desplegado antes de
  *     la migración 2026_11_25_000004), se usa title_exclusion_id: mismo resultado.
@@ -43,7 +44,7 @@ final class IndicatorScope
     public const CACHE_VERSION_KEY = 'indicators:data_version';
 
     /**
-     * Filtros apagados ('title', 'detector', 'inactive'). SOLO para medir el impacto de cada tipo
+     * Filtros apagados ('title', 'duplicates', 'detector', 'inactive'). SOLO para medir el impacto de cada tipo
      * de exclusión (docs/produccion/herramientas/medir_indicadores.php); la aplicación nunca lo cambia.
      *
      * @var array<int, string>
@@ -81,14 +82,26 @@ final class IndicatorScope
     /** Condición "la oferta cuenta" sobre {alias}, o null si no hay columna o el filtro está apagado. */
     private static function offerCondition(string $alias): ?string
     {
-        if (in_array('title', self::$off, true)) {
-            return null;
+        $conditions = [];
+        if (! in_array('title', self::$off, true)) {
+            if (JobOffer::hasTiStatusColumn()) {
+                $conditions[] = "{$alias}.ti_status <> 'no_ti'";
+            } elseif (JobOffer::hasTitleExclusionColumn()) {
+                $conditions[] = "{$alias}.title_exclusion_id IS NULL";
+            }
         }
-        if (JobOffer::hasTiStatusColumn()) {
-            return "{$alias}.ti_status <> 'no_ti'";
+        if (! in_array('duplicates', self::$off, true) && self::hasDuplicateColumn()) {
+            $conditions[] = "{$alias}.duplicate_of_id IS NULL";
         }
 
-        return JobOffer::hasTitleExclusionColumn() ? "{$alias}.title_exclusion_id IS NULL" : null;
+        return $conditions === [] ? null : implode(' AND ', $conditions);
+    }
+
+    private static function hasDuplicateColumn(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('job_offers', 'duplicate_of_id');
     }
 
     /** " AND {alias}.ti_status <> 'no_ti'" (vacío si la columna aún no existe). */

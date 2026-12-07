@@ -145,8 +145,8 @@ class ImportJobSourceCommand extends Command
     {
         $passedTi = $s['insertadas'] + $s['completadas'] + $s['existentes'] + $s['duplicadas'] + $s['excluidas'];
         $this->line(sprintf(
-            '   %s: %d recibidas · %d pasan el filtro TI por título · %d no TI · %d excluidas por palabra clave · %d nuevas (%d con descripción) · %d completadas · %d ya estaban · %d duplicadas de otra fuente · %d inválidas',
-            $name, $received, $passedTi, $s['no_ti'], $s['excluidas'], $s['insertadas'], $s['con_descripcion'], $s['completadas'], $s['existentes'], $s['duplicadas'], $s['invalidas']
+            '   %s: %d recibidas · %d pasan el filtro TI por título · %d no TI · %d excluidas por palabra clave · %d nuevas (%d con descripción) · %d completadas · %d ya estaban · %d duplicadas de otra fuente (no se guardan) · %d variantes de región o fuente (se guardan marcadas: cuentan una vez) · %d inválidas · %d con requisitos corregidos',
+            $name, $received, $passedTi, $s['no_ti'], $s['excluidas'], $s['insertadas'], $s['con_descripcion'], $s['completadas'], $s['existentes'], $s['duplicadas'], $s['variantes_region'], $s['invalidas'], $s['requisitos_corregidos']
         ));
 
         if ($insertedIds !== [] && JobOffer::hasTiStatusColumn()) {

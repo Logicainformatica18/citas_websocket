@@ -8,6 +8,7 @@ use App\Services\Indicators\IndicatorScope;
 use Illuminate\Support\Facades\DB;
 use App\Services\JobOffers\TitleExclusionMatcher;
 use App\Services\JobOffers\TitleExclusionStats;
+use App\Services\JobOffers\VacancyKey;
 use App\Support\Eloquent\SavedParentBelongsToMany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -40,9 +41,16 @@ class JobOffer extends Model
                 $offer->title_key = TitleKey::key($offer->title) ?: OfferClassifier::EMPTY_KEY;
                 $offer->inheritTitleClassification();
             }
+            // Deduplicación de vacantes (empresa + título sin región); las marcas las pone job-offers:mark-duplicates
+            if (self::hasVacancyKeyColumn()) {
+                $offer->vacancy_key = VacancyKey::key($offer->company, $offer->title);
+            }
         });
 
         static::updating(function (JobOffer $offer) {
+            if (($offer->isDirty('title') || $offer->isDirty('company')) && self::hasVacancyKeyColumn()) {
+                $offer->vacancy_key = VacancyKey::key($offer->company, $offer->title);
+            }
             if ($offer->isDirty('title') && self::hasTitleExclusionColumn()) {
                 $offer->title_exclusion_id = TitleExclusionMatcher::active()->excludedId($offer->title);
             }
@@ -101,6 +109,13 @@ class JobOffer extends Model
         IndicatorScope::offers($query->getQuery(), $query->getModel()->getTable());
 
         return $query;
+    }
+
+    public static function hasVacancyKeyColumn(): bool
+    {
+        static $has = null;
+
+        return $has ??= Schema::hasColumn('job_offers', 'vacancy_key');
     }
 
     public static function hasTitleExclusionColumn(): bool

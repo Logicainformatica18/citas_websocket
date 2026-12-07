@@ -116,7 +116,9 @@ final class RoleFacts
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
         try {
             $st = $pdo->prepare("SELECT id, title, title_key, ti_status, country, company, source FROM job_offers
-                WHERE published_at BETWEEN ? AND ? AND ti_status NOT IN ('no_ti', 'dudosa')");
+                WHERE published_at BETWEEN ? AND ? AND ti_status NOT IN ('no_ti', 'dudosa')"
+                // misma vacante en varias regiones o fuentes: cuenta una vez (job-offers:mark-duplicates)
+                . (\Illuminate\Support\Facades\Schema::hasColumn('job_offers', 'duplicate_of_id') ? ' AND duplicate_of_id IS NULL' : ''));
             $st->execute([$from, $to]);
             while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
                 $key = TiTitles::key($r['title_key'], $r['title']);

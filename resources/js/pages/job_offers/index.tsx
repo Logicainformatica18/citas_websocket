@@ -10,6 +10,7 @@ import JobOfferModal from './JobOfferModal';
 import JobOfferCsvModal from './JobOfferCsvModal';
 import JobOfferFilters from './JobOfferFilters';
 import JobOfferDetailModal from "./JobOfferDetailModal";
+import { formatDateEs } from '@/lib/dates';
 import { stickyFirstCol, tapAreaCheckbox } from '@/lib/responsive';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -26,19 +27,9 @@ const TI_BADGE: Record<string, string> = {
 };
 
 // === FORMATEO DE FECHAS ===
+// El backend envía "YYYY-MM-DD": new Date() lo leería como medianoche UTC y en Lima mostraría el día anterior.
 function formatDate(dateString?: string | null): string {
-    if (!dateString) return '-';
-    try {
-        const date = new Date(dateString);
-        if (isNaN(date.getTime())) return '-';
-        return date.toLocaleDateString('es-PE', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-        });
-    } catch {
-        return '-';
-    }
+    return formatDateEs(dateString, '-');
 }
 function cleanFilters(filters: any) {
     const cleaned: any = {};

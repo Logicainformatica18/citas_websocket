@@ -10,6 +10,7 @@ use App\Services\JobOffers\JobOfferExportService;
 use App\Services\JobOffers\JobOfferFilters;
 use App\Services\JobOffers\TitleExclusionMatcher;
 use App\Services\Matching\EntityTextMatcher;
+use App\Services\Matching\OfferEntityLinker;
 use App\Services\Ranking\ExclusionSettings;
 use Illuminate\Support\Facades\Schema;
 use App\Support\GetOnBoardFunctions;
@@ -460,7 +461,7 @@ private function titleExclusionInfo(JobOffer $offer): ?array
 }
 
 /**
- * Lenguajes, tecnologías y certificaciones asociados (tablas pivote) y si el detector
+ * Lenguajes, tecnologías, certificaciones y metodologías asociados (tablas pivote) y si el detector
  * (EntityTextMatcher) los confirma en el texto guardado, si la asociación está excluida
  * (entity_association_exclusions) y si la entidad está activa.
  */
@@ -468,8 +469,8 @@ private function offerEntities(JobOffer $offer): array
 {
     $body = implode("\n", array_filter([$offer->description, $offer->requirements, $offer->skills]));
     $out = [];
-    foreach (['languages', 'technologies', 'certifications'] as $type) {
-        $cfg = config("entity_rankings.{$type}");
+    foreach (['languages', 'technologies', 'certifications', 'methodologies'] as $type) {
+        $cfg = OfferEntityLinker::typeConfig($type);
         $pivot = $cfg['pivot_table'];
         $rows = DB::table("{$pivot} as p")
             ->leftJoin('market_entities as me', 'me.id', '=', 'p.market_entity_id')
