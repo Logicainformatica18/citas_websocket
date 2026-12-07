@@ -18,7 +18,7 @@ class CareerjetSource extends JobSource
     {
         return [
             'type' => 'API con key',
-            'key' => 'Sí: alta como afiliado en careerjet.com/partners (affid) y dominio de origen declarado. Guardar el affid en Fuentes de scraping, nombre "Careerjet"',
+            'key' => 'Sí: alta como afiliado en careerjet.com/partners (affid) y dominio de origen declarado. Guardar el affid en Comandos Fuentes (/sources), fila "Careerjet"',
             'limits' => 'Según acuerdo de afiliado; exige user_ip, user_agent y Referer del sitio que muestra los avisos',
             'pagination' => 'page / pagesize (máx. 99)',
             'docs' => 'https://www.careerjet.com/partners/api/',

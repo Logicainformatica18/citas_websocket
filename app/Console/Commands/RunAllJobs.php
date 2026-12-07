@@ -152,6 +152,19 @@ class RunAllJobs extends Command
 
 'selecta:languages',
 
+// Fuentes nuevas (fase 2): descripción completa, deduplicación entre fuentes y entidades. Límite, empresas y
+// consultas en Comandos Fuentes (/sources); cada una corre en su propio proceso (si falla, siguen las demás).
+// InfoJobs y Findwork se omiten sin error mientras no tengan API key guardada.
+'jobs:import-source lever',
+'jobs:import-source ashby',
+'jobs:import-source smartrecruiters',
+'jobs:import-source workable',
+'jobs:import-source hireline',
+'jobs:import-source arbeitsagentur',
+'jobs:import-source workingnomads',
+'jobs:import-source infojobs',
+'jobs:import-source findwork',
+
 'computrabajo:technologies --country=pe --pages=1',
 'computrabajo:technologies --country=bo --pages=1',
 'computrabajo:technologies --country=ar --pages=1',

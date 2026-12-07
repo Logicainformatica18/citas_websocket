@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SourceStatus;
+use App\Services\JobSources\Import\ImportableSources;
 use App\Models\ScraperRun;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -85,6 +86,13 @@ class SourceStatusController extends Controller
                 'api_url' => 'nullable|string|max:500',
                 'api_key' => 'nullable|string|max:500',
                 'app_id'  => 'nullable|string|max:255',
+                // fuentes nuevas (jobs:import-source): límite por corrida, empresas (ATS) y consultas
+                'config' => 'nullable|array',
+                'config.limit' => 'nullable|integer|min:1|max:500',
+                'config.companies' => 'nullable|array|max:100',
+                'config.companies.*' => 'string|max:120',
+                'config.queries' => 'nullable|array|max:20',
+                'config.queries.*' => 'string|max:120',
             ]);
 
             $source->update([
@@ -94,12 +102,30 @@ class SourceStatusController extends Controller
                 'app_id'  => $validated['app_id'] ?? $source->app_id,
             ]);
 
+            if (array_key_exists('config', $validated) && ImportableSources::hasConfigColumn()) {
+                $clean = fn ($list) => array_values(array_filter(array_map(fn ($v) => trim((string) $v), (array) $list), fn ($v) => $v !== ''));
+                $config = array_merge($source->config ?? [], array_filter([
+                    'limit' => isset($validated['config']['limit']) ? (int) $validated['config']['limit'] : null,
+                    'companies' => isset($validated['config']['companies']) ? $clean($validated['config']['companies']) : null,
+                    'queries' => isset($validated['config']['queries']) ? $clean($validated['config']['queries']) : null,
+                ], fn ($v) => $v !== null && $v !== []));
+                $source->forceFill(['config' => $config])->save();
+            }
+
             Log::info('✅ Fuente actualizada', ['id' => $source->id]);
 
             return response()->json([
                 'message' => 'Actualizado correctamente',
                 'source' => $source
             ]);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+
+            // datos inválidos (p. ej. límite fuera de 1–500): 422 con el mensaje, que el modal muestra
+            return response()->json([
+                'message' => $e->validator->errors()->first(),
+                'errors' => $e->errors(),
+            ], 422);
 
         } catch (\Exception $e) {
 
@@ -168,6 +194,9 @@ class SourceStatusController extends Controller
             'api_url' => $item->api_url,
             'api_key' => $item->api_key,
             'app_id' => $item->app_id,
+
+            // fuentes nuevas (jobs:import-source): configuración editable
+            'config' => ImportableSources::hasConfigColumn() ? $item->config : null,
 
             'api_status' => match ($item->connection_status) {
                 'ok' => 'success',

@@ -43,6 +43,9 @@ class SourceStatus extends Model
         'api_key',
         'app_id',
 
+        // 🔥 CONFIG de las fuentes nuevas (fase 2): límite, empresas, consultas (JSON)
+        'config',
+
         // 🔥 CONEXIÓN API
         'connection_status',
         'last_connection_check',
@@ -55,6 +58,7 @@ class SourceStatus extends Model
         'last_success_at' => 'datetime',
         'last_failed_at' => 'datetime',
         'last_connection_check' => 'datetime',
+        'config' => 'array',
     ];
 
     /**

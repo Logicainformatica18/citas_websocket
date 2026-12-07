@@ -21,6 +21,7 @@ type Source = {
     last_status?: string;
     api_status?: string;
     registros?: number; // 🔥 FIX
+    config?: { limit?: number; companies?: string[]; queries?: string[] } | null;
 };
 
 type Pagination<T> = {

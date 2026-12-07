@@ -25,7 +25,7 @@ class TorreSource extends JobSource
     {
         return [
             'type' => 'API con key',
-            'key' => 'Sí: key personal en torre.ai/developer/api-keys (la guía pide no usar keys de terceros en integraciones institucionales). Guardar en Fuentes de scraping, nombre "Torre"',
+            'key' => 'Sí: key personal en torre.ai/developer/api-keys (la guía pide no usar keys de terceros en integraciones institucionales). Guardar en Comandos Fuentes (/sources), fila "Torre"',
             'limits' => '429 con Retry-After; máx. 20 avisos por página; sin búsqueda por palabra (resultados personalizados al perfil de la key)',
             'pagination' => 'cursor (next_cursor / has_more)',
             'docs' => 'https://api.torre.ai/docs/workflows/find-jobs',

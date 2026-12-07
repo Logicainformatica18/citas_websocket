@@ -3,6 +3,8 @@
 namespace App\Services\JobSources;
 
 use App\Models\ScrapingSource;
+use App\Models\SourceStatus;
+use Closure;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +15,7 @@ use Throwable;
  *
  * Cada fuente devuelve ofertas ya normalizadas a los campos de job_offers (ver offer()) y registra
  * cada petición HTTP (código, tiempo, bloqueo) para el comando de prueba jobs:test-source.
- * No escribe en la base: la integración (fase 2) reutilizará search() desde los comandos de importación.
+ * No escribe en la base: jobs:test-source la mide y jobs:import-source (fase 2) guarda lo que devuelve search().
  */
 abstract class JobSource
 {
@@ -28,6 +30,12 @@ abstract class JobSource
 
     /** @var array<int, string> Observaciones de la corrida (empresas sin ofertas, campos ausentes…). */
     protected array $notes = [];
+
+    /** Configuración editable desde administración (source_status.config): companies, limit, queries… */
+    protected array $config = [];
+
+    /** fn (string $externalId): bool — true si la oferta ya está guardada con descripción (se omite sin pedir su detalle). */
+    protected ?Closure $known = null;
 
     /** Clave corta para la línea de comandos (jobs:test-source lever). */
     abstract public function key(): string;
@@ -73,6 +81,40 @@ abstract class JobSource
     {
         $this->calls = [];
         $this->notes = [];
+    }
+
+    /** @param  array<string, mixed>  $config */
+    public function configure(array $config): static
+    {
+        $this->config = $config;
+
+        return $this;
+    }
+
+    public function config(string $key, mixed $default = null): mixed
+    {
+        $value = $this->config[$key] ?? null;
+
+        return $value === null || $value === '' || $value === [] ? $default : $value;
+    }
+
+    public function skipKnown(?Closure $known): static
+    {
+        $this->known = $known;
+
+        return $this;
+    }
+
+    /** La importación ya tiene esta oferta completa: no hace falta pedir su detalle ni devolverla. */
+    protected function isKnown(mixed $externalId): bool
+    {
+        return $this->known !== null && $externalId !== null && $externalId !== '' && ($this->known)((string) $externalId);
+    }
+
+    /** ¿La última petición fue bloqueada (401/403/429, Cloudflare)? */
+    public function lastBlocked(): ?string
+    {
+        return collect($this->calls)->pluck('blocked')->filter()->last();
     }
 
     /* ------------------------------------------------------------------ HTTP */
@@ -161,14 +203,24 @@ abstract class JobSource
             'url'              => $f['url'] ?? null,
             'modality'         => self::clean($f['modality'] ?? null),
             'salary'           => self::clean($f['salary'] ?? null),
+            // valores numéricos para job_offers.salary_min / salary_max / currency (si la fuente los da)
+            'salary_min'       => is_numeric($f['salary_min'] ?? null) && $f['salary_min'] > 0 ? (float) $f['salary_min'] : null,
+            'salary_max'       => is_numeric($f['salary_max'] ?? null) && $f['salary_max'] > 0 ? (float) $f['salary_max'] : null,
+            'currency'         => self::clean($f['currency'] ?? null),
             'experience_level' => self::clean($f['experience_level'] ?? null),
             'description'      => $description,
             // true: la fuente entrega el texto completo; false: extracto; null: se decide por largo
             'description_full' => $f['description_full'] ?? null,
             // funciones o requisitos en campos propios de la fuente (Lever "lists", SmartRecruiters "qualifications")
-            'functions_field'    => self::clean($f['functions_field'] ?? null),
-            'requirements_field' => self::clean($f['requirements_field'] ?? null),
+            // (HTML sin limpiar: la importación conserva las viñetas)
+            'functions_field'    => self::raw($f['functions_field'] ?? null),
+            'requirements_field' => self::raw($f['requirements_field'] ?? null),
         ];
+    }
+
+    protected static function raw(mixed $v): ?string
+    {
+        return is_string($v) && trim(strip_tags($v)) !== '' ? trim($v) : null;
     }
 
     protected static function clean(mixed $v): ?string
@@ -233,16 +285,21 @@ abstract class JobSource
     }
 
     /**
-     * API key guardada en administración (tabla scraping_sources, columna api_key), buscando por nombre.
+     * API key guardada en administración: pantalla «Comandos Fuentes» (tabla source_status, fila con el
+     * nombre de la fuente, campo API Key). Por compatibilidad con la fase 1 también mira scraping_sources.
      * Sin variables nuevas en .env.
      */
     protected function storedKey(?string $name = null): ?string
     {
+        $name ??= $this->name();
+        $key = null;
         try {
-            if (! Schema::hasTable('scraping_sources')) {
-                return null;
+            if (Schema::hasTable('source_status')) {
+                $key = SourceStatus::where('source', $name)->value('api_key');
             }
-            $key = ScrapingSource::where('name', $name ?? $this->name())->value('api_key');
+            if ((! is_string($key) || trim($key) === '') && Schema::hasTable('scraping_sources')) {
+                $key = ScrapingSource::where('name', $name)->value('api_key');
+            }
         } catch (Throwable) {
             return null;
         }

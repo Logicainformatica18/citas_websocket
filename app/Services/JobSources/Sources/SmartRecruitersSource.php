@@ -24,9 +24,13 @@ class SmartRecruitersSource extends AtsSource
         ];
     }
 
-    public function companies(): array
+    /**
+     * Slugs verificados el 2026-12-06 (sensibles a mayúsculas). Con ":países" se pide solo LatAm:
+     * Bosch tiene avisos en Perú (7) y México (165); Experian en Brasil, Colombia y Chile.
+     */
+    public function defaultCompanies(): array
     {
-        return ['Globant', 'Encora', 'Endava', 'NTTDATA', 'Stefanini', 'Indra', 'ServiceNow', 'Experian'];
+        return ['BoschGroup:pe,mx,co,cl,br', 'Experian:co,cl,br', 'Sutherland:co,mx', 'Endava:ar,co', 'Wise:br', 'Stefanini1'];
     }
 
     protected function fetchCompany(string $company, string $query, ?string $country, int $remaining): array
@@ -35,17 +39,26 @@ class SmartRecruitersSource extends AtsSource
         if ($country) {
             $params['country'] = strtolower($country);
         }
-        $res = $this->get("https://api.smartrecruiters.com/v1/companies/{$company}/postings", $params);
-        if (! $res || ! $res->ok()) {
-            return [];
+        // hasta 3 páginas de 100: con los avisos ya guardados omitidos, la corrida avanza a los nuevos
+        $postings = [];
+        for ($offset = 0; $offset < 300; $offset += 100) {
+            $res = $this->get("https://api.smartrecruiters.com/v1/companies/{$company}/postings", $params + ['offset' => $offset]);
+            if (! $res || ! $res->ok()) {
+                break;
+            }
+            $page = $res->json('content') ?? [];
+            array_push($postings, ...$page);
+            if (count($page) < 100 || $offset + 100 >= (int) $res->json('totalFound', 0)) {
+                break;
+            }
         }
 
         $out = [];
-        foreach ($res->json('content') ?? [] as $j) {
+        foreach ($postings as $j) {
             if (count($out) >= $remaining) {
                 break;
             }
-            if (! $this->wanted($query, $j['name'] ?? null, $j['function']['label'] ?? null)) {
+            if ($this->isKnown($j['id'] ?? null) || ! $this->wanted($query, $j['name'] ?? null, $j['function']['label'] ?? null)) {
                 continue;
             }
 
@@ -71,6 +84,7 @@ class SmartRecruitersSource extends AtsSource
                 'experience_level' => $j['experienceLevel']['label'] ?? null,
                 'description' => $html ?: null,
                 'description_full' => $html !== '',
+                // en SmartRecruiters "jobDescription" es la descripción del puesto (la empresa y los requisitos van aparte)
                 'functions_field' => $sections['jobDescription']['text'] ?? null,
                 'requirements_field' => $sections['qualifications']['text'] ?? null,
             ]);

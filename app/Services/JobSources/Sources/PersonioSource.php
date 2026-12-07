@@ -25,7 +25,7 @@ class PersonioSource extends AtsSource
         ];
     }
 
-    public function companies(): array
+    public function defaultCompanies(): array
     {
         return ['personio', 'pleo'];
     }

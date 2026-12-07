@@ -31,15 +31,33 @@ class HirelineSource extends JobSource
 
     public function search(string $query, ?string $country, int $limit): array
     {
-        $cc = in_array(strtolower((string) $country), ['co'], true) ? 'co' : 'mx';
+        $cc = in_array(strtolower((string) ($country ?? $this->config('country'))), ['co'], true) ? 'co' : 'mx';
+
+        // robots.txt se lee en cada corrida: si prohíbe el listado o las fichas, no se pide nada más
+        $robots = $this->robots();
+        if (! self::allowed($robots['disallow'], "/{$cc}/empleos?page=2") || ! self::allowed($robots['disallow'], "/{$cc}/empleos/ejemplo/1")) {
+            $this->note('robots.txt prohíbe el listado o las fichas: corrida cancelada');
+
+            return [];
+        }
+        if ($robots['delay'] > 0) {
+            $this->pauseMs = max($this->pauseMs, (int) ($robots['delay'] * 1000));
+        }
+
+        $pages = max(1, min(10, (int) $this->config('pages', 3)));
         $links = [];
-        for ($page = 1; $page <= 3 && count($links) < $limit; $page++) {
+        for ($page = 1; $page <= $pages && count($links) < $limit * 3; $page++) {
             $res = $this->get("https://hireline.io/{$cc}/empleos", $page > 1 ? ['page' => $page] : []);
             if (! $res || ! $res->ok()) {
                 break;
             }
             preg_match_all('~https://hireline\.io/' . $cc . '/empleos/[a-z0-9-]+/\d+~', $res->body(), $m);
-            $links = array_values(array_unique(array_merge($links, $m[0])));
+            // las fichas ya guardadas con descripción no se vuelven a pedir
+            $new = array_filter($m[0], fn ($u) => ! $this->isKnown(preg_match('~/(\d+)$~', $u, $id) ? $id[1] : null));
+            $links = array_values(array_unique(array_merge($links, $new)));
+            if (count($links) >= $limit) {
+                break;
+            }
         }
         if (strtolower($query) !== 'developer') {
             $this->note('Sin búsqueda por palabra (robots.txt prohíbe ?k=): se toma el listado general, que ya es solo de tecnología');
@@ -65,6 +83,9 @@ class HirelineSource extends JobSource
                 'url' => $url,
                 'modality' => ($job['jobLocationType'] ?? null) === 'TELECOMMUTE' ? 'Remote' : null,
                 'salary' => self::salary($value['minValue'] ?? null, $value['maxValue'] ?? null, $job['baseSalary']['currency'] ?? null, $value['unitText'] ?? null),
+                'salary_min' => $value['minValue'] ?? null,
+                'salary_max' => $value['maxValue'] ?? null,
+                'currency' => $job['baseSalary']['currency'] ?? null,
                 'experience_level' => is_string($job['experienceRequirements'] ?? null) ? $job['experienceRequirements'] : null,
                 // el JSON-LD trae el texto sin etiquetas ni saltos; la ficha HTML conserva párrafos, títulos y listas
                 'description' => self::bodyHtml($res->body()) ?? $job['description'] ?? null,
@@ -73,6 +94,57 @@ class HirelineSource extends JobSource
         }
 
         return $out;
+    }
+
+    /**
+     * Reglas de robots.txt para "User-agent: *" (Disallow y Crawl-delay).
+     *
+     * @return array{disallow: array<int, string>, delay: float}
+     */
+    private function robots(): array
+    {
+        $res = $this->get('https://hireline.io/robots.txt');
+        $out = ['disallow' => [], 'delay' => 0.0];
+        if (! $res || ! $res->ok()) {
+            return $out;
+        }
+        $applies = false;
+        $prevWasAgent = false;
+        foreach (preg_split('/\R/', $res->body()) as $line) {
+            $line = trim(preg_replace('/#.*$/', '', $line));
+            if (! str_contains($line, ':')) {
+                continue;
+            }
+            [$field, $value] = array_map('trim', explode(':', $line, 2));
+            $field = strtolower($field);
+            if ($field === 'user-agent') {
+                $applies = $prevWasAgent ? ($applies || $value === '*') : $value === '*';
+                $prevWasAgent = true;
+
+                continue;
+            }
+            $prevWasAgent = false;
+            if ($applies && $field === 'disallow' && $value !== '') {
+                $out['disallow'][] = $value;
+            } elseif ($applies && $field === 'crawl-delay' && is_numeric($value)) {
+                $out['delay'] = (float) $value;
+            }
+        }
+
+        return $out;
+    }
+
+    /** ¿La ruta queda fuera de todas las reglas Disallow? (admite * y $) */
+    public static function allowed(array $disallow, string $path): bool
+    {
+        foreach ($disallow as $rule) {
+            $regex = '~^' . str_replace(['\*', '\$'], ['.*', '$'], preg_quote($rule, '~')) . '~';
+            if (preg_match($regex, $path)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Cuerpo HTML de la descripción en la ficha (bloque "ul-disc overflow-wrap"). */

@@ -16,7 +16,7 @@ class InfoJobsSource extends JobSource
     {
         return [
             'type' => 'API con key',
-            'key' => 'Sí: registrar una aplicación en developer.infojobs.net (client id + secret). Guardar "clientId:clientSecret" en Fuentes de scraping, nombre "InfoJobs"',
+            'key' => 'Sí: registrar una aplicación en developer.infojobs.net (client id + secret). Guardar "clientId:clientSecret" en Comandos Fuentes (/sources), fila "InfoJobs"',
             'limits' => 'Según condiciones de la aplicación registrada',
             'pagination' => 'page / maxResults (máx. 50)',
             'docs' => 'https://developer.infojobs.net/documentation/operation/offer-list-9.xhtml',
@@ -35,7 +35,13 @@ class InfoJobsSource extends JobSource
             return [];
         }
         $out = [];
-        foreach (array_slice($res->json('offers') ?? [], 0, $limit) as $j) {
+        foreach ($res->json('offers') ?? [] as $j) {
+            if (count($out) >= $limit) {
+                break;
+            }
+            if ($this->isKnown($j['id'] ?? null)) {
+                continue;
+            }
             $detail = $this->get("https://api.infojobs.net/api/7/offer/{$j['id']}", [], $headers);
             $out[] = $this->offer([
                 'external_id' => $j['id'] ?? null, 'title' => $j['title'] ?? null, 'company' => $j['author']['name'] ?? null,

@@ -14,7 +14,26 @@ type Source = {
     api_url?: string;
     api_key?: string;
     app_id?: string;
+    // fuentes nuevas (jobs:import-source): límite por corrida, empresas de las ATS y consultas
+    config?: {
+        limit?: number;
+        companies?: string[];
+        queries?: string[];
+        [key: string]: unknown;
+    } | null;
 };
+
+type ImportForm = {
+    limit: string;
+    companies: string;
+    queries: string;
+};
+
+const toLines = (text: string) =>
+    text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l !== '');
 
 type Props = {
     open: boolean;
@@ -51,6 +70,14 @@ export default function SourceModal({
 
     const [jobs, setJobs] = useState<any[]>([]);
 
+    const [importForm, setImportForm] = useState<ImportForm>({
+        limit: '',
+        companies: '',
+        queries: '',
+    });
+
+    const importConfig = source?.config ?? null;
+
     useEffect(() => {
 
         if (source) {
@@ -73,6 +100,12 @@ export default function SourceModal({
                 app_id: '',
             });
         }
+
+        setImportForm({
+            limit: source?.config?.limit ? String(source.config.limit) : '',
+            companies: (source?.config?.companies ?? []).join('\n'),
+            queries: (source?.config?.queries ?? []).join('\n'),
+        });
 
         setJobs([]);
         setTestResult(null);
@@ -128,6 +161,19 @@ export default function SourceModal({
                 api_url: form.api_url || null,
                 api_key: form.api_key || null,
                 app_id: form.app_id || null,
+                ...(importConfig
+                    ? {
+                          config: {
+                              limit: importForm.limit ? Number(importForm.limit) : null,
+                              ...(importConfig.companies !== undefined
+                                  ? { companies: toLines(importForm.companies) }
+                                  : {}),
+                              ...(importConfig.queries !== undefined
+                                  ? { queries: toLines(importForm.queries) }
+                                  : {}),
+                          },
+                      }
+                    : {}),
             };
 
             if (form.id) {
@@ -341,6 +387,63 @@ export default function SourceModal({
                         />
 
                     </div>
+
+                    {/* 🔥 IMPORTACIÓN (fuentes nuevas, jobs:import-source) */}
+                    {importConfig && (
+                        <div className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/20">
+                            <p className="text-sm font-medium">
+                                Importación (jobs:import-source)
+                            </p>
+
+                            <div>
+                                <label className="text-sm">
+                                    Máx. ofertas nuevas por corrida
+                                </label>
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={500}
+                                    value={importForm.limit}
+                                    onChange={(e) =>
+                                        setImportForm({ ...importForm, limit: e.target.value })
+                                    }
+                                    className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800"
+                                />
+                            </div>
+
+                            {importConfig.companies !== undefined && (
+                                <div>
+                                    <label className="text-sm">
+                                        Empresas (una por línea; «slug» o «slug:pe,mx,co» para solo esos países)
+                                    </label>
+                                    <textarea
+                                        rows={7}
+                                        value={importForm.companies}
+                                        onChange={(e) =>
+                                            setImportForm({ ...importForm, companies: e.target.value })
+                                        }
+                                        className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800"
+                                    />
+                                </div>
+                            )}
+
+                            {importConfig.queries !== undefined && (
+                                <div>
+                                    <label className="text-sm">
+                                        Consultas (una por línea)
+                                    </label>
+                                    <textarea
+                                        rows={4}
+                                        value={importForm.queries}
+                                        onChange={(e) =>
+                                            setImportForm({ ...importForm, queries: e.target.value })
+                                        }
+                                        className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-mono text-sm outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800"
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* 🔥 CONFIG AVANZADA */}
                     <div

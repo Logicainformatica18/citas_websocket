@@ -24,9 +24,13 @@ class WorkableSource extends AtsSource
         ];
     }
 
-    public function companies(): array
+    /**
+     * Cuentas que respondieron con avisos en la fase 1. Workable limita (429) a quien consulta cuentas
+     * inexistentes: agregar solo slugs comprobados (el de apply.workable.com/{cuenta}).
+     */
+    public function defaultCompanies(): array
     {
-        return ['bairesdev', 'truelogic', 'howdy', 'azumo', 'jobsity', 'toptal', 'huggingface'];
+        return ['azumo', 'jobsity', 'toptal', 'huggingface'];
     }
 
     protected function fetchCompany(string $company, string $query, ?string $country, int $remaining): array
@@ -37,15 +41,18 @@ class WorkableSource extends AtsSource
         }
 
         $out = [];
+        $seen = [];
         foreach ($res->json('jobs') ?? [] as $j) {
             if (count($out) >= $remaining) {
                 break;
             }
-            if (! $this->wanted($query, $j['title'] ?? null, $j['function'] ?? null, $j['department'] ?? null)) {
+            // el widget repite el aviso una vez por ubicación (mismo shortcode)
+            if (isset($seen[$j['shortcode'] ?? '']) || ! $this->wanted($query, $j['title'] ?? null, $j['function'] ?? null, $j['department'] ?? null)) {
                 continue;
             }
+            $seen[$j['shortcode'] ?? ''] = true;
             $loc = $j['locations'][0] ?? [];
-            if ($country && isset($loc['countryCode']) && strcasecmp($loc['countryCode'], $country) !== 0) {
+            if (! self::countryMatches($country, $loc['countryCode'] ?? null, $j['country'] ?? null) || $this->isKnown($j['shortcode'] ?? null)) {
                 continue;
             }
 

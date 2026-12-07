@@ -39,7 +39,7 @@ class WorkingNomadsSource extends JobSource
             if (! $isDev && ! self::matchesQuery($query, $j['title'] ?? null, $j['tags'] ?? null)) {
                 continue;
             }
-            if ($country && ! empty($j['location']) && ! self::matchesQuery($country, $j['location'])) {
+            if ($this->isKnown($j['url'] ?? null) || ($country && ! empty($j['location']) && ! self::matchesQuery($country, $j['location']))) {
                 continue;
             }
             $out[] = $this->offer([

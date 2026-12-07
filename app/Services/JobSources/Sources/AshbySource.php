@@ -21,9 +21,10 @@ class AshbySource extends AtsSource
         ];
     }
 
-    public function companies(): array
+    /** LatAm primero (Truelogic, Addi, Toku, Kueski, Duna, Félix); luego remotas globales. */
+    public function defaultCompanies(): array
     {
-        return ['belvo', 'deel', 'ramp', 'linear', 'vercel', 'supabase', 'posthog', 'replit'];
+        return ['truelogic', 'addi', 'toku', 'kueski', 'duna', 'felix', 'ramp', 'supabase', 'replit', 'linear', 'posthog', 'zapier'];
     }
 
     protected function fetchCompany(string $company, string $query, ?string $country, int $remaining): array
@@ -38,11 +39,11 @@ class AshbySource extends AtsSource
             if (count($out) >= $remaining) {
                 break;
             }
-            if (($j['isListed'] ?? true) === false || ! $this->wanted($query, $j['title'] ?? null, $j['department'] ?? null, $j['team'] ?? null)) {
+            if (($j['isListed'] ?? true) === false || $this->isKnown($j['id'] ?? null) || ! $this->wanted($query, $j['title'] ?? null, $j['department'] ?? null, $j['team'] ?? null)) {
                 continue;
             }
             $jobCountry = $j['address']['postalAddress']['addressCountry'] ?? null;
-            if ($country && $jobCountry && ! self::matchesQuery($country, $jobCountry, $j['location'] ?? null)) {
+            if (! self::countryMatches($country, $jobCountry, $j['location'] ?? null)) {
                 continue;
             }
 

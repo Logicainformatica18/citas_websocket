@@ -16,7 +16,7 @@ class FindworkSource extends JobSource
     {
         return [
             'type' => 'API con key',
-            'key' => 'Sí: token gratuito (cuenta en findwork.dev → API). Guardar en Fuentes de scraping, nombre "Findwork", campo API key',
+            'key' => 'Sí: token gratuito (cuenta en findwork.dev → API). Guardar en Comandos Fuentes (/sources), fila "Findwork", campo API key',
             'limits' => 'Según el plan del token (uso no comercial gratuito)',
             'pagination' => 'page (next / previous)',
             'docs' => 'https://findwork.dev/developers/',
@@ -35,7 +35,13 @@ class FindworkSource extends JobSource
             return [];
         }
         $out = [];
-        foreach (array_slice($res->json('results') ?? [], 0, $limit) as $j) {
+        foreach ($res->json('results') ?? [] as $j) {
+            if (count($out) >= $limit) {
+                break;
+            }
+            if ($this->isKnown($j['id'] ?? null)) {
+                continue;
+            }
             $out[] = $this->offer([
                 'external_id' => $j['id'] ?? null, 'title' => $j['role'] ?? null, 'company' => $j['company_name'] ?? null,
                 'location' => $j['location'] ?? null, 'published_at' => self::date($j['date_posted'] ?? null), 'url' => $j['url'] ?? null,

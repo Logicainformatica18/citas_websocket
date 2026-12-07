@@ -21,15 +21,16 @@ class LeverSource extends AtsSource
         ];
     }
 
-    public function companies(): array
+    /** LatAm primero (Despegar tiene avisos en Perú); luego empresas globales con mucho volumen TI. */
+    public function defaultCompanies(): array
     {
-        return ['kavak', 'yuno', 'palantir', 'spotify', 'plaid', 'mistral', 'zoox', 'whoop'];
+        return ['despegar', 'kavak', 'fintual', 'tala', 'toku', 'toptal', 'palantir', 'spotify', 'zoox'];
     }
 
     protected function fetchCompany(string $company, string $query, ?string $country, int $remaining): array
     {
         $params = ['mode' => 'json'];
-        if ($country) {
+        if ($country) { // Lever filtra por país (ISO-2) en el servidor
             $params['country'] = strtoupper($country);
         }
         $res = $this->get("https://api.lever.co/v0/postings/{$company}", $params);
@@ -43,7 +44,7 @@ class LeverSource extends AtsSource
                 break;
             }
             $title = $j['text'] ?? null;
-            if (! $this->wanted($query, $title, $j['categories']['team'] ?? null)) {
+            if ($this->isKnown($j['id'] ?? null) || ! $this->wanted($query, $title, $j['categories']['team'] ?? null)) {
                 continue;
             }
 
@@ -53,10 +54,11 @@ class LeverSource extends AtsSource
             foreach ($j['lists'] ?? [] as $list) {
                 $heading = trim(strip_tags($list['text'] ?? ''));
                 $lists .= "\n<h3>{$heading}</h3>" . ($list['content'] ?? '');
-                if (preg_match('/responsib|what you.?ll do|duties|funciones|responsabilidades/i', $heading)) {
-                    $functions = $list['content'] ?? null;
-                } elseif (preg_match('/requir|qualification|who you are|you have|you bring|looking for|what you need|you.?ll need|skills|requisitos|perfil|buscamos|necesitas|experience/i', $heading)) {
-                    $requirements = $list['content'] ?? null;
+                // encabezados en inglés, español y portugués (Despegar, Kavak, Fintual publican en es/pt)
+                if (preg_match('/requir|qualification|who you are|you have|you bring|looking for|what you need|you.?ll need|skills|requisitos|perfil|buscamos|necesitas|valoramos|valorizamos|diferencia|nice to have|experience/iu', $heading)) {
+                    $requirements ??= $list['content'] ?? null;
+                } elseif (preg_match('/responsib|what you.?ll (do|be doing|work on)|what you will do|duties|in this role|day.to.day|your impact|funciones|responsabilidades|desaf[ií]os|impacto|qu[ée] har[áa]s|tareas|atividades|o que voc[êe] vai fazer|gera impacto/iu', $heading)) {
+                    $functions ??= $list['content'] ?? null;
                 }
             }
             $html = ($j['description'] ?? '') . $lists . ($j['additional'] ?? '');
@@ -71,6 +73,9 @@ class LeverSource extends AtsSource
                 'url' => $j['hostedUrl'] ?? null,
                 'modality' => $j['workplaceType'] ?? null,
                 'salary' => isset($j['salaryRange']) ? self::salary($j['salaryRange']['min'] ?? null, $j['salaryRange']['max'] ?? null, $j['salaryRange']['currency'] ?? null, $j['salaryRange']['interval'] ?? null) : null,
+                'salary_min' => $j['salaryRange']['min'] ?? null,
+                'salary_max' => $j['salaryRange']['max'] ?? null,
+                'currency' => $j['salaryRange']['currency'] ?? null,
                 'experience_level' => null,
                 'description' => $html,
                 'description_full' => true,
