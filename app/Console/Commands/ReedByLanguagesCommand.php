@@ -15,6 +15,8 @@ use Carbon\Carbon;
 use App\Services\ScraperRunService;
  use App\Services\SourceStatusService;
 use App\Services\Matching\OfferEntityLinker;
+use App\Support\OfferText;
+use App\Support\ReedDetail;
 
 class ReedByLanguagesCommand extends Command
 {
@@ -133,6 +135,7 @@ public function handle()
                         ->where('source', 'reed')
                         ->first()) {
                         OfferEntityLinker::for('languages')->attach($existing, [$languageId]);
+                        OfferText::fill($existing, $job['jobDescription'] ?? '');
 
                         $this->stats['skipped']++;
                         $totalSkippedAll++;
@@ -169,6 +172,8 @@ public function handle()
 
                     $publishedAt = $this->parseReedDate($job['date'] ?? null);
 
+                    // Texto completo del detalle de reed (la búsqueda solo trae un extracto)
+                    $offerText = OfferText::text(ReedDetail::description($job['jobId'] ?? null) ?? ($job['jobDescription'] ?? ''));
                     $offer = JobOffer::create([
                         'title'        => $job['jobTitle'] ?? '',
                         'company'      => $job['employerName'] ?? '',
@@ -184,8 +189,9 @@ public function handle()
                         'url'          => $job['jobUrl'] ?? null,
                         'search_query' => $languageName,
                         'requirements' => OfferEntityLinker::plain($job['jobDescription'] ?? ''),
+                        'description'  => $offerText,
                         'published_at' => $publishedAt,
-                    ]);
+                    ] + OfferText::functions($offerText));
                     // Antes no se asociaba el lenguaje: la oferta quedaba sin pivote.
                     OfferEntityLinker::for('languages')->attach($offer, [$languageId]);
 

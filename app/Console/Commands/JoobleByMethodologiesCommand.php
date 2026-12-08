@@ -15,6 +15,7 @@ use App\Helpers\JoobleLocation;
 use App\Helpers\CountryNormalizer;
 use App\Services\ScraperRunService;
  use App\Services\SourceStatusService;
+use App\Support\OfferText;
  
 class JoobleByMethodologiesCommand extends Command
 {
@@ -141,6 +142,7 @@ class JoobleByMethodologiesCommand extends Command
                         if ($existing) {
                             $existing->methodologies()
                                 ->syncWithoutDetaching([$methodologyId]);
+                            OfferText::fill($existing, $job['snippet'] ?? '');
                             $totalSkippedAll++;
                             continue;
                         }
@@ -182,6 +184,7 @@ class JoobleByMethodologiesCommand extends Command
 
                         $region = RegionHelper::fromCountry($countryFull);
 
+                        $offerText = OfferText::text($job['snippet'] ?? '');
                         $offer = JobOffer::create([
                             'title'             => $title,
                             'company'           => $company,
@@ -199,12 +202,13 @@ class JoobleByMethodologiesCommand extends Command
                             'certifications'    => $this->extractCertifications($desc),
                             'skills'            => $this->extractSkills($desc),
                             'requirements'      => strip_tags($desc),
+                            'description'       => $offerText,
                             'external_id'       => $externalId,
                             'url'               => $urlJob,
                             'search_query'      => $methodologyName,
                             'published_at'      => Carbon::parse($job['updated'] ?? now()),
                             'region'            => $region,
-                        ]);
+                        ] + OfferText::functions($offerText));
 
                         $offer->methodologies()
                             ->syncWithoutDetaching([$methodologyId]);

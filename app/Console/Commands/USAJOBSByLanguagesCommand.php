@@ -10,6 +10,7 @@ use App\Models\LanguageMetric;
 use App\Models\JobOffer;
 use App\Models\City;
 use App\Support\JobFunctions;
+use App\Support\OfferText;
 use App\Helpers\CountryNormalizer;
 use Carbon\Carbon;
 use App\Services\ScraperRunService;
@@ -124,11 +125,12 @@ public function handle()
                     $externalId = 'usajobs-' . ($job['PositionID'] ?? uniqid());
 
                     if (
-                        JobOffer::where('source', 'usajobs')
+                        $existing = JobOffer::where('source', 'usajobs')
                             ->where('external_id', $externalId)
-                            ->exists()
+                            ->first()
                     ) {
-                        JobFunctions::fillMissingFor('usajobs', $externalId, JobFunctions::fromUsajobs($job));
+                        JobFunctions::fillMissing($existing, JobFunctions::fromUsajobs($job));
+                        OfferText::fill($existing, $usaText);
                         $totalSkippedAll++;
                         continue;
                     }
@@ -170,6 +172,7 @@ public function handle()
                         'url'          => $job['PositionURI'] ?? null,
                         'search_query' => $languageName,
                         'requirements' => $usaText,
+                        'description'  => OfferText::text($usaText),
                         ...JobFunctions::fromUsajobs($job),
                         'published_at' => $publishedAt,
                     ]);

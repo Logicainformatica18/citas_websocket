@@ -9,6 +9,7 @@ use App\Models\Technology;
 use App\Models\JobOffer;
 use App\Models\City;
 use App\Support\JobFunctions;
+use App\Support\OfferText;
 use App\Helpers\CountryNormalizer;
 use Carbon\Carbon;
 use App\Services\ScraperRunService;
@@ -128,6 +129,7 @@ class USAJOBSByTechnologiesCommand extends Command
                     if ($existing) {
                         OfferEntityLinker::for('technologies')->attach($existing, [$techId]);
                         JobFunctions::fillMissing($existing, JobFunctions::fromUsajobs($job));
+                        OfferText::fill($existing, $usaText);
                         $totalSkippedAll++;
                         continue;
                     }
@@ -181,6 +183,7 @@ class USAJOBSByTechnologiesCommand extends Command
                         'currency'          => 'USD',
                         'compensation_type' => $compType,
                         'requirements'      => $usaText,
+                        'description'       => OfferText::text($usaText),
                         'source'            => 'usajobs',
                         'external_id'       => $externalId,
                         'url'               => $job['PositionURI'] ?? null,

@@ -17,6 +17,7 @@ use App\Services\ScraperRunService;
 use App\Services\SourceStatusService;
 use App\Services\Matching\OfferEntityLinker;
 use App\Services\Matching\SearchTerms;
+use App\Support\OfferText;
 
 class JoobleByCertificationsCommand extends Command
 {
@@ -303,6 +304,7 @@ class JoobleByCertificationsCommand extends Command
                             if ($existing) {
 
                                 OfferEntityLinker::for('certifications')->attachIfConfirmed($existing, $certId, false, $job['snippet'] ?? null);
+                                OfferText::fill($existing, $job['snippet'] ?? '');
                             }
 
                             $totalDuplicates++;
@@ -319,6 +321,7 @@ class JoobleByCertificationsCommand extends Command
                         // CREATE
                         // -----------------------
 
+                        $offerText = OfferText::text($job['snippet'] ?? '');
                         $offer = JobOffer::create([
 
                             'title' =>
@@ -381,6 +384,9 @@ class JoobleByCertificationsCommand extends Command
                             'requirements' =>
                                 strip_tags($desc),
 
+                            'description' =>
+                                $offerText,
+
                             'external_id' =>
                                 $externalId,
 
@@ -397,7 +403,7 @@ class JoobleByCertificationsCommand extends Command
 
                             'region' =>
                                 $region,
-                        ]);
+                        ] + OfferText::functions($offerText));
 
                         OfferEntityLinker::for('certifications')->attachIfConfirmed($offer, $certId, false, $job['snippet'] ?? null);
 

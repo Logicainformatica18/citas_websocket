@@ -14,6 +14,8 @@ use App\Services\ScraperRunService;
 use App\Services\SourceStatusService;
 use App\Services\Matching\OfferEntityLinker;
 use App\Services\Matching\SearchTerms;
+use App\Support\OfferText;
+use App\Support\ReedDetail;
 
 class ReedByCertificationsCommand extends Command
 {
@@ -201,6 +203,8 @@ class ReedByCertificationsCommand extends Command
                                 OfferEntityLinker::for('certifications')->attachIfConfirmed($existing, $certificationId, false, $job['jobDescription'] ?? null);
                             }
 
+                            OfferText::fill($existing, $job['jobDescription'] ?? '');
+
                             $this->stats['skipped']++;
                             $totalSkippedAll++;
 
@@ -279,6 +283,9 @@ class ReedByCertificationsCommand extends Command
                          * 💾 CREATE
                          */
 
+                        // Texto completo del detalle de reed (la búsqueda solo trae un extracto)
+                        $offerText = OfferText::text(ReedDetail::description($job['jobId'] ?? null) ?? ($job['jobDescription'] ?? ''));
+
                         $jobOffer = JobOffer::create([
 
                             'title' =>
@@ -328,9 +335,12 @@ class ReedByCertificationsCommand extends Command
                             'search_query' =>
                                 $certificationName,
 
+                            'description' =>
+                                $offerText,
+
                             'published_at' =>
                                 $publishedAt,
-                        ]);
+                        ] + OfferText::functions($offerText));
 
                         /**
                          * 🔗 Pivot

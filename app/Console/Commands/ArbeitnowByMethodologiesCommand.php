@@ -14,6 +14,7 @@ use App\Helpers\RegionHelper;
 use App\Services\ScraperRunService;
 use App\Models\LanguageMetric;
 use App\Services\SourceStatusService;
+use App\Support\OfferText;
 
 class ArbeitnowByMethodologiesCommand extends Command
 {
@@ -192,6 +193,7 @@ $connectionOk = true;
                 if ($existingOffer) {
                     $existingOffer->methodologies()
                         ->syncWithoutDetaching([$methodologyId]);
+                    OfferText::fill($existingOffer, $description);
                     $totalSkippedAll++;
                     continue;
                 }
@@ -200,6 +202,7 @@ $connectionOk = true;
 
                 $modality = $this->extractModality($location, $isRemote);
 
+                $offerText = OfferText::text($description);
                 $offer = JobOffer::create([
                     'title'        => $title,
                     'company'      => $company,
@@ -212,6 +215,7 @@ $connectionOk = true;
                     'external_id'  => $externalId,
                     'url'          => $urlJob,
                     'currency'     => 'EUR',
+                    'description'  => $offerText,
                     'search_query' => $methodologyName,
                     'published_at' => isset($job['created_at'])
                         ? (is_numeric($job['created_at'])
@@ -221,7 +225,7 @@ $connectionOk = true;
                     'created_at'   => now(),
                     'updated_at'   => now(),
                     'region'       => $region,
-                ]);
+                ] + OfferText::functions($offerText));
 
                 $offer->methodologies()
                     ->syncWithoutDetaching([$methodologyId]);

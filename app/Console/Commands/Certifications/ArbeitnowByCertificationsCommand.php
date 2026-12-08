@@ -17,6 +17,7 @@ use App\Models\MarketEntityMetric;
  use App\Services\SourceStatusService;
 use App\Services\Matching\OfferEntityLinker;
 use App\Services\Matching\SearchTerms;
+use App\Support\OfferText;
 
 class ArbeitnowByCertificationsCommand extends Command
 {
@@ -186,6 +187,7 @@ class ArbeitnowByCertificationsCommand extends Command
                     if ($existing) {
 
                         OfferEntityLinker::for('certifications')->attachIfConfirmed($existing, $entityId, true, OfferEntityLinker::body($job['description'] ?? '', $job['tags'] ?? []));
+                        OfferText::fill($existing, $job['description'] ?? '');
                     }
 
                     continue;
@@ -240,6 +242,7 @@ class ArbeitnowByCertificationsCommand extends Command
                     }
                 }
 
+                $offerText = OfferText::text($job['description'] ?? '');
                 $offer = JobOffer::create([
 
                     'title' =>
@@ -268,6 +271,9 @@ class ArbeitnowByCertificationsCommand extends Command
                             $job['description'] ?? null
                         ),
 
+                    'description' =>
+                        $offerText,
+
                     'source' =>
                         'Arbeitnow',
 
@@ -284,7 +290,7 @@ class ArbeitnowByCertificationsCommand extends Command
 
                     'region' =>
                         RegionHelper::fromCountry($country),
-                ]);
+                ] + OfferText::functions($offerText));
 
                 // ✅ attach market entity
                 OfferEntityLinker::for('certifications')->attachIfConfirmed($offer, $entityId, true, OfferEntityLinker::body($job['description'] ?? '', $job['tags'] ?? []));

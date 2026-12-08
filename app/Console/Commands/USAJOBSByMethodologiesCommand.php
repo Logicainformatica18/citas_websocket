@@ -9,6 +9,8 @@ use App\Models\Methodology;
 use App\Models\JobOffer;
 use App\Models\City;
 use App\Support\JobFunctions;
+use App\Support\OfferText;
+use App\Services\Matching\OfferEntityLinker;
 use App\Helpers\CountryNormalizer;
 use Carbon\Carbon;
 use App\Services\ScraperRunService;
@@ -109,6 +111,13 @@ class USAJOBSByMethodologiesCommand extends Command
 
                     $externalId = 'usajobs-' . ($job['PositionID'] ?? uniqid());
 
+                    // Texto de la oferta (mismos campos que usajobs:languages / usajobs:technologies)
+                    $usaText = OfferEntityLinker::body(
+                        $job['QualificationSummary'] ?? '',
+                        $job['UserArea']['Details']['JobSummary'] ?? '',
+                        $job['UserArea']['Details']['MajorDuties'] ?? []
+                    );
+
                     $existing = JobOffer::where('source', 'usajobs')
                         ->where('external_id', $externalId)
                         ->first();
@@ -117,6 +126,7 @@ class USAJOBSByMethodologiesCommand extends Command
                         $existing->methodologies()
                             ->syncWithoutDetaching([$methodologyId]);
                         JobFunctions::fillMissing($existing, JobFunctions::fromUsajobs($job));
+                        OfferText::fill($existing, $usaText);
                         $totalSkippedAll++;
                         continue;
                     }
@@ -173,6 +183,7 @@ class USAJOBSByMethodologiesCommand extends Command
                         'external_id'       => $externalId,
                         'url'               => $job['PositionURI'] ?? null,
                         'search_query'      => $methodologyName,
+                        'description'       => OfferText::text($usaText),
                         ...JobFunctions::fromUsajobs($job),
                         'published_at'      => $publishedAt,
                     ]);

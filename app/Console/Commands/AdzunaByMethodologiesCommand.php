@@ -14,6 +14,7 @@ use App\Helpers\RegionHelper;
 use App\Services\ScraperRunService;
    use App\Models\MarketEntity;
     use App\Services\SourceStatusService;
+use App\Support\OfferText;
 class AdzunaByMethodologiesCommand extends Command
 {
     protected $signature = 'adzuna:methodologies {--country=us} {--pages=1}';
@@ -232,6 +233,7 @@ if(!$methodology){
                             ]
                         ]);
 
+                        OfferText::fill($existing, $job['description'] ?? '');
                         $totalDuplicates++;
                         $totalSkippedAll++;
                         continue;
@@ -239,6 +241,7 @@ if(!$methodology){
 
                     $region = RegionHelper::fromCountry($countryFull);
 
+                    $offerText = OfferText::text($job['description'] ?? '');
                     $offer = JobOffer::create([
                         'title' => $title,
                         'company' => $company,
@@ -263,6 +266,7 @@ if(!$methodology){
                             $this->extractSkills($desc),
                         'requirements' =>
                             strip_tags($job['description'] ?? null),
+                        'description' => $offerText,
                         'source' => 'Adzuna',
                         'external_id' => $job['id'] ?? null,
                         'url' => $urlJob,
@@ -272,7 +276,7 @@ if(!$methodology){
                                 ? Carbon::parse($job['created'])
                                 : now(),
                         'region' => $region,
-                    ]);
+                    ] + OfferText::functions($offerText));
 
                     $offer->methodologies()->syncWithoutDetaching([
                         $mId => [

@@ -13,6 +13,8 @@ use App\Helpers\CountryNormalizer;
 use Carbon\Carbon;
 use App\Services\ScraperRunService;
  use App\Services\SourceStatusService;
+use App\Support\OfferText;
+use App\Support\ReedDetail;
 
 class ReedByMethodologiesCommand extends Command
 {
@@ -160,6 +162,7 @@ public function handle()
                     if ($existing) {
                         $existing->methodologies()
                             ->syncWithoutDetaching([$methodologyId]);
+                        OfferText::fill($existing, $job['jobDescription'] ?? '');
                         $this->stats['skipped']++;
                         $totalSkippedAll++;
                         continue;
@@ -195,6 +198,8 @@ public function handle()
 
                     $publishedAt = $this->parseReedDate($job['date'] ?? null);
 
+                    // Texto completo del detalle de reed (la búsqueda solo trae un extracto)
+                    $offerText = OfferText::text(ReedDetail::description($job['jobId'] ?? null) ?? ($job['jobDescription'] ?? ''));
                     $offer = JobOffer::create([
                         'title'        => $job['jobTitle'] ?? '',
                         'company'      => $job['employerName'] ?? '',
@@ -209,8 +214,9 @@ public function handle()
                         'external_id'  => $externalId,
                         'url'          => $job['jobUrl'] ?? null,
                         'search_query' => $methodologyName,
+                        'description'  => $offerText,
                         'published_at' => $publishedAt,
-                    ]);
+                    ] + OfferText::functions($offerText));
 
                     $offer->methodologies()
                         ->syncWithoutDetaching([$methodologyId]);

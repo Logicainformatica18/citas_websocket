@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 
 use App\Services\Matching\OfferEntityLinker;
 use App\Services\Matching\SearchTerms;
+use App\Support\OfferText;
 
 class AdzunaByCertificationsCommand extends Command
 {
@@ -231,6 +232,7 @@ class AdzunaByCertificationsCommand extends Command
                         if ($existing) {
 
                             OfferEntityLinker::for('certifications')->attachIfConfirmed($existing, $entityId, true, $job['description'] ?? null);
+                            OfferText::fill($existing, $job['description'] ?? '');
                         }
 
                         $totalDuplicate++;
@@ -289,6 +291,7 @@ class AdzunaByCertificationsCommand extends Command
                         }
                     }
 
+                    $offerText = OfferText::text($job['description'] ?? '');
                     $offer = JobOffer::create([
 
                         'title' =>
@@ -317,6 +320,9 @@ class AdzunaByCertificationsCommand extends Command
                                 $job['description'] ?? null
                             ),
 
+                        'description' =>
+                            $offerText,
+
                         'source' =>
                             'Adzuna',
 
@@ -336,7 +342,7 @@ class AdzunaByCertificationsCommand extends Command
 
                         'region' =>
                             RegionHelper::fromCountry($countryCode),
-                    ]);
+                    ] + OfferText::functions($offerText));
 
                     // ✅ attach certification
                     OfferEntityLinker::for('certifications')->attachIfConfirmed($offer, $entityId, true, $job['description'] ?? null);

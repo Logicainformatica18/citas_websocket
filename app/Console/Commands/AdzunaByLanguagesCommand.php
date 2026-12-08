@@ -16,6 +16,7 @@ use App\Services\ScraperRunService;
  use App\Services\SourceStatusService;
 
 use App\Services\Matching\OfferEntityLinker;
+use App\Support\OfferText;
 
 class AdzunaByLanguagesCommand extends Command
 {
@@ -171,6 +172,7 @@ $connectionOk = true; // ✅ clave
                             $existing->languages()->attach($language->id,$pivotData);
                         }
 
+                        OfferText::fill($existing, $job['description'] ?? '');
                         $totalDuplicates++;
                         continue;
                     }
@@ -201,6 +203,7 @@ $connectionOk = true; // ✅ clave
                         }
                     }
 
+                    $offerText = OfferText::text($job['description'] ?? '');
                     $offer = JobOffer::create([
                         'title'=>$job['title'] ?? 'N/A',
                         'company'=>$job['company']['display_name'] ?? null,
@@ -210,6 +213,7 @@ $connectionOk = true; // ✅ clave
                         'longitude'=>$lng,
                         'modality'=>$modality,
                         'requirements'=>OfferEntityLinker::plain($job['description'] ?? null),
+                        'description'=>$offerText,
                         'source'=>'Adzuna',
                         'external_id'=>$job['id'] ?? null,
                         'url'=>$job['redirect_url'] ?? null,
@@ -218,7 +222,7 @@ $connectionOk = true; // ✅ clave
                             ? Carbon::parse($job['created'])
                             : now(),
                         'region'=>RegionHelper::fromCountry($countryCode),
-                    ]);
+                    ] + OfferText::functions($offerText));
 
                     $offer->languages()->syncWithoutDetaching([
                         $language->id => [

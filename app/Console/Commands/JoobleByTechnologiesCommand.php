@@ -16,6 +16,7 @@ use App\Helpers\CountryNormalizer;
 use App\Services\ScraperRunService;
  use App\Services\SourceStatusService;
 use App\Services\Matching\OfferEntityLinker;
+use App\Support\OfferText;
 
 class JoobleByTechnologiesCommand extends Command
 {
@@ -139,6 +140,7 @@ public function handle()
 
                         if ($existing) {
                             OfferEntityLinker::for('technologies')->attach($existing, [$technologyId]);
+                            OfferText::fill($existing, $job['snippet'] ?? '');
                             $totalSkippedAll++;
                             continue;
                         }
@@ -180,6 +182,7 @@ public function handle()
 
                         $region = RegionHelper::fromCountry($countryFull);
 
+                        $offerText = OfferText::text($job['snippet'] ?? '');
                         $offer = JobOffer::create([
                             'title'             => $title,
                             'company'           => $company,
@@ -197,12 +200,13 @@ public function handle()
                             'certifications'    => $this->extractCertifications($desc),
                             'skills'            => $this->extractSkills($desc),
                             'requirements'      => OfferEntityLinker::plain($job['snippet'] ?? ''),
+                            'description'       => $offerText,
                             'external_id'       => $externalId,
                             'url'               => $urlJob,
                             'search_query'      => $technologyName,
                             'published_at'      => Carbon::parse($job['updated'] ?? now()),
                             'region'            => $region,
-                        ]);
+                        ] + OfferText::functions($offerText));
                         // Antes no se asociaba la tecnología al crear la oferta.
                         OfferEntityLinker::for('technologies')->attach($offer, [$technologyId]);
 

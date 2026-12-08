@@ -15,6 +15,8 @@ use App\Services\ScraperRunService;
  use App\Services\SourceStatusService;
  
 use App\Services\Matching\OfferEntityLinker;
+use App\Support\OfferText;
+use App\Support\ReedDetail;
 
 class ReedByTechnologiesCommand extends Command
 {
@@ -163,6 +165,7 @@ class ReedByTechnologiesCommand extends Command
 
                     if ($existing) {
                         OfferEntityLinker::for('technologies')->attach($existing, [$technologyId]);
+                        OfferText::fill($existing, $job['jobDescription'] ?? '');
                         $this->stats['skipped']++;
                         $totalSkippedAll++;
                         continue;
@@ -198,6 +201,8 @@ class ReedByTechnologiesCommand extends Command
 
                     $publishedAt = $this->parseReedDate($job['date'] ?? null);
 
+                    // Texto completo del detalle de reed (la búsqueda solo trae un extracto)
+                    $offerText = OfferText::text(ReedDetail::description($job['jobId'] ?? null) ?? ($job['jobDescription'] ?? ''));
                     $offer = JobOffer::create([
                         'title'        => $job['jobTitle'] ?? '',
                         'company'      => $job['employerName'] ?? '',
@@ -213,8 +218,9 @@ class ReedByTechnologiesCommand extends Command
                         'external_id'  => $externalId,
                         'url'          => $job['jobUrl'] ?? null,
                         'search_query' => $technologyName,
+                        'description'  => $offerText,
                         'published_at' => $publishedAt,
-                    ]);
+                    ] + OfferText::functions($offerText));
 
                     OfferEntityLinker::for('technologies')->attach($offer, [$technologyId]);
 

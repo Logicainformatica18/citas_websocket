@@ -16,6 +16,7 @@ use App\Models\MarketEntity;
 use App\Models\MarketEntityMetric;
  use App\Services\SourceStatusService;
 use App\Services\Matching\OfferEntityLinker;
+use App\Support\OfferText;
 
 class ArbeitnowByLanguagesCommand extends Command
 {
@@ -148,10 +149,12 @@ $startedAt = now();
 
                     if ($existing) {
                         $linker->attach($existing, array_keys($matched));
+                        OfferText::fill($existing, $description);
                         $skippedAll++;
                         continue;
                     }
 
+                    $offerText = OfferText::text($description);
                     $offer = JobOffer::create([
                         'title' => $title,
                         'company' => $company,
@@ -162,6 +165,7 @@ $startedAt = now();
                         'modality' => $modality,
                         'currency' => 'EUR',
                         'requirements' => OfferEntityLinker::plain($description),
+                        'description' => $offerText,
                         'source' => 'Arbeitnow',
                         'external_id' => $externalId,
                         'url' => $urlJob,
@@ -170,7 +174,7 @@ $startedAt = now();
                             ? Carbon::parse($job['created_at'])
                             : now(),
                         'region' => RegionHelper::fromCountry($country),
-                    ]);
+                    ] + OfferText::functions($offerText));
                     $linker->attach($offer, array_keys($matched));
                     $insertedAll++;
 

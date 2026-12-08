@@ -5,6 +5,7 @@ namespace App\Console\Commands\Scraping;
 use App\Helpers\ComputrabajoHelper;
 use App\Models\JobOffer;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Completa el detalle (descripción, requerimientos, funciones, educación, experiencia, conocimientos) de ofertas de
@@ -22,9 +23,13 @@ class ComputrabajoFillDetailsCommand extends Command
         {--until= : Solo ofertas publicadas hasta esta fecha (incluida)}
         {--limit=300 : Máximo de ofertas a descargar en esta corrida}
         {--include-no-ti : Incluir también las ofertas no TI (por defecto se omiten)}
-        {--dry-run : Descarga y muestra lo que llenaría, sin guardar}';
+        {--dry-run : Descarga y muestra lo que llenaría, sin guardar}
+        {--retry : Vuelve a pedir también las ofertas que en una corrida anterior no tenían detalle (retiradas)}';
 
     protected $description = 'Completa la descripción, requerimientos y funciones de ofertas de Computrabajo ya guardadas (sin pisar nada)';
+
+    /** Una oferta sin detalle (retirada, 404) no se vuelve a pedir durante estos días: la corrida es reanudable. */
+    private const SKIP_DAYS = 30;
 
     private const COLUMNS = ['description', 'requirements', 'education_level', 'experience_level', 'skills', 'functions', 'functions_headline', 'functions_origin'];
 
@@ -34,8 +39,7 @@ class ComputrabajoFillDetailsCommand extends Command
             ->where('source', 'Computrabajo')
             ->where(fn ($w) => $w->whereNull('description')->orWhere('description', ''))
             ->where('published_at', '>=', $this->option('since'))
-            ->orderByDesc('published_at')
-            ->limit(max(1, (int) $this->option('limit')));
+            ->orderByDesc('published_at');
         if ($this->option('until')) {
             $q->where('published_at', '<', date('Y-m-d', strtotime($this->option('until') . ' +1 day')));
         }
@@ -47,6 +51,15 @@ class ComputrabajoFillDetailsCommand extends Command
         }
 
         $offers = $q->get(array_merge(['id', 'url', 'title'], self::COLUMNS));
+        if (! $this->option('retry')) {
+            $skipped = $offers->count();
+            $offers = $offers->reject(fn ($o) => Cache::has(self::skipKey($o->id)))->values();
+            $skipped -= $offers->count();
+            if ($skipped > 0) {
+                $this->line("Se omiten {$skipped} ofertas sin detalle en una corrida anterior (--retry para pedirlas igual).");
+            }
+        }
+        $offers = $offers->take(max(1, (int) $this->option('limit')))->values();
         $this->info("Ofertas a revisar: {$offers->count()}" . ($this->option('dry-run') ? ' (en seco)' : ''));
 
         $stats = ['actualizadas' => 0, 'sin_detalle' => 0, 'con_funciones' => 0];
@@ -68,6 +81,9 @@ class ComputrabajoFillDetailsCommand extends Command
             }
             if ($changes === []) {
                 $stats['sin_detalle']++;
+                if (! $this->option('dry-run')) {
+                    Cache::put(self::skipKey($offer->id), $code, now()->addDays(self::SKIP_DAYS));
+                }
             } else {
                 $stats['actualizadas']++;
                 $stats['con_funciones'] += isset($changes['functions']) ? 1 : 0;
@@ -87,5 +103,10 @@ class ComputrabajoFillDetailsCommand extends Command
         ));
 
         return self::SUCCESS;
+    }
+
+    private static function skipKey(int $id): string
+    {
+        return "computrabajo:fill-details:sin-detalle:{$id}";
     }
 }

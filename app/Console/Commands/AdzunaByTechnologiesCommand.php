@@ -16,6 +16,7 @@ use App\Services\SourceStatusService;
 
 
 use App\Services\Matching\OfferEntityLinker;
+use App\Support\OfferText;
 
 class AdzunaByTechnologiesCommand extends Command
 {
@@ -173,6 +174,7 @@ $this->info("Resultados encontrados: ".count($results));
 
                     if ($existing) {
                         OfferEntityLinker::for('technologies')->attach($existing, [$techId]);
+                        OfferText::fill($existing, $job['description'] ?? '');
                         $totalDuplicates++;
                         $skippedAll++;
                         continue;
@@ -203,6 +205,7 @@ $this->info("Resultados encontrados: ".count($results));
 
                     $region = RegionHelper::fromCountry($countryCode);
 
+                    $offerText = OfferText::text($job['description'] ?? '');
                     $offer = JobOffer::create([
                         'title'        => $title,
                         'company'      => $company,
@@ -215,6 +218,7 @@ $this->info("Resultados encontrados: ".count($results));
                         'salary_max'   => $job['salary_max'] ?? null,
                         'currency'     => $job['salary_currency'] ?? 'USD',
                         'requirements' => OfferEntityLinker::plain($job['description'] ?? ''),
+                        'description'  => $offerText,
                         'source'       => 'Adzuna',
                         'external_id'  => $job['id'] ?? null,
                         'url'          => $urlJob,
@@ -223,7 +227,7 @@ $this->info("Resultados encontrados: ".count($results));
                             ? Carbon::parse($job['created'])
                             : now(),
                         'region'       => $region,
-                    ]);
+                    ] + OfferText::functions($offerText));
 
                     OfferEntityLinker::for('technologies')->attach($offer, [$techId]);
 

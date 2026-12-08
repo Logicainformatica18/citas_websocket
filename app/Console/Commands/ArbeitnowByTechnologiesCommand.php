@@ -15,6 +15,7 @@ use App\Services\ScraperRunService;
 use App\Services\SourceStatusService;
 
 use App\Services\Matching\OfferEntityLinker;
+use App\Support\OfferText;
 
 class ArbeitnowByTechnologiesCommand extends Command
 {
@@ -169,6 +170,7 @@ $startedAt = now();
 
                     if ($existingOffer) {
                         OfferEntityLinker::for('technologies')->attach($existingOffer, [$techId]);
+                        OfferText::fill($existingOffer, $job['description'] ?? '');
                         $totalSkippedAll++;
                         continue;
                     }
@@ -176,6 +178,7 @@ $startedAt = now();
                     $region = RegionHelper::fromCountry($country);
 
                     // 💾 Crear oferta
+                    $offerText = OfferText::text($job['description'] ?? '');
                     $offer = JobOffer::create([
                         'title' => $title,
                         'company' => $company,
@@ -185,6 +188,7 @@ $startedAt = now();
                         'longitude' => $lng,
                         'modality' => $modality,
                         'requirements' => OfferEntityLinker::plain($job['description'] ?? ''),
+                        'description' => $offerText,
                         'source' => 'Arbeitnow',
                         'external_id' => $externalId,
                         'url' => $urlJob,
@@ -200,7 +204,7 @@ $startedAt = now();
                         'created_at' => now(),
                         'updated_at' => now(),
                         'region' => $region,
-                    ]);
+                    ] + OfferText::functions($offerText));
 
                     OfferEntityLinker::for('technologies')->attach($offer, [$techId]);
 

@@ -19,6 +19,7 @@ use App\Services\ScraperRunService;
 
 
 use App\Services\Matching\OfferEntityLinker;
+use App\Support\OfferText;
 
 class JoobleByLanguagesCommand extends Command
 {
@@ -109,7 +110,8 @@ public function handle()
 
                         $externalId = $job['id'] ?? null;
 
-                        if ($externalId && JobOffer::where('external_id', $externalId)->exists()) {
+                        if ($externalId && ($existing = JobOffer::where('external_id', $externalId)->first())) {
+                            OfferText::fill($existing, $job['snippet'] ?? '');
                             $totalSkippedAll++;
                             continue;
                         }
@@ -143,6 +145,7 @@ public function handle()
                             continue;
                         }
 
+                        $offerText = OfferText::text($job['snippet'] ?? '');
                         $offer = JobOffer::create([
                             'title'        => $title,
                             'company'      => $company,
@@ -155,12 +158,13 @@ public function handle()
                             'salary_max'   => $this->extractMaxSalary($job['salary'] ?? ''),
                             'source'       => 'Jooble',
                             'requirements' => OfferEntityLinker::plain($job['snippet'] ?? ''),
+                            'description'  => $offerText,
                             'external_id'  => $externalId,
                             'url'          => $urlJob,
                             'search_query' => $languageName,
                             'published_at' => Carbon::parse($job['updated'] ?? now()),
                             'region'       => RegionHelper::fromCountry($countryFull),
-                        ]);
+                        ] + OfferText::functions($offerText));
 
                         OfferEntityLinker::for('languages')->attach($offer, [$languageId]);
 
