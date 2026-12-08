@@ -220,27 +220,9 @@ class RoleHistoryAssigner
             foreach (['in', 'cached', 'out'] as $k) {
                 $tokens[$k] += $res[$k];
             }
-            $rows = [];
-            foreach ($res['rows'] as $x) {
-                $i = $x['i'] ?? null;
-                if (! is_numeric($i) || ! isset($items[(int) $i])) {
-                    continue;
-                }
-                [$key, $title] = $items[(int) $i];
-                $number = (int) ($x['r'] ?? 0);
-                $level = in_array($x['n'] ?? null, self::LEVELS, true) ? $x['n'] : 'sin_dato';
-                $rows[] = [
-                    'title_key' => $key, 'title' => mb_substr($title, 0, 500), 'job_role_id' => $numbers[$number] ?? null,
-                    'level' => $level, 'confidence' => isset($x['c']) && is_numeric($x['c']) ? max(0, min(100, (int) $x['c'])) : null,
-                    'other_role' => ($numbers[$number] ?? null) === null && ! empty($x['o']) ? mb_substr((string) $x['o'], 0, 150) : null,
-                    'source' => 'ia', 'model' => $batch->model, 'batch_id' => $batch->id, 'assigned_at' => now(),
-                ];
-            }
+            $rows = $this->rowsFor($res['rows'], $items, $numbers, $batch->model, $batch->id);
             DB::transaction(function () use ($rows, $batch, $j, &$saved) {
-                if ($rows) {
-                    DB::table(RoleAssignments::TABLE)->upsert($rows, ['title_key'],
-                        ['title', 'job_role_id', 'level', 'confidence', 'other_role', 'source', 'model', 'batch_id', 'assigned_at']);
-                }
+                self::upsert($rows);
                 DB::table('job_role_batch_requests')->where('batch_id', $batch->id)->where('custom_id', $j['custom_id'])->update(['status' => 'aplicado']);
                 $saved += count($rows);
             });
@@ -253,6 +235,83 @@ class RoleHistoryAssigner
         ]);
 
         return ['guardados' => $saved, 'peticiones_con_error' => $errors, 'usd' => round($usd, 4)];
+    }
+
+    /**
+     * Títulos nuevos sin rol con llamadas directas (roles:classify, a diario en jobs:run-all). Mismo prompt y mismo
+     * guardado que el histórico (origen "ia", sin lote). Una petición fallida deja sus títulos pendientes.
+     *
+     * @param  array<string, string>  $titles  title_key => título (plan())
+     * @return array{titulos: int, guardados: int, peticiones: int, errores: int, in: int, cached: int, out: int, usd: float}
+     */
+    public function classifySync(array $titles): array
+    {
+        $prompt = RolePrompt::build();
+        $out = ['titulos' => count($titles), 'guardados' => 0, 'peticiones' => 0, 'errores' => 0, 'in' => 0, 'cached' => 0, 'out' => 0, 'usd' => 0.0];
+        foreach (array_chunk($titles, self::TITLES_PER_REQUEST, true) as $chunk) {
+            $items = [];
+            $lines = [];
+            foreach ($chunk as $key => $title) {
+                $lines[] = count($items) . '. ' . $title;
+                $items[] = [$key, $title];
+            }
+            $out['peticiones']++;
+            try {
+                $res = $this->ai()->chat(self::MODEL, $prompt['system'], implode("\n", $lines));
+            } catch (\Throwable $e) {
+                $out['errores']++;
+                continue;
+            }
+            foreach (['in', 'cached', 'out'] as $k) {
+                $out[$k] += $res[$k];
+            }
+            $rows = $this->rowsFor($res['rows'], $items, $prompt['numbers'], self::MODEL, null);
+            self::upsert($rows);
+            $out['guardados'] += count($rows);
+        }
+        $out['usd'] = round(Cost::usd(self::MODEL, $out['in'], $out['cached'], $out['out'], false), 4);
+
+        return $out;
+    }
+
+    /** Costo estimado con llamadas directas (sin el descuento de la Batch API). */
+    public function estimateSync(int $titles): array
+    {
+        $e = $this->estimate($titles);
+        $e['usd'] = round(Cost::usd(self::MODEL, $e['tokens_entrada'], 0, $e['tokens_salida'], false), 2);
+
+        return $e;
+    }
+
+    /** Filas de job_role_title_assignments a partir de la respuesta ({"i","r","n","c","o"} por título). */
+    private function rowsFor(array $resRows, array $items, array $numbers, string $model, ?int $batchId): array
+    {
+        $rows = [];
+        foreach ($resRows as $x) {
+            $i = $x['i'] ?? null;
+            if (! is_numeric($i) || ! isset($items[(int) $i])) {
+                continue;
+            }
+            [$key, $title] = $items[(int) $i];
+            $number = (int) ($x['r'] ?? 0);
+            $level = in_array($x['n'] ?? null, self::LEVELS, true) ? $x['n'] : 'sin_dato';
+            $rows[] = [
+                'title_key' => $key, 'title' => mb_substr($title, 0, 500), 'job_role_id' => $numbers[$number] ?? null,
+                'level' => $level, 'confidence' => isset($x['c']) && is_numeric($x['c']) ? max(0, min(100, (int) $x['c'])) : null,
+                'other_role' => ($numbers[$number] ?? null) === null && ! empty($x['o']) ? mb_substr((string) $x['o'], 0, 150) : null,
+                'source' => 'ia', 'model' => $model, 'batch_id' => $batchId, 'assigned_at' => now(),
+            ];
+        }
+
+        return $rows;
+    }
+
+    private static function upsert(array $rows): void
+    {
+        if ($rows) {
+            DB::table(RoleAssignments::TABLE)->upsert($rows, ['title_key'],
+                ['title', 'job_role_id', 'level', 'confidence', 'other_role', 'source', 'model', 'batch_id', 'assigned_at']);
+        }
     }
 
     private function ai(): OpenAiClient

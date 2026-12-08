@@ -250,6 +250,9 @@ class RunAllJobs extends Command
 // clasifica lo nuevo con llamadas directas. Después de las keywords y antes de los recálculos.
 'ai:classify-history --collect',
 'ai:classify',
+// Rol y nivel de los títulos TI nuevos sin rol (Hallazgos por rol, Requisitos y funciones): llamadas directas con
+// tope por corrida. Después de ai:classify (necesita saber qué es TI) y antes de los recálculos.
+'roles:classify',
 // Misma vacante de la misma empresa en varias regiones o fuentes ("- US Remote", "- EMEA Remote"): la marca
 // (duplicate_of_id) para que cuente una vez en los indicadores, sin borrar filas. Después de ai:classify (las no TI
 // no participan) y antes de los recálculos.

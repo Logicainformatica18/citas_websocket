@@ -23,6 +23,8 @@ class ClassifyCommand extends Command
     protected $signature = 'ai:classify
         {--kind=all : offers | trends | all}
         {--limit= : elementos por tipo (por defecto config ai_classification.sync_max_items)}
+        {--source=* : ofertas: solo estas fuentes (job_offers.source, p. ej. --source=Computrabajo --source=Lever)}
+        {--since= : ofertas: solo las creadas desde esta fecha (job_offers.created_at), p. ej. 2026-12-08}
         {--reclassify-version= : número de versión del prompt: lo clasificado por la IA con esa versión vuelve a pendiente (requiere --kind)}
         {--dry-run : solo cuenta y estima el costo, sin llamar a la IA ni cambiar nada}';
 
@@ -57,7 +59,7 @@ class ClassifyCommand extends Command
 
             foreach ($kinds as $kind) {
                 $version = Prompts::active($kind);
-                $scope = $kind === 'offers' ? OfferClassifier::scopeNew() : TrendClassifier::scopeNew();
+                $scope = $kind === 'offers' ? $this->offerScope(OfferClassifier::scopeNew()) : TrendClassifier::scopeNew();
                 $classifier = $kind === 'offers' ? $offers : $trends;
                 if ($n = $this->option('reclassify-version')) {
                     $reset = $classifier->resetVersion(Prompts::versionId($kind, (int) $n), $scope, $dry);
@@ -121,6 +123,23 @@ class ClassifyCommand extends Command
         }
 
         return $classifier->runSync($scope, $limit, $version, $run);
+    }
+
+    /** Acota lo nuevo por fuente y fecha de creación (--source, --since), para no procesar todo lo pendiente. */
+    private function offerScope(array $scope): array
+    {
+        [$sql, $bindings] = $scope;
+        $sources = array_values(array_filter((array) $this->option('source'), fn ($s) => trim((string) $s) !== ''));
+        if ($sources !== []) {
+            $sql .= ' AND jo.source IN (' . implode(',', array_fill(0, count($sources), '?')) . ')';
+            $bindings = array_merge($bindings, $sources);
+        }
+        if ($since = $this->option('since')) {
+            $sql .= ' AND jo.created_at >= ?';
+            $bindings[] = date('Y-m-d H:i:s', strtotime((string) $since));
+        }
+
+        return [$sql, $bindings];
     }
 
     private function kinds(): ?array
