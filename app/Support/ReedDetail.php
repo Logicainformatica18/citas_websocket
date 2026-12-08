@@ -45,7 +45,11 @@ final class ReedDetail
         }
 
         try {
-            $res = Http::withBasicAuth($key, '')->timeout(20)->retry(2, 2000, throw: false)->get(self::URL . $id);
+            // Reintenta solo ante límite de peticiones, error del servidor o conexión; un 404 (aviso retirado) no.
+            $res = Http::withBasicAuth($key, '')->timeout(20)
+                ->retry(2, 2000, fn ($e) => ! $e instanceof \Illuminate\Http\Client\RequestException
+                    || in_array($e->response->status(), [429, 500, 502, 503, 504], true), throw: false)
+                ->get(self::URL . $id);
             self::$lastStatus = $res->status();
             $html = $res->successful() ? ($res->json('jobDescription') ?? null) : null;
         } catch (Throwable) {
