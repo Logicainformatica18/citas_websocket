@@ -403,6 +403,9 @@ Route::post(
             ->name('dashboard.indicators.roles');
         Route::get('/indicators/roles/export', [\App\Http\Controllers\Dashboard\RoleFindingsController::class, 'export'])
             ->name('dashboard.indicators.roles.export');
+        // Requisitos y funciones (05_requisitos_funciones_propuesta.md): lo que piden las ofertas con texto completo
+        Route::get('/indicators/requirements', [\App\Http\Controllers\Dashboard\RequirementFindingsController::class, 'index'])
+            ->name('dashboard.indicators.requirements');
 Route::post(
     '/ranking-carreras/sync',
     [RankingCarrerasController::class, 'syncRoles']

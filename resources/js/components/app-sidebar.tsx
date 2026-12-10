@@ -160,6 +160,12 @@ export function AppSidebar() {
                         label="Hallazgos por rol"
                     />
 
+                    <MenuItem
+                        href="/dashboard/indicators/requirements"
+                        icon={<ListChecks className={colorMarket} />}
+                        label="Requisitos y funciones"
+                    />
+
                     {/* ===== TENDENCIAS ===== */}
                     <div className="pt-3 pb-1 text-[10px] uppercase tracking-wide text-gray-400 group-data-[collapsible=icon]:hidden">
                         Tendencias

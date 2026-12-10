@@ -647,3 +647,58 @@ Costo (gpt-4.1-mini, prompt v2.2; ≈ 3 750 caracteres de texto promedio por ofe
 
 La estimación subió frente a la de antes de la recolección (5 332 ofertas, 3,4 USD) por el texto nuevo y porque el
 prompt v2 es más largo.
+
+### 7.7 Histórico procesado (2026-12-09)
+
+`requirements:extract --submit` (Batch API, prompt v2.2): 5 lotes (uno de prueba con 10 ofertas y 4 de hasta
+400 peticiones), **7 568 ofertas, 7 568 guardadas, 0 peticiones con error, 3,71 USD reales** (estimado 4,86).
+81 marcadas por la IA como texto insuficiente (no cuentan en el indicador). Tardó unos 10 minutos.
+
+Precálculo `indicators:refresh-all --only=requisitos`: 6 semestres en 29,7 s (paso más largo 8 s, 2026-s2).
+
+| Semestre | Ofertas con texto | Roles con ≥ 30 |
+|---|---:|---:|
+| 2025-s2 | 837 | 9 de 64 |
+| 2026-s1 | 1 055 | 8 de 81 |
+| 2026-s2 | 5 621 (Perú 651, LatAm 458) | 52 de 93 (16 con ≥ 100) |
+
+Lo que se ve (2026-s2, todos los roles):
+
+- **Requisitos:** comunicación 65 %, trabajo en equipo 50 %, inglés 32 %, Python 28 %, SQL 13 %, AWS 12 %.
+- **Experiencia:** el 56 % no indica años.
+- **Formación:** universitario 33 %, técnico 10,5 %.
+
+En Perú (651 ofertas):
+
+- **Requisitos:** comunicación 28 %, inglés 19 %, SQL 14 %, Power BI 13 %, Python 12 %, Excel 11 %.
+- **Experiencia:** 0-1 años 35 %, 2-3 años 40 %.
+- **Formación:** técnico 55 %, universitario 42 %.
+
+Límites conocidos (antes del catálogo de I+D):
+
+- **Funciones** sin agrupar: casi cada frase es única (la primera llega a 1,7 %). El ranking de funciones solo sirve
+  después de la agrupación (`requirement_items`).
+- Variantes del mismo requisito por separado: "APIs REST" / "REST APIs", "Go" / "Golang".
+- **Variación** 2026-s2 frente a 2026-s1:
+  - 2026-s1 está dominado por Arbeitnow (avisos alemanes) y 2026-s2 tiene reed, Computrabajo y las fuentes nuevas;
+  - "Alemán −34 pp" es un cambio de fuentes, no del mercado;
+  - la variación se muestra con ≥ 50 ofertas en ambos semestres, pero conviene leerla con cuidado hasta que la mezcla
+    de fuentes se estabilice.
+
+Página: `/dashboard/indicators/requirements` (menú Roles y Competencias → "Requisitos y funciones").
+
+- **Filtros:** semestre, carrera ISIL, rol con búsqueda (con las ofertas con texto de cada rol) y ámbito.
+- **Barra de muestra** y avisos: insuficiente < 30, pequeña 30-99, catálogo provisional.
+- **Pestañas:**
+  - Requisitos: chips por tipo; barra obligatorio / deseable; variación en pp;
+  - Experiencia y formación;
+  - Funciones;
+  - Sin match ISIL, Matriz y Perfil por nivel: deshabilitadas.
+
+Pendiente: el panel de detalle con ejemplos, el Excel, el catálogo (agrupación y revisión de I+D) y la extracción
+diaria de lo nuevo (`requirements:extract --submit --origin=diario` en `jobs:run-all`).
+
+Corrección: el tope de 200 por rol y semestre ahora cuenta las ofertas ya extraídas (primero). Antes se aplicaba
+después de quitarlas y en producción, tras importar, habría vuelto a llenar 200 por rol.
+
+Exportado: `storage/app/requirements/extracciones_20261209_235501.jsonl.gz` (7 620 extracciones v2.2, 2,1 MB).
