@@ -25,8 +25,14 @@ final class TiTitles
     public static function usesStaging(): bool
     {
         if (self::$staging === null) {
-            self::$staging = ! DB::table('job_offers')->where('ti_status', 'ti')->exists()
-                && Schema::hasTable('ai_staging_title_results') && DB::table('ai_staging_title_results')->exists();
+            // Histórico sin aplicar = quedan pendientes hasta el corte del histórico. Antes se miraba si existía
+            // alguna oferta "ti": en la copia local, ai:classify de lo nuevo escribe "ti" y apagaba el staging de
+            // todo el histórico.
+            $maxId = \App\Services\AiClassification\AiSettings::historyMaxId('offers');
+            self::$staging = Schema::hasTable('ai_staging_title_results') && DB::table('ai_staging_title_results')->exists()
+                && ($maxId > 0
+                    ? DB::table('job_offers')->where('id', '<=', $maxId)->where('ti_status', 'pendiente')->exists()
+                    : ! DB::table('job_offers')->where('ti_status', 'ti')->exists());
             if (self::$staging) {
                 foreach (DB::table('ai_staging_title_results')->select('title_key', 'status')->cursor() as $r) {
                     self::$titles[$r->title_key] = $r->status;
