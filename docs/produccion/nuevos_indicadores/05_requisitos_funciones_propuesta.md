@@ -582,3 +582,68 @@ ingeniería 2. Idiomas 14: intermedio 7, sin_nivel 3, avanzado 2, B2 1, nativo 1
 
 Excel de revisión: `storage/app/requirements/muestra_requisitos_v2.2_52.xlsx`. Se regenera sin IA con
 `requirements:extract --excel-only`.
+
+### 7.5 Llevar las extracciones a producción (export/import)
+
+`roles:export-assignments` / `roles:import-assignments` cruzan por `title_key` (un dato del título, igual en
+todos los entornos). Las extracciones son **por oferta** y los ids difieren entre entornos, así que se agregaron:
+
+- `requirements:export-extractions [--prompt-version=v2.2] [--origin=historico] [--file=…]`: JSON por líneas
+  (gzip). Cada línea lleva:
+  - la clave de la oferta, `{source, external_id, url}`;
+  - el rol por slug;
+  - `text_hash`, el payload, el modelo y la versión del prompt.
+
+  Las frases no viajan: se reconstruyen del payload, igual que al extraer.
+- `requirements:import-extractions archivo [--dry-run] [--same-text]`: cruza primero por **url** (única en
+  `job_offers`, con índice; todas las filas la tienen) y, si no, por **fuente + external_id** (todas las fuentes
+  lo tienen salvo Computrabajo).
+  - Idempotente. Nunca reemplaza una extracción de versión igual o más nueva.
+  - Informa las ofertas que no existen en el entorno (por fuente) y las que tienen un texto distinto: por
+    ejemplo reed, que en producción solo tiene el extracto de la API.
+  - Por defecto las importa igual, porque es la misma vacante y la extracción salió del texto más completo. Con
+    `--same-text` solo importa las de texto idéntico.
+
+Probado en local: 148/148 por url; con las url alteradas, 85 por id externo, 1 inexistente y 1 texto distinto;
+la inserción real reproduce la extracción con sus 15 frases.
+
+Requisitos en producción: desplegar `observer` y correr las 3 migraciones `2026_12_09_00000{1,2,3}` con `--path`.
+
+### 7.6 Qué parte del histórico local existe en producción y costo
+
+La copia local llega hasta el id 762705 (2026-11-24). Todo lo creado después es de la recolección local del
+2026-12-08/09.
+
+Conjunto que procesaría el histórico: TI con rol, sin duplicados, texto ≥ 1 000, una por vacante, tope 200 por
+rol y semestre, Perú y LatAm completos. Son **7 616 ofertas**.
+
+| Grupo | Ofertas | De ellas 2026-s2 | Perú | ¿Existe en prod? |
+|---|---:|---:|---:|---|
+| A. Ya estaban en la copia, mismo texto (Arbeitnow, Remotive, GetOnBoard…) | 4 753 | 2 999 | 4 | Sí: cruzan por url |
+| D. Ya estaban en la copia, texto recuperado en local: reed | 1 130 | 1 130 | 0 | Sí. En prod solo tienen el extracto (< 1 000 car.) |
+| D. Ya estaban en la copia, texto recuperado en local: Computrabajo (fill-details) | 291 | 291 | 48 | Sí, pero sin el texto completo |
+| B. Nuevas en local: 7 fuentes (Bundesagentur, Lever, SmartRecruiters, Ashby…) | 843 | 676 | 0 | Solo si prod corre `jobs:import-source` |
+| C. Nuevas en local: búsqueda TI de Perú en Computrabajo | 599 | 599 | 599 | Solo si prod corre `computrabajo:search-ti` (o si su scraper vio la misma url) |
+
+Los grupos A y D (**6 174, el 81 %**) existen en producción con certeza. Los de D se importan aunque el texto de
+producción sea más corto.
+
+Los grupos B y C (**1 442, el 19 %**) solo existirán si producción corre el código de `observer` (import-source,
+search-ti), que no está en `master`. En ese caso, lo que siga publicado se cruzará por url o id externo. Las
+ofertas de ATS duran semanas: las de Bundesagentur con 50 por corrida, y las demás de 40 a 100.
+
+**Perú:** 599 de las 651 ofertas peruanas del conjunto vienen de la búsqueda nueva (C) y otras 48 de
+fill-details (D). Para que Perú llegue a producción hay que correr allí `computrabajo:search-ti` o importar
+también las ofertas, no solo las extracciones.
+
+Costo (gpt-4.1-mini, prompt v2.2; ≈ 3 750 caracteres de texto promedio por oferta):
+
+| Alcance | Ofertas | Batch API | Directo |
+|---|---:|---:|---:|
+| Todo el histórico (2025-s1 a 2026-s2) | 7 616 | **4,90 USD** | 9,80 USD |
+| Solo 2026-s2 | 5 695 | **3,66 USD** | 7,33 USD |
+| 2025-s1 a 2026-s1 | 1 921 | 1,23 USD | 2,47 USD |
+| Solo lo que existe en prod (A + D) | 6 174 | 4,03 USD | 8,05 USD |
+
+La estimación subió frente a la de antes de la recolección (5 332 ofertas, 3,4 USD) por el texto nuevo y porque el
+prompt v2 es más largo.

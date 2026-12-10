@@ -261,12 +261,13 @@ class RequirementExtractor
     /**
      * Guarda la extracción de una oferta (y sus frases). No hace nada si la oferta ya tiene extracción.
      *
-     * @param  array{text_hash: string, role_id: ?int, chars: int}  $meta
+     * @param  array{text_hash: string, role_id: ?int, chars: int, model?: string, prompt_version?: string}  $meta
      */
     public static function save(int $offerId, array $payload, array $meta, string $origin, ?int $batchId = null): bool
     {
         $old = DB::table('job_offer_extractions')->where('job_offer_id', $offerId)->first();
-        if ($old !== null && $old->prompt_version === self::VERSION) {
+        $version = $meta['prompt_version'] ?? self::VERSION;   // importación: la versión y el modelo del archivo
+        if ($old !== null && $old->prompt_version === $version) {
             return false;
         }
         $rows = [];
@@ -287,7 +288,7 @@ class RequirementExtractor
             $add('requisito', 'idioma', $l['idioma'], $l['obligatorio'], $l['nivel']);
         }
 
-        DB::transaction(function () use ($offerId, $payload, $meta, $origin, $batchId, $rows, $old) {
+        DB::transaction(function () use ($offerId, $payload, $meta, $origin, $batchId, $rows, $old, $version) {
             if ($old !== null) {
                 // Extracción de una versión anterior del prompt: se archiva (storage/app/requirements/reemplazadas.jsonl)
                 // y se reemplaza junto con sus frases.
@@ -312,8 +313,8 @@ class RequirementExtractor
                 'origin' => $origin,
                 'status' => 'staging',
                 'batch_id' => $batchId,
-                'model' => self::MODEL,
-                'prompt_version' => self::VERSION,
+                'model' => $meta['model'] ?? self::MODEL,
+                'prompt_version' => $version,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
