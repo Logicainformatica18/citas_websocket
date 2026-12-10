@@ -389,6 +389,151 @@ class RequirementExtractor
             'usd' => round(Cost::usd(self::MODEL, $in, 0, $out, $batch), 2)];
     }
 
+    /** Ofertas que van en un lote aún en curso (no se vuelven a enviar). */
+    public static function inFlight(): array
+    {
+        $ids = [];
+        $batches = DB::table('requirement_batches')->whereIn('status', ['preparando', 'enviado'])->pluck('id');
+        foreach (DB::table('requirement_batch_requests')->whereIn('batch_id', $batches)->pluck('items') as $json) {
+            foreach (json_decode($json, true) as $it) {
+                $ids[(int) $it[0]] = true;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Envía ofertas a la Batch API (−50 %), en lotes de $maxRequests peticiones de OFFERS_PER_REQUEST ofertas, como
+     * mucho $maxInFlight lotes en curso. Una oferta de una petición fallida o sin respuesta queda pendiente y vuelve a
+     * salir en el siguiente --submit.
+     *
+     * @param  list<array{id: int, title: string, text: string, role_id: ?int}>  $offers
+     */
+    public function submit(array $offers, string $origin, int $maxRequests, int $maxInFlight): array
+    {
+        $system = self::prompt();
+        $out = [];
+        foreach (array_chunk(array_chunk(array_values($offers), self::OFFERS_PER_REQUEST), max(1, $maxRequests)) as $group) {
+            if (DB::table('requirement_batches')->where('status', 'enviado')->count() >= $maxInFlight) {
+                $out[] = ['detenido' => "{$maxInFlight} lotes en curso; el resto se envía en el siguiente --submit"];
+                break;
+            }
+            $bid = DB::table('requirement_batches')->insertGetId([
+                'origin' => $origin, 'status' => 'preparando', 'requests' => count($group), 'items' => array_sum(array_map('count', $group)),
+                'model' => self::MODEL, 'prompt_version' => self::VERSION, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $dir = storage_path('app/requirements/batches');
+            @mkdir($dir, 0775, true);
+            $path = "{$dir}/{$bid}_input.jsonl";
+            $fh = fopen($path, 'w');
+            $rows = [];
+            foreach ($group as $n => $chunk) {
+                $custom = "q{$bid}-" . ($n + 1);
+                fwrite($fh, json_encode(['custom_id' => $custom, 'method' => 'POST', 'url' => '/v1/chat/completions',
+                    'body' => OpenAiClient::body(self::MODEL, $system, self::message($chunk))], JSON_UNESCAPED_UNICODE) . "\n");
+                $rows[] = ['batch_id' => $bid, 'custom_id' => $custom, 'items' => json_encode(array_map(fn ($o) => [(int) $o['id'],
+                    self::textHash($o['text']), $o['role_id'] ?? null, mb_strlen($o['text'])], $chunk))];
+            }
+            fclose($fh);
+            foreach (array_chunk($rows, 500) as $c) {
+                DB::table('requirement_batch_requests')->insert($c);
+            }
+            try {
+                $fileId = $this->ai()->uploadBatchFile($path);
+                $b = $this->ai()->createBatch($fileId, ['observatorio' => "requirement_batches.{$bid}"]);
+                DB::table('requirement_batches')->where('id', $bid)->update(['status' => 'enviado', 'provider_status' => $b['status'] ?? null,
+                    'provider_batch_id' => $b['id'] ?? null, 'input_file_id' => $fileId, 'submitted_at' => now(), 'updated_at' => now()]);
+                $out[] = ['lote' => $bid, 'peticiones' => count($group), 'ofertas' => array_sum(array_map('count', $group))];
+            } catch (Throwable $e) {
+                DB::table('requirement_batches')->where('id', $bid)->update(['status' => 'fallido', 'error' => mb_substr($e->getMessage(), 0, 2000), 'updated_at' => now()]);
+                $out[] = ['lote' => $bid, 'error' => $e->getMessage()];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Consulta los lotes enviados y guarda los terminados. */
+    public function collect(): array
+    {
+        $out = [];
+        foreach (DB::table('requirement_batches')->where('status', 'enviado')->orderBy('id')->get() as $row) {
+            $b = $this->ai()->batch($row->provider_batch_id);
+            $status = $b['status'] ?? 'desconocido';
+            DB::table('requirement_batches')->where('id', $row->id)->update(['provider_status' => $status, 'updated_at' => now()]);
+            if ($status === 'completed' && ! empty($b['output_file_id'])) {
+                $path = storage_path("app/requirements/batches/{$row->id}_output.jsonl");
+                $this->ai()->download($b['output_file_id'], $path);
+                $out[$row->id] = $this->applyOutput($row, $path);
+            } elseif (in_array($status, ['completed', 'failed', 'expired', 'cancelled'], true)) {
+                $final = ['completed' => 'fallido', 'failed' => 'fallido', 'expired' => 'expirado', 'cancelled' => 'cancelado'][$status];
+                DB::table('requirement_batches')->where('id', $row->id)->update(['status' => $final,
+                    'error' => mb_substr(json_encode($b['errors'] ?? null, JSON_UNESCAPED_UNICODE), 0, 2000), 'updated_at' => now()]);
+                $out[$row->id] = $final;
+            } else {
+                $out[$row->id] = $status . ' ' . json_encode($b['request_counts'] ?? []);
+            }
+        }
+
+        return $out;
+    }
+
+    /** Guarda las respuestas de un lote. Idempotente (save() no repite una extracción de la misma versión). */
+    public function applyOutput(object $batch, string $path): array
+    {
+        $requests = DB::table('requirement_batch_requests')->where('batch_id', $batch->id)->pluck('items', 'custom_id')
+            ->map(fn ($j) => json_decode($j, true))->all();
+        $tokens = ['in' => 0, 'cached' => 0, 'out' => 0];
+        $s = ['guardadas' => 0, 'sin_respuesta' => 0, 'peticiones_con_error' => 0];
+        $fh = fopen($path, 'r');
+        while (($line = fgets($fh)) !== false) {
+            $j = json_decode($line, true);
+            $items = $requests[$j['custom_id'] ?? ''] ?? null;
+            if ($items === null) {
+                continue;
+            }
+            if ((int) data_get($j, 'response.status_code') !== 200) {
+                $s['peticiones_con_error']++;
+                $s['sin_respuesta'] += count($items);
+                DB::table('requirement_batch_requests')->where('batch_id', $batch->id)->where('custom_id', $j['custom_id'])->update(['status' => 'error']);
+                continue;
+            }
+            try {
+                $res = OpenAiClient::parseCompletion(data_get($j, 'response.body', []));
+            } catch (Throwable) {
+                $s['peticiones_con_error']++;
+                $s['sin_respuesta'] += count($items);
+                DB::table('requirement_batch_requests')->where('batch_id', $batch->id)->where('custom_id', $j['custom_id'])->update(['status' => 'error']);
+                continue;
+            }
+            foreach (['in', 'cached', 'out'] as $k) {
+                $tokens[$k] += $res[$k];
+            }
+            $answered = [];
+            foreach ($res['rows'] as $x) {
+                $i = $x['i'] ?? null;
+                if (! is_numeric($i) || ! isset($items[(int) $i]) || isset($answered[(int) $i])) {
+                    continue;
+                }
+                $answered[(int) $i] = true;
+                [$offerId, $hash, $roleId, $chars] = $items[(int) $i];
+                $s['guardadas'] += self::save((int) $offerId, self::normalize($x), ['text_hash' => $hash, 'role_id' => $roleId, 'chars' => $chars,
+                    'model' => $batch->model, 'prompt_version' => $batch->prompt_version], $batch->origin, (int) $batch->id) ? 1 : 0;
+            }
+            $s['sin_respuesta'] += count($items) - count($answered);
+            DB::table('requirement_batch_requests')->where('batch_id', $batch->id)->where('custom_id', $j['custom_id'])->update(['status' => 'aplicado']);
+        }
+        fclose($fh);
+        $usd = Cost::usd($batch->model, $tokens['in'], $tokens['cached'], $tokens['out'], true);
+        DB::table('requirement_batches')->where('id', $batch->id)->update([
+            'status' => 'completado', 'applied' => $s['guardadas'], 'tokens_in' => $tokens['in'], 'tokens_cached' => $tokens['cached'],
+            'tokens_out' => $tokens['out'], 'cost_usd' => $usd, 'completed_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $s + ['usd' => round($usd, 4)];
+    }
+
     private function ai(): OpenAiClient
     {
         return $this->ai ??= app(OpenAiClient::class);

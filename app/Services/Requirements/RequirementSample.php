@@ -103,26 +103,29 @@ class RequirementSample
      *
      * @return list<array> las seleccionadas
      */
-    public static function cap(array $candidates, int $cap = self::CAP, int $seed = 20261208): array
+    public static function cap(array $candidates, int $cap = self::CAP, int $seed = 20261208, array $done = []): array
     {
+        // $done (job_offer_id => true): ya extraídas. Cuentan para el tope y van primero (en la vacante y en el grupo), así
+        // el tope no se vuelve a llenar con ofertas nuevas al importar extracciones de otro entorno o al día siguiente.
         $byGroup = [];
         foreach ($candidates as $c) {
             $g = $c['role_id'] . '|' . $c['sem'];
             $rank = ['pe' => 0, 'latam' => 1, 'resto' => 2][$c['scope']];
+            $prio = isset($done[$c['id']]) ? 0 : 1;
             $v = $c['vacancy'];
-            if (! isset($byGroup[$g][$v]) || $byGroup[$g][$v]['_rank'] > $rank) {
-                $byGroup[$g][$v] = $c + ['_rank' => $rank, '_rnd' => crc32($seed . '|' . $c['id'])];
+            if (! isset($byGroup[$g][$v]) || [$byGroup[$g][$v]['_prio'], $byGroup[$g][$v]['_rank']] > [$prio, $rank]) {
+                $byGroup[$g][$v] = $c + ['_rank' => $rank, '_prio' => $prio, '_rnd' => crc32($seed . '|' . $c['id'])];
             }
         }
         $out = [];
         foreach ($byGroup as $list) {
-            usort($list, fn ($a, $b) => [$a['_rank'], $a['_rnd']] <=> [$b['_rank'], $b['_rnd']]);
+            usort($list, fn ($a, $b) => [$a['_rank'], $a['_prio'], $a['_rnd']] <=> [$b['_rank'], $b['_prio'], $b['_rnd']]);
             $rest = 0;
             foreach ($list as $c) {
                 if ($c['_rank'] === 2 && $rest++ >= $cap) {
                     continue;
                 }
-                unset($c['_rank'], $c['_rnd']);
+                unset($c['_rank'], $c['_prio'], $c['_rnd']);
                 $out[] = $c;
             }
         }

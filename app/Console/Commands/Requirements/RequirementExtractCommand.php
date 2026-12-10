@@ -20,7 +20,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  *   --sample=50 --direct   validación: muestra estratificada por idioma (≥ 12 roles), llamadas directas, guarda en
  *                          staging (origen "muestra") y genera el Excel de revisión. ≈ 0,10 USD.
  *
- * El histórico por la Batch API (--submit / --collect) se habilita después de aprobar la validación.
+ *   --submit               histórico por la Batch API (−50 %): lo que falte, en lotes de --max-requests peticiones.
+ *   --collect / --status   recoge los lotes terminados / muestra su estado.
  */
 class RequirementExtractCommand extends Command
 {
@@ -33,6 +34,13 @@ class RequirementExtractCommand extends Command
         {--excel-only : vuelve a escribir el Excel de revisión de las muestras de la versión vigente, sin IA}
         {--min-pe=20: validación: ofertas de Perú como mínimo}
         {--max-de=5 : validación: ofertas en alemán como máximo}
+        {--submit : histórico por la Batch API (lo que falte)}
+        {--collect : recoge los lotes terminados}
+        {--status : estado de los lotes}
+        {--origin=historico : historico o diario (con --submit)}
+        {--max-offers= : con --submit, como mucho estas ofertas}
+        {--max-requests=400 : peticiones (de 5 ofertas) por lote}
+        {--max-in-flight=4 : lotes en curso a la vez}
         {--include= : validación: ids de oferta que deben entrar (separados por coma), aunque ya estuvieran en una muestra anterior}';
 
     protected $description = 'Requisitos y funciones: extracción con IA de las ofertas con texto completo (validación y estimación)';
@@ -50,11 +58,19 @@ class RequirementExtractCommand extends Command
             return self::FAILURE;
         }
         ini_set('memory_limit', '2048M');
+        if ($this->option('collect') || $this->option('status')) {
+            return $this->batches($extractor, (bool) $this->option('collect'));
+        }
         $semesters = $this->semesters((string) $this->option('since'));
 
         $this->line('Buscando ofertas TI con rol y texto completo (' . implode(', ', array_map(fn ($s) => "{$s[0]}-{$s[1]}", $semesters)) . ')…');
-        $candidates = RequirementSample::candidates($semesters);
-        $selected = RequirementSample::cap($candidates, max(1, (int) $this->option('cap')));
+        // Las ya extraídas (versión vigente) cuentan para el tope por rol y semestre; después se quitan de lo que se envía
+        $done = DB::table('job_offer_extractions')->where('prompt_version', RequirementExtractor::VERSION)->pluck('job_offer_id')->flip()->all();
+        $all = RequirementSample::candidates($semesters, false);
+        $capped = RequirementSample::cap($all, max(1, (int) $this->option('cap')), 20261208, $done);
+        $candidates = array_values(array_filter($all, fn ($c) => ! isset($done[$c['id']])));
+        $selected = array_values(array_filter($capped, fn ($c) => ! isset($done[$c['id']])));
+        $this->line(sprintf('Ya extraídas dentro del tope: %d · pendientes: %d', count($capped) - count($selected), count($selected)));
 
         if ($this->option('dry-run')) {
             $this->report($candidates, $selected);
@@ -79,9 +95,68 @@ class RequirementExtractCommand extends Command
             return $this->sample($extractor, $selected, $n);
         }
 
-        $this->error('Indica --dry-run o --sample=50 --direct (el histórico por lotes se habilita tras aprobar la validación).');
+        if ($this->option('submit')) {
+            if (! AiSettings::enabled()) {
+                $this->warn('Interruptor de emergencia: IA apagada; no se envía nada.');
+
+                return self::FAILURE;
+            }
+
+            return $this->submit($extractor, $selected);
+        }
+
+        $this->error('Indica --dry-run, --sample=50 --direct, --submit, --collect o --status.');
 
         return self::FAILURE;
+    }
+
+    /** Histórico por la Batch API: lo que falta (sin extracción de la versión vigente y fuera de los lotes en curso). */
+    private function submit(RequirementExtractor $extractor, array $selected): int
+    {
+        $busy = RequirementExtractor::inFlight();
+        $selected = array_values(array_filter($selected, fn ($c) => ! isset($busy[$c['id']])));
+        if ($max = (int) $this->option('max-offers')) {
+            $selected = array_slice($selected, 0, $max);
+        }
+        if (! $selected) {
+            $this->info('No queda nada por enviar.');
+
+            return self::SUCCESS;
+        }
+        $offers = [];
+        foreach (array_chunk($selected, 2000) as $part) {
+            $raw = DB::table('job_offers')->whereIn('id', array_column($part, 'id'))->get(['id', 'title', 'description', 'requirements', 'functions'])->keyBy('id');
+            foreach ($part as $c) {
+                $o = $raw[$c['id']];
+                $offers[] = ['id' => $c['id'], 'title' => $o->title, 'role_id' => $c['role_id'],
+                    'text' => RequirementExtractor::inputText($o->description, $o->requirements, $o->functions)];
+            }
+        }
+        $e = RequirementExtractor::estimate(count($offers), array_sum(array_map(fn ($o) => mb_strlen($o['text']), $offers)), true);
+        $this->line("Se envían {$e['ofertas']} ofertas en {$e['peticiones']} peticiones · costo estimado (Batch API): {$e['usd']} USD");
+        $origin = $this->option('origin') === 'diario' ? 'diario' : 'historico';
+        foreach ($extractor->submit($offers, $origin, (int) $this->option('max-requests'), (int) $this->option('max-in-flight')) as $r) {
+            $this->line(json_encode($r, JSON_UNESCAPED_UNICODE));
+        }
+        $this->info('Recoger con: php artisan requirements:extract --collect');
+
+        return self::SUCCESS;
+    }
+
+    /** Estado de los lotes (y con --collect, guarda los terminados). */
+    private function batches(RequirementExtractor $extractor, bool $collect): int
+    {
+        if ($collect) {
+            foreach ($extractor->collect() as $id => $r) {
+                $this->line("lote {$id}: " . (is_array($r) ? json_encode($r, JSON_UNESCAPED_UNICODE) : $r));
+            }
+        }
+        $rows = DB::table('requirement_batches')->orderBy('id')->get(['id', 'origin', 'status', 'provider_status', 'requests', 'items', 'applied', 'cost_usd', 'submitted_at', 'completed_at']);
+        $this->table(['Lote', 'Origen', 'Estado', 'OpenAI', 'Peticiones', 'Ofertas', 'Guardadas', 'USD', 'Enviado', 'Terminado'],
+            $rows->map(fn ($r) => (array) $r)->all());
+        $this->line('Total: ' . json_encode(['ofertas' => $rows->sum('items'), 'guardadas' => $rows->sum('applied'), 'usd' => round($rows->sum('cost_usd'), 4)]));
+
+        return self::SUCCESS;
     }
 
     /** @return list<array{0: int, 1: string}> */
