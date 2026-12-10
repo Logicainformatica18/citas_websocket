@@ -1,5 +1,101 @@
 # Requisitos y funciones: análisis y propuesta (fase 1, 2026-12-08)
 
+## ESTADO ACTUAL Y PENDIENTES (2026-12-10): leer primero para continuar
+
+Rama `observer`, todo con push. El detalle de cada paso está en §7. El análisis y la propuesta original (§1-6) se
+mantienen como referencia: §5.2 lista los nombres de comando propuestos y los reales son los de abajo.
+
+### Hecho (en local, base `observatorio_2`)
+
+| Qué | Dónde | Resultado |
+|---|---|---|
+| Recolección de texto sin IA | `jobs:import-source`, `computrabajo:fill-details`, `computrabajo:search-ti`, `offers:backfill-text reed\|arbeitnow`, `OfferText` en los scrapers | 2026-s2: ofertas con texto completo 3 985 → 8 013; Perú > 300 car. 7 → 752 (§7.1-7.2) |
+| Clasificación de lo nuevo | `ai:classify --source --since`, `roles:classify` (diario en `jobs:run-all`) | 0,27 + 0,055 USD |
+| Fix | `TiTitles` usaba el staging solo si no había ninguna oferta "ti" | Commit cd79488 |
+| Tablas | 3 migraciones `2026_12_09_00000{1,2,3}` (solo CREATE TABLE) | Corridas en local |
+| Prompt | `database/data/ai_prompts/requisitos_v2.txt` + `RequirementExtractor::normalize()/refine()`; versión **v2.2** | 2 validaciones de 50 (§7.3-7.4), aprobada la segunda |
+| Histórico | `requirements:extract --submit / --collect / --status` (Batch API) | **7 568 ofertas, 0 errores, 3,71 USD** (§7.7) |
+| Precálculo | `RequirementFacts` → `requirement_indicator_period`; paso `requisitos` de `indicators:refresh-all` | 6 semestres en 30 s |
+| Página | `/dashboard/indicators/requirements` (`RequirementFindingsController`, `pages/DashboardRequirements/Index.tsx`, menú) | Filtros, barra de muestra, avisos y 3 pestañas |
+| Export / import entre entornos | `requirements:export-extractions` / `requirements:import-extractions` (cruce por url y fuente + external_id) | Probado en local (§7.5) |
+| Fix del tope | `RequirementSample::cap()`: lo ya extraído cuenta primero para el tope de 200 | Evita re-extraer en prod |
+
+**Costo total de IA del indicador hasta hoy:** ≈ 4,2 USD:
+
+- validaciones: 0,047 + 0,092;
+- histórico: 3,71;
+- clasificación de lo nuevo: 0,32.
+
+### Archivo para producción (no está en git)
+
+`storage/app/requirements/extracciones_20261209_235501.jsonl.gz` (7 620 extracciones v2.2, 2,1 MB) está **solo en
+la PC donde se generó**, porque `storage/` no se versiona. Para seguir desde otra PC hay dos caminos:
+
+- copiar el archivo a mano;
+- regenerarlo con `php artisan requirements:export-extractions --prompt-version=v2.2`, en una PC que tenga la base
+  local con las extracciones.
+
+La base `observatorio_2` de otra PC **no tiene** la recolección ni las extracciones: no correr ahí `--submit`
+(volvería a gastar ≈ 4 USD).
+
+### Pendientes
+
+1. **Despliegue en producción (GLPI)**, en este orden:
+   1. `git pull`;
+   2. las 3 migraciones con `--path`;
+   3. `npm run build` y `queue:restart`;
+   4. `computrabajo:search-ti --country=pe` con nohup y log; después `ai:classify --since`, `roles:classify` y
+      `job-offers:mark-duplicates`;
+   5. `requirements:import-extractions archivo --dry-run` y luego sin `--dry-run`;
+   6. `requirements:extract --dry-run`, `--submit` y `--collect` (lo que falte en prod: ≈ 0,5-1 USD);
+   7. `indicators:refresh-all`.
+
+   Sin `config:cache`, `route:cache` ni `optimize`. Opcional:
+   - `jobs:import-source {fuente} --refresh --limit=1000` antes del import, para que crucen las 843 de las fuentes
+     nuevas;
+   - `offers:backfill-text reed`, para traer el texto completo de reed.
+2. **Extracción diaria de lo nuevo** en `jobs:run-all` (después de `mark-duplicates` y antes de
+   `indicators:refresh-all`):
+   - `requirements:extract --collect` del lote anterior;
+   - `requirements:extract --submit --origin=diario --max-offers=…`.
+
+   Falta agregarlo y medir el costo (≈ 1-4 USD/mes). Sin esto, en prod las ofertas nuevas no se extraen.
+3. **Catálogo** (`requirement_items` / `requirement_item_aliases`). Una pasada de IA agrupa las frases en
+   elementos canónicos:
+   - requisitos globales;
+   - funciones por familia de roles.
+
+   Después, I+D lo revisa en Excel (exportar e importar, como el catálogo de roles). Hasta entonces:
+   - el ranking de **funciones** no sirve, porque cada frase es casi única;
+   - aparecen duplicados como "APIs REST" / "REST APIs" o "Go" / "Golang".
+4. **Panel de detalle** (`?item=`):
+   - nombre y variantes (alias);
+   - obligatorio y deseable;
+   - ámbito y portal;
+   - ejemplos de ofertas con la frase resaltada, en páginas de 25.
+5. **Excel del indicador**: `/dashboard/indicators/requirements/export`, con hojas de requisitos, funciones,
+   experiencia / formación / idiomas y muestra.
+6. **Variación entre semestres:** hoy refleja el cambio de fuentes (2026-s1 era casi todo Arbeitnow, por eso
+   "Alemán −34 pp"). Decidir si se muestra solo cuando la mezcla de fuentes sea comparable o con un aviso.
+7. **Pendientes menores:**
+   - revisar la página en el navegador (escritorio y celular);
+   - responsive del rol en hoja inferior;
+   - pestañas "Sin match ISIL", "Matriz de oportunidad" y "Perfil por nivel" (dependen del vínculo con las
+     competencias, `requirement_item_competency`);
+   - duplicados de la misma fuente (decisión pendiente con I+D);
+   - país mal guardado en Arbeitnow ("El Salvador" o "Latinoamérica" en avisos alemanes o remotos).
+
+### Comandos útiles
+
+```bash
+php artisan requirements:extract --dry-run            # cuánto falta y costo (Batch API)
+php artisan requirements:extract --status             # lotes
+php artisan requirements:extract --excel-only         # Excel de revisión de la muestra vigente (sin IA)
+php artisan indicators:refresh-all --only=requisitos  # precálculo
+```
+
+---
+
 Solo análisis. No se cambió código de la app, no se escribió en la base y no se llamó a ninguna IA ni sitio externo.
 
 - **Base consultada:** `observatorio_2` (MySQL local, la del `.env`), solo lectura. Último dato: `published_at`
