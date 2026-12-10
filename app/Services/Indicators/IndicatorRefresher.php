@@ -8,6 +8,7 @@ use App\Services\Indicators\Facts\CityDemandFacts;
 use App\Services\Indicators\Facts\CompanyFacts;
 use App\Services\Indicators\Facts\GeoFacts;
 use App\Services\Indicators\Facts\ModalityFacts;
+use App\Services\Indicators\Facts\RequirementFacts;
 use App\Services\Indicators\Facts\RoleFacts;
 use App\Services\Indicators\Facts\SeniorityFacts;
 
@@ -28,6 +29,7 @@ final class IndicatorRefresher
         'modality' => 'por semestre',
         'careers_ranking' => 'Ranking de carreras: por semestre',
         'roles' => 'Hallazgos por rol: por semestre (rol y nivel por título, job_role_title_assignments)',
+        'requisitos' => 'Requisitos y funciones: por semestre (extracciones con IA de las ofertas con texto completo)',
         'city_demand' => 'Demanda por ciudad: por año',
         'curricular' => 'PE y CCTC: demanda del año en curso en 4 partes + suma, y entidades con ofertas por fuente',
         'pe' => 'pe:recalculate por carrera activa (año en curso)',
@@ -126,6 +128,7 @@ final class IndicatorRefresher
             'modality' => ModalityFacts::refresh($year, $period),
             'careers_ranking' => CareerRankingFacts::refresh($year, $period),
             'roles' => RoleFacts::refresh($year, $period),
+            'requisitos' => RequirementFacts::refresh($year, $period),
             'city_demand' => CityDemandFacts::refresh($year),
             'curricular_part' => CurricularDemand::warmPart($year, $period),
             'curricular_finish' => CurricularDemand::finish($year),
