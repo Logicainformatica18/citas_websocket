@@ -546,3 +546,39 @@ Lo que se ve en una primera lectura (para revisar en el Excel):
 
 El histórico (≈ 5 300-6 500 ofertas con texto completo, ≈ 3,5-4 USD por la Batch API) **no se procesa** hasta tu
 revisión.
+
+### 7.4 Segunda validación (prompt v2, 2026-12-09)
+
+Ajustes pedidos tras la primera validación:
+
+1. Tareas listadas como "conocimientos" van solo en funciones.
+2. Conductas en habilidades blandas o funciones, nunca en requisitos "otro".
+3. Tipo de requisito: tecnología/herramienta, conocimiento técnico, certificación, dominio (sector), otro;
+   se mantiene obligatorio/deseable.
+4. Formación normalizada: nivel (técnico, universitario, posgrado) y área (sistemas, computación, ingeniería,
+   afines, no_indica).
+5. Idiomas con nivel o "sin_nivel".
+
+Implementación: `database/data/ai_prompts/requisitos_v2.txt` (con un ejemplo concreto de salida) y
+`RequirementExtractor::normalize()` + `refine()` (limpieza determinista: conducta en "q" → blandas; requisito que
+repite una función o un conocimiento con forma de tarea cuyas palabras están en una función → se quita; idioma en
+"q" → idiomas; formación en "q" → se quita). Versión del prompt `v2.2`; las extracciones de versiones anteriores se
+archivan en `storage/app/requirements/reemplazadas.jsonl` antes de reemplazarse.
+
+Recorrido:
+
+- v2: la IA copió la plantilla (`"t":"requisito"`) y dejó los requisitos sin nombre (49 de 50 ofertas). Se
+  corrigió el prompt.
+- v2.1: 50 ofertas nuevas (20 Perú, 15 LatAm, 15 resto; 5 en alemán) más los casos 1 y 2 de la primera validación.
+- v2.2: `refine()` aplicado a esas 52 sin IA.
+
+Costo de esta segunda validación: 0,0463 (v2 fallida) + 0,0443 + 0,0017 = **0,0923 USD**.
+
+Resultado v2.2 (52 ofertas): 7,6 funciones, 8,0 requisitos (60 deseables en total), 2,7 blandas por oferta.
+Requisitos por tipo: tecnología 268, conocimiento 134, otro 9 (licencias, disponibilidad para viajar,
+residencia, clearance), dominio 3, certificación 0. Formación en 36: universitario 20 y técnico 16 (con
+"técnico o universitario" se toma el mínimo); área afines 22, sistemas 5, no_indica 4, computación 3,
+ingeniería 2. Idiomas 14: intermedio 7, sin_nivel 3, avanzado 2, B2 1, nativo 1.
+
+Excel de revisión: `storage/app/requirements/muestra_requisitos_v2.2_52.xlsx`. Se regenera sin IA con
+`requirements:extract --excel-only`.

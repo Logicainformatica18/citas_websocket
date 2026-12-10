@@ -20,8 +20,8 @@ use Throwable;
 class RequirementExtractor
 {
     public const MODEL = 'gpt-4.1-mini';
-    public const PROMPT_FILE = 'database/data/ai_prompts/requisitos_v1.txt';
-    public const VERSION = 'v1';
+    public const PROMPT_FILE = 'database/data/ai_prompts/requisitos_v2.txt';
+    public const VERSION = 'v2.2';
     public const OFFERS_PER_REQUEST = 5;
     public const MAX_CHARS = 6000;
 
@@ -29,9 +29,14 @@ class RequirementExtractor
     public const FULL_MIN = 1000;
 
     private const LANGS = ['es', 'en', 'de', 'fr', 'pt', 'it', 'otro'];
-    private const Q_TYPES = ['tecnico', 'certificacion', 'otro'];
-    private const EDUCATION = ['secundaria', 'tecnico', 'universitario_en_curso', 'universitario_completo', 'maestria', 'doctorado'];
-    private const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'basico', 'intermedio', 'avanzado', 'nativo'];
+    /** Tipos de requisito (v2). Los de v1 se traducen: tecnico → tecnologia. */
+    public const Q_TYPES = ['tecnologia', 'conocimiento', 'certificacion', 'dominio', 'otro'];
+    public const EDUCATION = ['tecnico', 'universitario', 'posgrado'];
+    public const EDUCATION_AREAS = ['sistemas', 'computacion', 'ingenieria', 'afines', 'no_indica'];
+    private const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'basico', 'intermedio', 'avanzado', 'nativo', 'sin_nivel'];
+
+    /** Conductas que nunca son requisito: si la IA las deja en "q", pasan a habilidades blandas. */
+    private const BEHAVIOUR = '/^(mentor\w*|liderazgo|l[ií]der\w*|comunicaci\w+|trabajo en equipo|colaboraci\w+|autonom\w+|proactiv\w+|negociaci\w+|empat\w+|adaptabilidad|resoluci\w+ de problemas|pensamiento cr\w+|orientaci\w+ al cliente|responsabilidad|gesti\w+ del tiempo)\b/iu';
 
     public function __construct(private ?OpenAiClient $ai = null) {}
 
@@ -127,11 +132,27 @@ class RequirementExtractor
         }
 
         $requirements = [];
+        $behaviour = [];
+        // Marcadores que la IA a veces copia de la plantilla en lugar del nombre real
+        $placeholder = fn ($t) => in_array(mb_strtolower((string) $t), ['requisito', 'tecnico', 'tecnologia', 'conocimiento', 'certificacion', 'dominio', 'otro',
+            'universitario', 'posgrado', 'idioma', 'habilidad blanda'], true);
         foreach (array_slice((array) ($x['q'] ?? []), 0, 15) as $q) {
-            if (! is_array($q) || ! ($t = $str($q['t'] ?? null, 150))) {
+            if (! is_array($q)) {
                 continue;
             }
-            $k = in_array($q['k'] ?? null, self::Q_TYPES, true) ? $q['k'] : 'tecnico';
+            $t = $q['t'] ?? null;
+            if ($t === null || $placeholder($t)) {
+                $t = $q['n'] ?? $q['name'] ?? $q['nombre'] ?? null;
+            }
+            if (! ($t = $str(is_string($t) ? $t : null, 150)) || $placeholder($t)) {
+                continue;
+            }
+            $k = $q['k'] ?? null;
+            $k = $k === 'tecnico' ? 'tecnologia' : (in_array($k, self::Q_TYPES, true) ? $k : 'tecnologia');
+            if (preg_match(self::BEHAVIOUR, $t)) {
+                $behaviour[] = ['texto' => $t, 'obligatorio' => $req($q['o'] ?? 1)];
+                continue;
+            }
             $requirements[] = ['texto' => $t, 'tipo' => $k, 'obligatorio' => $req($q['o'] ?? 1)];
         }
 
@@ -146,8 +167,11 @@ class RequirementExtractor
         }
 
         $edu = null;
-        if (is_array($x['e'] ?? null) && in_array($x['e']['n'] ?? null, self::EDUCATION, true)) {
-            $edu = ['nivel' => $x['e']['n'], 'area' => $str($x['e']['a'] ?? null, 150), 'obligatorio' => $req($x['e']['o'] ?? 1)];
+        $level = is_array($x['e'] ?? null) ? ($x['e']['n'] ?? null) : null;
+        $level = ['universitario_completo' => 'universitario', 'universitario_en_curso' => 'universitario', 'maestria' => 'posgrado', 'doctorado' => 'posgrado'][$level] ?? $level;
+        if (in_array($level, self::EDUCATION, true)) {
+            $area = $x['e']['a'] ?? null;
+            $edu = ['nivel' => $level, 'area' => in_array($area, self::EDUCATION_AREAS, true) ? $area : 'no_indica', 'obligatorio' => $req($x['e']['o'] ?? 1)];
         }
 
         $languages = [];
@@ -157,10 +181,10 @@ class RequirementExtractor
             }
             $lv = $l['n'] ?? null;
             $lv = is_string($lv) && in_array(strtoupper($lv), ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], true) ? strtoupper($lv) : $lv;
-            $languages[] = ['idioma' => mb_convert_case($t, MB_CASE_TITLE), 'nivel' => in_array($lv, self::LEVELS, true) ? $lv : null, 'obligatorio' => $req($l['o'] ?? 1)];
+            $languages[] = ['idioma' => mb_convert_case($t, MB_CASE_TITLE), 'nivel' => in_array($lv, self::LEVELS, true) ? $lv : 'sin_nivel', 'obligatorio' => $req($l['o'] ?? 1)];
         }
 
-        $soft = [];
+        $soft = $behaviour;
         foreach (array_slice((array) ($x['b'] ?? []), 0, 8) as $b) {
             if (is_array($b) && ($t = $str($b['t'] ?? null, 100))) {
                 $soft[] = ['texto' => $t, 'obligatorio' => $req($b['o'] ?? 1)];
@@ -169,7 +193,7 @@ class RequirementExtractor
             }
         }
 
-        return [
+        return self::refine([
             'lang' => in_array($x['lang'] ?? null, self::LANGS, true) ? $x['lang'] : null,
             'suficiente' => ! (isset($x['ok']) && ($x['ok'] === false || $x['ok'] === 0 || $x['ok'] === 'false')),
             'funciones' => $uniq($functions, fn ($f) => self::normalizePhrase($f)),
@@ -178,7 +202,60 @@ class RequirementExtractor
             'formacion' => $edu,
             'idiomas' => $uniq($languages, fn ($l) => mb_strtolower($l['idioma'])),
             'blandas' => $uniq($soft, fn ($b) => self::normalizePhrase($b['texto'])),
-        ];
+        ]);
+    }
+
+    /** Idiomas que la IA a veces deja como requisito. */
+    private const LANGUAGE_NAMES = ['ingles', 'aleman', 'frances', 'portugues', 'italiano', 'espanol', 'chino', 'mandarin', 'japones', 'neerlandes', 'holandes'];
+
+    /**
+     * Limpieza determinista después de la IA (idempotente, sobre el payload normalizado):
+     *  - "no repetir": se quita el requisito igual a una función, el conocimiento contenido en una función y el
+     *    conocimiento con forma de tarea ("Monitoreo de eventos") cuyas palabras están en una función ("Monitorear
+     *    eventos o alertas");
+     *  - un idioma dejado como requisito pasa a idiomas ("sin_nivel") si no estaba;
+     *  - la formación dejada como requisito ("Ingeniería en Sistemas", "Bachiller en…") se quita.
+     */
+    public static function refine(array $p): array
+    {
+        $fold = fn (string $s) => mb_strtolower(\Illuminate\Support\Str::ascii(self::normalizePhrase($s)));
+        $stems = fn (string $s) => array_values(array_filter(array_map(fn ($w) => mb_substr($w, 0, 5),
+            preg_split('/[^\p{L}\p{N}+#.]+/u', $fold($s), -1, PREG_SPLIT_NO_EMPTY)),
+            fn ($w) => mb_strlen($w) >= 3 && ! in_array($w, ['con', 'para', 'los', 'las', 'del', 'por', 'una', 'segun'], true)));
+        $fn = array_map(fn ($f) => $fold($f), $p['funciones']);
+        $fnStems = array_map($stems, $p['funciones']);
+        $known = array_map(fn ($l) => $fold($l['idioma']), $p['idiomas']);
+        $requirements = [];
+        foreach ($p['requisitos'] as $q) {
+            $t = $fold($q['texto']);
+            if (in_array($t, self::LANGUAGE_NAMES, true)) {
+                if (! in_array($t, $known, true)) {
+                    $p['idiomas'][] = ['idioma' => $q['texto'], 'nivel' => 'sin_nivel', 'obligatorio' => $q['obligatorio']];
+                    $known[] = $t;
+                }
+                continue;
+            }
+            if (preg_match('/^(ingenieria|licenciatura|bachiller|titulo|grado|carrera|tecnico en|egresado)\b/u', $t)) {
+                continue;
+            }
+            $drop = false;
+            $words = $stems($q['texto']);
+            $taskLike = $q['tipo'] === 'conocimiento' && count($words) >= 2
+                && preg_match('/^\p{L}+(eo|ion|sis|miento|aje|cia)\b/u', $t);
+            foreach ($fn as $i => $f) {
+                if ($t === $f || ($q['tipo'] !== 'tecnologia' && mb_strlen($t) >= 12 && str_contains($f, $t))
+                    || ($taskLike && ! array_diff($words, $fnStems[$i]))) {
+                    $drop = true;
+                    break;
+                }
+            }
+            if (! $drop) {
+                $requirements[] = $q;
+            }
+        }
+        $p['requisitos'] = $requirements;
+
+        return $p;
     }
 
     /**
@@ -188,7 +265,8 @@ class RequirementExtractor
      */
     public static function save(int $offerId, array $payload, array $meta, string $origin, ?int $batchId = null): bool
     {
-        if (DB::table('job_offer_extractions')->where('job_offer_id', $offerId)->exists()) {
+        $old = DB::table('job_offer_extractions')->where('job_offer_id', $offerId)->first();
+        if ($old !== null && $old->prompt_version === self::VERSION) {
             return false;
         }
         $rows = [];
@@ -209,7 +287,14 @@ class RequirementExtractor
             $add('requisito', 'idioma', $l['idioma'], $l['obligatorio'], $l['nivel']);
         }
 
-        DB::transaction(function () use ($offerId, $payload, $meta, $origin, $batchId, $rows) {
+        DB::transaction(function () use ($offerId, $payload, $meta, $origin, $batchId, $rows, $old) {
+            if ($old !== null) {
+                // Extracción de una versión anterior del prompt: se archiva (storage/app/requirements/reemplazadas.jsonl)
+                // y se reemplaza junto con sus frases.
+                self::archive($old);
+                DB::table('job_offer_requirements')->where('job_offer_id', $offerId)->delete();
+                DB::table('job_offer_extractions')->where('job_offer_id', $offerId)->delete();
+            }
             DB::table('job_offer_extractions')->insert([
                 'job_offer_id' => $offerId,
                 'text_hash' => $meta['text_hash'],
@@ -238,6 +323,16 @@ class RequirementExtractor
         });
 
         return true;
+    }
+
+    /** Guarda una extracción reemplazada (con sus frases) en storage/app/requirements/reemplazadas.jsonl. */
+    private static function archive(object $old): void
+    {
+        $dir = storage_path('app/requirements');
+        @mkdir($dir, 0775, true);
+        $line = (array) $old + ['frases' => DB::table('job_offer_requirements')->where('job_offer_id', $old->job_offer_id)->get()->all(),
+            'archivada' => now()->toDateTimeString()];
+        file_put_contents($dir . '/reemplazadas.jsonl', json_encode($line, JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND);
     }
 
     /**

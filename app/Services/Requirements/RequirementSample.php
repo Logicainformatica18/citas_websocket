@@ -47,7 +47,9 @@ class RequirementSample
     {
         $map = RoleAssignments::map();
         TiTitles::usesStaging();
-        $done = $skipExtracted ? DB::table('job_offer_extractions')->pluck('job_offer_id')->flip()->all() : [];
+        // Solo se saltan las extraídas con la versión vigente del prompt: las de versiones anteriores se vuelven a extraer.
+        $done = $skipExtracted ? DB::table('job_offer_extractions')->where('prompt_version', RequirementExtractor::VERSION)
+            ->pluck('job_offer_id')->flip()->all() : [];
         $meta = [];
         foreach ($semesters as [$y, $p]) {
             [$from, $to] = CareerRankingFacts::range($y, $p);

@@ -29,12 +29,18 @@ class RequirementExtractCommand extends Command
         {--sample= : validación: tamaño de la muestra (con --direct)}
         {--direct : llamadas directas (solo con --sample)}
         {--since=2025-01-01 : primer semestre del histórico}
-        {--cap=200 : tope por rol y semestre (el resto del mundo; Perú y LatAm completos)}';
+        {--cap=200 : tope por rol y semestre (el resto del mundo; Perú y LatAm completos)}
+        {--excel-only : vuelve a escribir el Excel de revisión de las muestras de la versión vigente, sin IA}
+        {--min-pe=20: validación: ofertas de Perú como mínimo}
+        {--max-de=5 : validación: ofertas en alemán como máximo}
+        {--include= : validación: ids de oferta que deben entrar (separados por coma), aunque ya estuvieran en una muestra anterior}';
 
     protected $description = 'Requisitos y funciones: extracción con IA de las ofertas con texto completo (validación y estimación)';
 
-    /** Muestra de validación: ofertas por idioma. */
-    private const STRATA = ['es' => 15, 'en' => 15, 'de' => 12, 'otro' => 8];
+    /** Muestra de validación después de Perú: LatAm, inglés (resto del mundo) y alemán (tope --max-de). */
+    private const LATAM_TARGET = 15;
+    private const EN_TARGET = 8;
+    private const PER_ROLE = 4;
 
     public function handle(RequirementExtractor $extractor): int
     {
@@ -54,6 +60,9 @@ class RequirementExtractCommand extends Command
             $this->report($candidates, $selected);
 
             return self::SUCCESS;
+        }
+        if ($this->option('excel-only')) {
+            return $this->excelOnly();
         }
         if ($n = (int) $this->option('sample')) {
             if (! $this->option('direct')) {
@@ -124,20 +133,43 @@ class RequirementExtractCommand extends Command
 
     private function sample(RequirementExtractor $extractor, array $selected, int $n): int
     {
-        // Estratos por idioma; dentro de cada uno, primero Perú y LatAm, como mucho 4 por rol, al azar reproducible.
-        usort($selected, fn ($a, $b) => [$a['scope'] === 'resto', crc32('m' . $a['id'])] <=> [$b['scope'] === 'resto', crc32('m' . $b['id'])]);
-        $quota = array_map(fn ($q) => (int) round($q * $n / 50), self::STRATA);
-        $perRole = [];
+        // Fuera las ofertas de muestras anteriores, salvo las pedidas con --include (se vuelven a extraer con el prompt vigente).
+        $include = array_values(array_filter(array_map('intval', explode(',', (string) $this->option('include')))));
+        $previous = DB::table('job_offer_extractions')->where('origin', 'muestra')->pluck('job_offer_id')->flip()->all();
+        $pool = array_values(array_filter($selected, fn ($c) => ! isset($previous[$c['id']]) || in_array($c['id'], $include, true)));
+        usort($pool, fn ($a, $b) => crc32('m2' . $a['id']) <=> crc32('m2' . $b['id']));   // al azar reproducible
+
         $pick = [];
-        foreach ($selected as $c) {
-            $lang = isset($quota[$c['lang']]) ? $c['lang'] : 'otro';
-            if ($quota[$lang] <= 0 || ($perRole[$c['role_id']] ?? 0) >= 4) {
-                continue;
+        $perRole = [];
+        $de = 0;
+        $maxDe = max(0, (int) $this->option('max-de'));
+        $take = function (callable $filter, int $limit) use (&$pool, &$pick, &$perRole, &$de, $maxDe, $n) {
+            $taken = 0;
+            foreach ($pool as $i => $c) {
+                if ($taken >= $limit || count($pick) >= $n) {
+                    break;
+                }
+                if (! $filter($c) || ($perRole[$c['role_id']] ?? 0) >= self::PER_ROLE || ($c['lang'] === 'de' && $de >= $maxDe)) {
+                    continue;
+                }
+                $pick[] = $c;
+                $perRole[$c['role_id']] = ($perRole[$c['role_id']] ?? 0) + 1;
+                $de += $c['lang'] === 'de' ? 1 : 0;
+                $taken++;
+                unset($pool[$i]);
             }
-            $quota[$lang]--;
-            $perRole[$c['role_id']] = ($perRole[$c['role_id']] ?? 0) + 1;
-            $pick[] = $c;
+        };
+        $take(fn ($c) => in_array($c['id'], $include, true), count($include));
+        $take(fn ($c) => $c['scope'] === 'pe', max(0, (int) $this->option('min-pe')));
+        $take(fn ($c) => $c['scope'] === 'latam', self::LATAM_TARGET);
+        $take(fn ($c) => $c['lang'] === 'en', self::EN_TARGET);
+        $take(fn ($c) => $c['lang'] === 'de', $maxDe);
+        $take(fn ($c) => true, $n);   // completar (sin pasar el tope de alemán)
+        $missing = array_diff($include, array_column($pick, 'id'));
+        if ($missing) {
+            $this->warn('No entraron (sin texto completo, sin rol o ya no son TI): ' . implode(', ', $missing));
         }
+        $this->line('Ámbitos: ' . json_encode(array_count_values(array_column($pick, 'scope'))));
         $this->info('Muestra: ' . count($pick) . ' ofertas · ' . count($perRole) . ' roles · idiomas ' . json_encode(array_count_values(array_column($pick, 'lang'))));
 
         $offers = [];
@@ -162,6 +194,23 @@ class RequirementExtractCommand extends Command
         return self::SUCCESS;
     }
 
+    /** Vuelve a escribir el Excel de revisión con las muestras ya extraídas con la versión vigente (sin IA). */
+    private function excelOnly(): int
+    {
+        $rows = DB::table('job_offer_extractions as e')->join('job_offers as o', 'o.id', '=', 'e.job_offer_id')
+            ->where('e.origin', 'muestra')->where('e.prompt_version', RequirementExtractor::VERSION)
+            ->orderByRaw("o.country = 'Perú' desc")->orderBy('o.id')
+            ->get(['o.id', 'o.title', 'o.source', 'o.country', 'o.description', 'o.requirements', 'o.functions', 'e.role_id', 'e.lang']);
+        $pick = $offers = [];
+        foreach ($rows as $o) {
+            $pick[] = ['id' => (int) $o->id, 'title' => $o->title, 'source' => $o->source, 'country' => $o->country, 'role_id' => $o->role_id, 'lang' => $o->lang];
+            $offers[] = ['id' => (int) $o->id, 'text' => RequirementExtractor::inputText($o->description, $o->requirements, $o->functions)];
+        }
+        $this->info(count($pick) . ' ofertas · Excel de revisión: ' . $this->excel($pick, $offers));
+
+        return self::SUCCESS;
+    }
+
     /** Excel de revisión: texto original (sin correos, URLs ni teléfonos), lo extraído y columnas para marcar. */
     private function excel(array $pick, array $offers): string
     {
@@ -180,7 +229,7 @@ class RequirementExtractCommand extends Command
         $row = 2;
         foreach ($pick as $i => $c) {
             $p = json_decode((string) ($ext[$c['id']] ?? 'null'), true);
-            $req = fn (bool $mandatory) => $p ? implode("\n", array_map(fn ($q) => $q['texto'] . ($q['tipo'] !== 'tecnico' ? " ({$q['tipo']})" : ''),
+            $req = fn (bool $mandatory) => $p ? implode("\n", array_map(fn ($q) => $q['texto'] . ($q['tipo'] !== 'tecnologia' ? " ({$q['tipo']})" : ''),
                 array_filter($p['requisitos'], fn ($q) => $q['obligatorio'] === $mandatory))) : '';
             $exp = $p['experiencia'] ?? null;
             $edu = $p['formacion'] ?? null;
@@ -204,7 +253,7 @@ class RequirementExtractCommand extends Command
         $sheet->freezePane('C2');
         $dir = storage_path('app/requirements');
         @mkdir($dir, 0775, true);
-        $path = $dir . '/muestra_requisitos_' . count($pick) . '.xlsx';
+        $path = $dir . '/muestra_requisitos_' . RequirementExtractor::VERSION . '_' . count($pick) . '.xlsx';
         (new Xlsx($book))->save($path);
 
         return $path;
