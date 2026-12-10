@@ -1,0 +1,548 @@
+# Requisitos y funciones: análisis y propuesta (fase 1, 2026-12-08)
+
+Solo análisis. No se cambió código de la app, no se escribió en la base y no se llamó a ninguna IA ni sitio externo.
+
+- **Base consultada:** `observatorio_2` (MySQL local, la del `.env`), solo lectura. Último dato: `published_at`
+  2026-12-06. Varias fuentes traen noviembre incompleto en esta copia.
+- **Qué cuenta:**
+  - ofertas TI según `TiTitles::isTi` (sin `no_ti` ni `dudosa`), sin `duplicate_of_id`;
+  - con rol del catálogo según `RoleAssignments::match`: el mismo criterio y los mismos 93 roles de Hallazgos por
+    rol;
+  - semestre por `published_at` (`CareerRankingFacts::range`).
+- **"Texto útil":** `description` o `requirements` con más de 300 caracteres, como pediste. Se separa además el
+  **texto completo** (≥ 1 000 caracteres) del **extracto** (301-999). La diferencia cambia todo el indicador (§1.3).
+- **Scripts de solo lectura** en el scratchpad de la sesión, no en el repositorio: `g1.php` (conteos), `g3.php`
+  (idioma, tamaño y texto recuperable) y `g4.php` (roles).
+
+---
+
+## 1. Disponibilidad de texto
+
+### 1.1 Por portal y semestre (ofertas TI con rol, sin duplicados)
+
+| Portal | 2026-s1: con rol | > 300 car. | ≥ 1 000 car. | 2026-s2: con rol | > 300 car. | ≥ 1 000 car. | Funciones guardadas (s2) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Adzuna | 43 297 | 9 056 | 0 | 37 055 | 14 316 | 2 | 0 |
+| reed | 9 611 | 0 | 0 | 16 907 | 0 | 0 | 0 |
+| Arbeitnow | 1 791 | 1 058 | 1 053 | 7 050 | 3 770 | 3 755 | 0 |
+| Computrabajo | 5 258 | 0 | 0 | 3 319 | 0 | 0 | 0 |
+| Get on Board | 1 736 | 1 | 1 | 1 305 | 415 | 161 | 0 |
+| Jooble | 6 496 | 882 | 0 | — | — | — | — |
+| Greenhouse | 194 | 0 | 0 | 205 | 0 | 0 | 0 |
+| Remotive | 8 | 8 | 8 | — | — | — | — |
+| Jobicy | 26 | 0 | 0 | 41 | 15 | 15 | 0 |
+| RemoteOK, USAJOBS, Wantedly | 91 | 3 | 2 | 3 | 0 | 0 | 0 |
+| **7 fuentes nuevas** (Lever 6, Ashby 1, SmartRecruiters 1, Workable 3, Hireline 5, Bundesagentur 19, Working Nomads 17) | — | — | — | 52 | 52 | 52 | 31 |
+| **Total** | **68 508** | **11 008** (16 %) | **1 064** (1,6 %) | **65 937** | **18 568** (28 %) | **3 985** (6 %) | 31 |
+| Vacantes únicas (`vacancy_key`) con > 300 car. | | 8 131 | | | 13 595 | | |
+| **Perú: con rol / con texto** | 560 | **0** | 0 | 435 | **7** (todas de Get on Board) | | |
+
+Para el costo del histórico: en 2025-s1 hay 3 714 ofertas con rol y 1 177 con más de 300 caracteres, todas
+extractos. En 2025-s2 hay 59 624 con rol, 19 677 con más de 300 caracteres y 830 con texto completo (Remotive 626,
+Arbeitnow 202).
+
+**Fuentes nuevas.** En esta copia solo están las importaciones de prueba (≈ 20 ofertas por fuente). Todas traen
+texto completo y el 60 % trae funciones. FASE_FUNCIONES.md proyecta entre 1 000 y 2 500 ofertas al mes, pero el
+número se confirma 2 a 4 semanas después del despliegue.
+
+**`computrabajo:fill-details`.** Aquí no avanzó:
+- 0 ofertas de Computrabajo tienen descripción;
+- el comando no se ha corrido en esta copia y el arreglo del detalle (`a60dee2`) sigue sin desplegar (GLPI
+  consolidado, paso 16-bis);
+- no tengo acceso a producción para ver su avance real.
+
+Como un aviso de Computrabajo dura en línea 4 a 6 semanas, hoy solo se recuperaría lo publicado desde fines de
+octubre. En esta copia son **484 ofertas TI con rol, 85 de Perú**. Cada semana sin desplegar se pierde otro tramo.
+
+### 1.2 Por rol (93 roles)
+
+Se cuentan vacantes únicas con texto por rol y semestre:
+
+| Semestre | Roles con ≥ 30 (> 300 car.) | ≥ 100 | ≥ 200 | Roles con ≥ 30 **con texto completo** | ≥ 100 |
+|---|---:|---:|---:|---:|---:|
+| 2025-s2 | 69 | 39 | 19 | 10 | 0 |
+| 2026-s1 | 44 | 14 | 7 | **8** | 1 |
+| 2026-s2 | 55 | 29 | 16 | **40** | 8 |
+
+**Muestra insuficiente en 2026-s2** (menos de 30 vacantes con más de 300 caracteres; 38 roles). Entre paréntesis,
+vacantes únicas con texto y ofertas del rol:
+
+- **Seguridad:**
+  - Analista de Ciberseguridad (26 / 1 143);
+  - Analista SOC (13 / 422);
+  - Arquitecto de Seguridad (15 / 295);
+  - Especialista IAM (14 / 249);
+  - CISO (20 / 219);
+  - Pentester (11 / 208);
+  - Ingeniero de Seguridad de Redes (11 / 162);
+  - GRC (16 / 149);
+  - Seguridad Cloud (7 / 108);
+  - Respuesta a Incidentes (3 / 85).
+- **Redes e infraestructura:**
+  - Administrador / Analista de Redes (4 / 581);
+  - Técnico de Campo (4 / 128);
+  - Arquitecto de Redes (22 / 119);
+  - Operador de Centro de Datos (6 / 65);
+  - Analista NOC (1 / 55);
+  - Telecomunicaciones (6 / 44).
+- **Arquitectura y nube:**
+  - Arquitecto Cloud (21 / 570);
+  - Arquitecto de IA (26 / 214);
+  - Arquitecto Empresarial (18 / 175);
+  - Administrador de Plataformas Empresariales (17 / 125).
+- **Gestión y procesos:**
+  - Scrum Master / Agile Coach (5 / 116);
+  - Gestor ITSM (10 / 115);
+  - Consultor CRM (18 / 88);
+  - Especialista de Implementación (12 / 54);
+  - Analista de Negocio TI (11 / 49);
+  - Transformación Digital (9 / 36);
+  - Analista Funcional (6 / 14);
+  - Analista de Procesos (5 / 10).
+- **Otros:**
+  - MLOps (19 / 146);
+  - Instructor de TI (28 / 93);
+  - Gobierno de Datos (24 / 93);
+  - Entrenador de Modelos de IA (10 / 52);
+  - Analista GIS (15 / 34);
+  - Computación Cuántica (12 / 22);
+  - Investigador UX (7 / 17);
+  - Bioinformático (8 / 11);
+  - Ingeniero IoT (2 / 11);
+  - Redactor Técnico (4 / 9).
+
+En 2026-s1 son 49 roles, casi los mismos más los de SRE, Kubernetes y Ciberseguridad (Arbeitnow aún tenía poco
+volumen).
+
+**Lectura:** los roles de seguridad y redes tienen muchas ofertas, pero vienen de reed (sin texto) y de Adzuna
+(extracto). Son justo los que más ganarían con el detalle de reed (§2).
+
+### 1.3 El problema de fondo: casi todo el "texto útil" es extracto
+
+Según la muestra de §3.3 (tope de 200 por rol y semestre):
+
+| Semestre | Con texto completo | Con extracto | Idioma del texto completo | Idioma del extracto |
+|---|---:|---:|---|---|
+| 2025-s2 | 799 (Remotive, Arbeitnow) | 7 900 (Adzuna, Jooble) | inglés 82 %, alemán 17 % | inglés 86 %, español 5 % |
+| 2026-s1 | 848 (Arbeitnow) | 3 685 | alemán 70 %, inglés 30 % | inglés 82 %, francés 7 %, español 4 % |
+| 2026-s2 | 2 860 (Arbeitnow 97 %) | 3 860 | inglés 69 %, alemán 21 %, francés 5 %, español 4 % | inglés 77 %, francés 9 %, español 7 % |
+
+**Un extracto de Adzuna** son 500 caracteres cortados a mitad de frase. En el piloto (ANALISIS.md §7.2) dio:
+- 2,1 requisitos por oferta, casi todos técnicos, que los pivotes ya capturan sin costo;
+- 1,4 funciones por oferta;
+- casi nada de habilidades blandas, formación ni idioma.
+
+Si el porcentaje se calcula sobre todas las ofertas con más de 300 caracteres, los extractos lo hunden. Por ejemplo,
+"trabajo en equipo" daba un 40 % con texto completo y un 3 % con extracto.
+
+**Recomendación (como la decisión 4 del 2026-12-01):**
+- funciones, habilidades blandas, formación e idiomas, **solo con texto completo**;
+- años de experiencia y requisitos técnicos, también de los extractos, pero **sin IA**:
+  - años de experiencia, con una expresión regular;
+  - requisitos técnicos, con los pivotes de entidades ya existentes.
+- El denominador siempre visible y separado.
+
+Con ese criterio, el indicador hoy es **Europa (Alemania) y remoto en inglés**. Perú y LatAm aparecerán cuando entre
+Computrabajo con descripción.
+
+---
+
+## 2. Descripciones pendientes: ¿qué está implementado?
+
+| Pieza | Estado en `observer` | Texto que se ganaría | ¿Antes del indicador? |
+|---|---|---|---|
+| Ayudante común `OfferText::fill()`: llenar `description` al crear **y al reencontrar** una oferta en los scrapers antiguos | **No implementado**. Solo `jobs:import-source` (fuentes nuevas) completa ofertas existentes sin descripción | Arbeitnow guarda texto en el 50-60 % de sus ofertas TI (2026-11: 2 544 de 4 981). El resto lo crea `ArbeitnowByMethodologies`, que no guarda texto. Con el ayudante: **≈ +2 000 a 2 500 textos completos al mes** (Europa). En Adzuna: ≈ +5 000 extractos al mes (aportan poco) | **Sí.** Es barato (un ayudante y una línea por scraper) y casi duplica el texto completo |
+| reed: descripción completa por `GET /api/1.0/jobs/{id}` | **No implementado.** Los comandos de reed solo usan `/api/1.0/search`, y en esta copia 0 ofertas de reed tienen texto | **≈ 7 000 a 8 000 textos completos al mes** (Reino Unido, inglés). Cubre seguridad, redes y soporte, los roles con muestra insuficiente | **Conviene, pero después del ayudante.** Es una llamada más por oferta nueva: primero hay que confirmar el límite y los términos de la API con `jobs:test-source` (≈ 10 peticiones; te pido aprobación) |
+| Recuperación retroactiva (`offers:backfill-text`) | **No implementado** | Solo los avisos vigentes (4-6 semanas). En esta copia, desde 2026-10-25: reed **2 574**, Arbeitnow **967**, Computrabajo **484** (85 de Perú, por `computrabajo:fill-details`, que ya existe), Adzuna 6 888, que solo dan extracto | **Solo Computrabajo, ya** (paso 16-bis del GLPI). reed y Arbeitnow, opcional: suben poco el histórico y es texto extranjero |
+| Computrabajo, detalle en ofertas nuevas | Desarrollado (`a60dee2`), **sin desplegar** | ≈ 760 ofertas TI al mes con descripción, ≈ 90 de Perú (FASE_FUNCIONES.md §2) | **Sí, lo primero.** Es la única fuente de texto de Perú |
+
+**Resumen:** antes del indicador conviene desplegar Computrabajo y correr `fill-details` (lo único peruano) y hacer
+`OfferText::fill()` (barato, duplica Arbeitnow). El detalle de reed llena los roles de seguridad y redes; puede ir
+en paralelo con la extracción, después de medir su límite.
+
+**Nada de esto vuelve peruano el indicador:**
+- Perú, sin Computrabajo, tiene 435 ofertas TI con rol por semestre;
+- con Computrabajo desplegado, unas 90 al mes con texto.
+
+**Propuesta:** mostrar el ámbito (Perú / LatAm / otros) en la página y no mezclarlo sin aviso.
+
+---
+
+## 3. Extracción con IA (propuesta; no se ejecuta sin tu aprobación)
+
+### 3.1 Flujo
+
+Es el mismo patrón del Bloque 11 y de `roles:classify-history`:
+
+1. `requirements:extract-history --dry-run` cuenta lo pendiente, la muestra por rol y el costo. No llama a la IA.
+2. `--submit` envía a la Batch API (gpt-4.1-mini, −50 %) en modo staging. El resultado crudo queda en
+   `job_offer_extractions`.
+3. `--collect` recoge los lotes terminados y guarda el JSON validado. No toca el indicador.
+4. `requirements:apply` pasa el JSON a `job_offer_requirements` (frases en español) y une con el catálogo los alias
+   ya conocidos.
+5. Se corre en la copia local. A QA y producción se lleva con `requirements:export` / `requirements:import`
+   (`.jsonl.gz`, por `job_offer_id` + `text_hash`), igual que `roles:export-assignments`.
+
+### 3.2 Salida por oferta (JSON con esquema estricto, `response_format: json_schema`)
+
+```json
+{
+  "idioma_original": "de",
+  "texto_suficiente": true,
+  "funciones": ["Diseñar y mantener APIs REST", "Automatizar despliegues con CI/CD"],
+  "requisitos": [
+    {"texto": "Python", "tipo": "tecnico", "obligatorio": true},
+    {"texto": "Kubernetes", "tipo": "tecnico", "obligatorio": false},
+    {"texto": "Certificación AWS Solutions Architect", "tipo": "certificacion", "obligatorio": false}
+  ],
+  "experiencia": {"anios_min": 3, "anios_max": 5, "obligatorio": true},
+  "formacion": {"nivel": "universitario_completo", "area": "Computación o afín", "obligatorio": true},
+  "idiomas": [{"idioma": "Inglés", "nivel": "B2", "obligatorio": true}],
+  "habilidades_blandas": [{"texto": "Trabajo en equipo", "obligatorio": true}]
+}
+```
+
+**Reglas del prompt:**
+- **Todo en español**, aunque el aviso esté en inglés, alemán, francés o portugués.
+- **Funciones:** verbo en infinitivo + objeto, de 3 a 8 palabras, hasta 10, sin nombres de empresa ni de producto
+  interno.
+- **Requisitos:** un elemento por habilidad. "Java, Spring Boot, Kafka" son tres; en el piloto venían agrupados.
+- **Obligatorio o deseable:**
+  - deseable = `false` cuando el texto dice "deseable", "plus", "nice to have", "preferred", "bonus", "von Vorteil",
+    "wünschenswert", "idealmente" o "valorable";
+  - si no lo dice, `true`.
+- **Formación:** nivel cerrado (`secundaria`, `tecnico`, `universitario_en_curso`, `universitario_completo`,
+  `maestria`, `doctorado`, `null`).
+- **Idioma:** nivel MCER o `basico` / `intermedio` / `avanzado` / `nativo`.
+- **Se ignora:**
+  - presentación de la empresa;
+  - beneficios y salario;
+  - instrucciones de postulación;
+  - texto legal o de igualdad de oportunidades;
+  - datos de contacto.
+- **No inventar:** si el texto no lo dice, el campo va en `null` o vacío. `texto_suficiente: false` cuando el texto es
+  un extracto cortado.
+- Texto enviado: `description` + `requirements` + `functions`, sin repetir, hasta 6 000 caracteres. El corte en
+  2 500 del piloto dejó ofertas incompletas.
+- 5 ofertas por petición. Las instrucciones van primero y son idénticas en todas las peticiones, para aprovechar la
+  caché.
+- **Reutilización:** antes de enviar se busca el `text_hash` (texto normalizado). La misma descripción en otra región
+  o fuente toma la extracción ya hecha sin costo.
+
+### 3.3 Muestra por rol y semestre
+
+**Tope de 200 vacantes por rol y semestre**, en este orden:
+1. una vacante por `vacancy_key` (si no hay, por oferta);
+2. primero Perú, después LatAm (México, Chile, Colombia, Argentina, Brasil…) y después el resto;
+3. dentro de cada grupo, primero el texto completo y luego al azar con semilla fija (reproducible).
+
+El tope casi no recorta el texto completo, porque solo 8 roles pasan de 100. Sí recorta los extractos y, a futuro,
+reed. Con 200 ofertas, el margen de un porcentaje es de ±7 puntos (95 %). Con 30 es de ±18: de ahí el umbral de
+§4.
+
+**Con texto completo:**
+
+| Semestre | Vacantes enviadas | Fuentes |
+|---|---:|---|
+| 2025-s2 | 799 | Remotive 624, Arbeitnow 173 |
+| 2026-s1 | 848 | Arbeitnow 840 |
+| 2026-s2 | 2 860 | Arbeitnow 2 782, Get on Board 30, fuentes nuevas 33 |
+| **Total** | **4 507** | |
+
+**Con extractos (solo si decides incluirlos):** 16 354 (2025-s1 909, 2025-s2 7 900, 2026-s1 3 685, 2026-s2 3 860).
+
+Sumando texto completo y extractos, la muestra tiene en Perú 0, 0 y 6 vacantes (2025-s2, 2026-s1, 2026-s2) y en
+LatAm 578, 576 y 666. Casi todas las de LatAm son extractos de Adzuna de Brasil y México.
+
+### 3.4 Agrupar funciones y requisitos parecidos
+
+| Opción | Cómo | A favor | En contra |
+|---|---|---|---|
+| A. Catálogo por rol **antes** de extraer | La IA propone de 20 a 30 funciones por rol y la extracción elige de esa lista | Salida cerrada, porcentajes directos | Hay que revisar 93 listas antes de ver datos. Sesga: lo que no está en la lista se pierde. Roles sin muestra = catálogo inventado |
+| **B. Agrupación posterior (recomendada)** | 1) Extracción libre en español normalizado. 2) Requisitos técnicos → entidad del Observatorio (matcher existente, gratis). 3) Con IA, las frases distintas se agrupan en elementos canónicos de `requirement_items` (clase `funcion` o `requisito`, como ya decidiste): requisitos en un catálogo global, funciones por familia de roles (12 familias) con alias. 4) I+D revisa en Excel (descarga y carga desde el módulo, como el catálogo de roles) | El catálogo sale de lo que el mercado pide. Se revisa una vez y lo nuevo se une por alias. Sirve para "Sin match ISIL" y para el vínculo con competencias | Una pasada extra de IA (barata). Mientras I+D no revise, los nombres son provisionales (aviso en la página) |
+
+Recomiendo la **B**. Las funciones van por familia y no por rol: un "Diseñar APIs REST" sirve a Backend, Full Stack
+e Integración, y 12 listas se revisan mejor que 93. La página filtra por rol igual, porque cada oferta tiene su rol.
+
+### 3.5 Costo estimado
+
+**Base de cálculo:**
+- gpt-4.1-mini Batch: 0,20 USD por millón de tokens de entrada y 0,80 USD por millón de salida.
+- 3,6 caracteres por token.
+- 300 tokens de instrucciones por oferta.
+- Salida: 450 tokens por oferta con texto completo y 150 con extracto.
+- En las fases anteriores, la estimación por esta vía coincidió con lo real (3,28 frente a 3,3 USD).
+
+| Parte | Ofertas | Tokens (entrada / salida) | Costo |
+|---|---:|---:|---:|
+| Validación: 50 ofertas, llamadas directas (sin descuento) | 50 | 0,09 M / 0,02 M | **≈ 0,10 USD** |
+| **Histórico 2025-2026, texto completo, tope 200** | 4 507 | 6,7 M / 2,0 M | **≈ 3,0 USD** |
+| Ídem sin tope | ≈ 5 400 | 8 M / 2,4 M | ≈ 3,6 USD |
+| Extractos con tope 200 (opcional, no recomendado) | 16 354 | 4,6 M / 2,5 M | + ≈ 2,9 USD |
+| Extractos sin tope | ≈ 30 000 | | + ≈ 5,3 USD |
+| Agrupación del catálogo (frases distintas → elementos, por familia) | ≈ 30 000 frases | ≈ 1,5 M / 0,5 M | ≈ 0,5-1 USD |
+| **Total único recomendado** (validación + histórico con texto completo + catálogo) | | | **≈ 3,6-4,1 USD** |
+
+**Costo diario de lo nuevo.** Va por la Batch API también: se envía en una corrida de `jobs:run-all` y se recoge en
+la siguiente, y un día de demora no afecta a un indicador semestral. Cada oferta con texto completo cuesta ≈ 0,00065
+USD.
+
+| Escenario | Ofertas con texto completo al mes (tras tope y `text_hash`) | Al mes | Al día |
+|---|---:|---:|---:|
+| Hoy (Arbeitnow y Get on Board) | ≈ 1 500 | ≈ 1 USD | ≈ 0,03 USD |
+| + Computrabajo y fuentes nuevas (GLPI) | ≈ 2 500-3 500 | ≈ 1,6-2,3 USD | ≈ 0,05-0,08 USD |
+| + `OfferText::fill()` + detalle de reed | hasta ≈ 6 000 (el tope de 200 frena los roles grandes) | ≈ 3-4 USD | ≈ 0,1-0,13 USD |
+
+Todo nuevo de Perú y LatAm se procesa siempre, sin tope. Hay además un tope por corrida (`--max-offers`, valor por
+defecto en el comando, sin variable nueva en `.env`) y se respeta el interruptor de la IA de `AiSettings`.
+
+### 3.6 Validación antes de procesar todo
+
+`requirements:extract --sample=50 --direct` hace llamadas directas por ≈ 0,10 USD y escribe solo en staging.
+
+**Muestra estratificada:**
+- 15 en español: Get on Board, Hireline y Computrabajo si ya hay;
+- 15 en inglés: Arbeitnow, Working Nomads y Lever;
+- 10 en alemán: Arbeitnow y Bundesagentur;
+- 5 en francés o portugués;
+- 5 extractos de Adzuna, para que veas cuánto dan;
+- al menos 12 roles distintos.
+
+**Qué entrego:** un Excel `muestra_requisitos_50.xlsx` con el texto original (sin correos, URLs ni teléfonos), el JSON
+extraído y columnas para que marques "correcto / incorrecto / falta" en:
+- funciones;
+- requisitos;
+- obligatorio o deseable;
+- años de experiencia;
+- formación;
+- idiomas.
+
+**Para pasar al histórico:**
+- ≥ 90 % de los elementos correctos;
+- ≥ 85 % de acierto en obligatorio o deseable;
+- 0 elementos tomados de beneficios o de la presentación de la empresa.
+
+Si no se cumple, se ajusta el prompt y se repite con otras 50 ofertas (otros 0,10 USD).
+
+---
+
+## 4. Diseño de la página
+
+Sigue los mockups 02 y 03 y el estilo de Hallazgos por rol (`DashboardRoles/Index`): `IndicatorHeader`, chips de
+tipo, tooltips ⓘ con toque en celular y patrones responsive de la fase 3.
+
+**Dónde y cómo se filtra:**
+- Ruta `/dashboard/indicators/requirements`, en Indicadores → Roles y Competencias → "Requisitos y funciones".
+- Encabezado: "Roles y competencias · NUEVO", título, descripción y fecha del precálculo.
+- **Filtros en la URL:**
+  - año y semestre (por defecto, el actual en hora de Perú);
+  - carrera ISIL ("Todas las carreras ISIL" o una de las 9; filtra los roles por carrera principal, y opcionalmente
+    la secundaria);
+  - **rol**: lista con búsqueda, agrupada por familia, con el número de ofertas con texto al lado; "Todos los roles
+    de la carrera" suma los roles;
+  - **ámbito**: Todos / Perú / LatAm / Resto del mundo. Por defecto "Todos", con el aviso de qué parte es Perú.
+- **Barra de muestra**, siempre visible: "Calculado sobre **N ofertas con texto completo** de M ofertas del rol
+  (x %) · Perú a · LatAm b · otros c · idiomas: inglés 69 %, alemán 21 %…". Su ⓘ explica qué es texto completo y por
+  qué no se usan los extractos.
+- **Avisos según la muestra:**
+  - **amarillo, "Muestra insuficiente"** con menos de 30 ofertas con texto completo en el rol y semestre: los
+    porcentajes se ven atenuados, sin ranking ni variación;
+  - **gris, "Muestra pequeña"** de 30 a 99: porcentajes visibles con el margen en el ⓘ;
+  - **aviso de catálogo:** "Nombres provisionales: catálogo en revisión por I+D", mientras `requirement_items` no
+    esté aprobado.
+
+**Pestañas:**
+
+1. **Requisitos.** Chips: Todos · Técnico · Blando · Formación · Experiencia · Idioma · Certificación.
+   - Cada fila: puesto, nombre, chip de tipo y **una barra en dos tonos**:
+     - obligatorio, oscuro;
+     - deseable, claro.
+   - Al lado, el % total y debajo "obligatorio x % · deseable y %".
+   - Variación frente al semestre anterior solo si hay ≥ 50 ofertas con texto en ambos; si no, "—" con ⓘ.
+   - ⓘ de la fila: "Lo piden X de N ofertas con texto completo del rol: A como obligatorio, B como deseable".
+   - Los requisitos técnicos ligados a una entidad muestran también "en todas las ofertas del rol: z %" (de los
+     pivotes, con extractos).
+2. **Experiencia y formación.** Son bloques pequeños, no rankings:
+   - años mínimos en tramos (0-1, 2-3, 4-5, 6+, no indica);
+   - nivel de formación;
+   - idiomas con su nivel.
+   - Los años se calculan también con los extractos, por expresión regular y con su propio N.
+3. **Funciones.** Ranking de funciones (elementos de clase `funcion`) con el %. Más adelante, el chip de competencia
+   ("Funciones → competencias" del mockup) cuando exista el vínculo revisado.
+4. "Sin match ISIL", "Matriz de oportunidad" y "Perfil por nivel": pestañas visibles pero deshabilitadas, con "Próximamente".
+   Dependen del vínculo con las competencias.
+
+**Panel de detalle.** Se abre con clic en un requisito o función, como el panel de rol (`?item=`, se puede compartir).
+Muestra:
+- el nombre canónico y sus variantes (alias) con su frecuencia;
+- obligatorio o deseable;
+- ámbito y portal;
+- **ejemplos de ofertas**: título, empresa, portal, país, fecha y la frase original resaltada, con un enlace a
+  "Detalle de oferta". Sin datos personales.
+- Páginas de 25 en el servidor, con recargas parciales de Inertia.
+
+**Excel.** `/dashboard/indicators/requirements/export?year=&period=&career=&role=&scope=` descarga:
+- una hoja de requisitos (tipo, obligatorio, deseable, %, N);
+- una de funciones;
+- una de experiencia, formación e idiomas;
+- una de la muestra (N por rol y por ámbito).
+
+**Responsive.**
+- **Filtros:** en celular se apilan; el rol pasa a una hoja inferior con búsqueda.
+- **Ranking:** las filas pasan a tarjetas.
+- **Panel lateral:** a pantalla completa.
+- **Tooltips:** con toque, como en la fase 3.
+
+---
+
+## 5. Tablas, comandos e integración
+
+### 5.1 Migraciones (idempotentes: `Schema::hasTable` / `hasColumn`; no tocan `job_offers`)
+
+| Migración | Tablas |
+|---|---|
+| `2026_12_09_000001_create_requirement_catalog_tables.php` | **`requirement_items`**: id, slug, nombre en español, `class` (`requisito`/`funcion`), `type` (técnico, blando, formación, experiencia, idioma, certificación, otro), `family` (familia de roles; solo funciones), `entity_type` y `entity_id` (si es una tecnología, lenguaje o certificación del Observatorio), `status` (propuesto/aprobado/descartado), `review_note`, `reviewed_by`, `reviewed_at`. **`requirement_item_aliases`**: `alias_hash` (único), frase normalizada, `item_id`, `origin` (ia/manual/regla). **`requirement_item_competency`**: se crea vacía, para la pestaña Funciones → competencias |
+| `2026_12_09_000002_create_job_offer_extraction_tables.php` | **`job_offer_extractions`**: `job_offer_id` (PK), `text_hash`, `role_id` del momento, `lang`, `text_kind` (completo/extracto), `years_min`, `years_max`, `years_required`, `education_level`, `education_required`, `payload` (JSON validado), `status` (staging/aplicado/error), `ai_batch_id`, `prompt_version_id`, `model`. **`job_offer_requirements`**: `job_offer_id`, `item_id` (nullable hasta agrupar), `class`, `type`, `required` (1 obligatorio / 0 deseable), `level` (idiomas), `alias_hash`, `origin` (ia/pivote/regla) |
+| `2026_12_09_000003_create_requirement_indicator_period.php` | **`requirement_indicator_period`**: año, semestre, `role_id`, `scope` (todos/pe/latam/resto), `item_id`, `class`, `type`, `n_required`, `n_desirable`, `n_base` (ofertas con texto del rol y ámbito), `calculated_at`. Índice (year, period, role_id, scope). Los tramos de experiencia, formación e idiomas van en la misma tabla, como elementos de tipo fijo |
+
+**Se reutilizan:**
+- `ai_batches` / `ai_batch_requests` / `ai_prompts` / `ai_prompt_versions`, con `kind = 'requisitos'`;
+- `BatchRunner`;
+- el cálculo de costo de `Cost`;
+- `IndicatorFacts` para el registro de refrescos;
+- `vacancy_key` y `TitleKey`.
+
+`indicator_facts` no se usa para el detalle: hace falta `item_id` y la separación obligatorio/deseable, y una tabla
+propia deja índices simples.
+
+**Comandos para el despliegue:**
+```bash
+php artisan migrate --path=database/migrations/2026_12_09_000001_create_requirement_catalog_tables.php --force
+php artisan migrate --path=database/migrations/2026_12_09_000002_create_job_offer_extraction_tables.php --force
+php artisan migrate --path=database/migrations/2026_12_09_000003_create_requirement_indicator_period.php --force
+```
+
+Las tres son `CREATE TABLE`, así que no bloquean `job_offers` ni obligan a detener los scrapers.
+
+### 5.2 Comandos de consola (sin Jobs ni colas nuevas; los que van a `jobs:run-all` corren en la cola default)
+
+| Comando | Para qué |
+|---|---|
+| `requirements:extract --sample=50 --direct` | Validación (§3.6). Escribe en staging y genera el Excel de revisión |
+| `requirements:extract-history --dry-run \| --submit \| --collect [--since=2025-01-01] [--cap=200] [--scope-first=pe,latam] [--include-extracts]` | Histórico por la Batch API. Respeta el interruptor de la IA y se niega si la validación no está aprobada (marca en `ai_prompt_versions`) |
+| `requirements:apply [--dry-run]` | JSON → `job_offer_requirements`. Une alias, liga técnicos con entidades (matcher) y agrega los años por expresión regular para los extractos (sin IA) |
+| `requirements:catalog --propose \| --export \| --import=archivo.xlsx` | Agrupación con IA (§3.4) y revisión de I+D por Excel, también desde el módulo "Clasificación con IA" |
+| `requirements:export` / `requirements:import ruta [--dry-run] [--refresh]` | Llevar extracciones, catálogo y alias de la copia local a QA o producción |
+| `requirements:daily` | Lo nuevo de cada día: recoge el lote de ayer y envía las ofertas nuevas con texto completo, con el tope por rol y semestre y `--max-offers` |
+
+### 5.3 Integración
+
+**`jobs:run-all`**, después de `job-offers:mark-duplicates` y antes de `indicators:refresh-all`:
+
+```php
+// Requisitos y funciones: recoge el lote de ayer y envía las ofertas nuevas con texto completo (Batch API).
+'requirements:daily',
+```
+
+**`indicators:refresh-all`** suma `'requisitos' => RequirementFacts::refresh($year, $period)` en
+`IndicatorRefresher::INDICATORS`:
+- recalcula el semestre en curso y el anterior;
+- reemplaza en una transacción, así la página nunca se ve vacía;
+- se puede correr solo con `--only=requisitos`;
+- la página lee solo `requirement_indicator_period`.
+
+**Dependencia: el rol de las ofertas nuevas.**
+- **`roles:classify` diario no existe todavía** (ANALISIS.md §8.2). Hoy una oferta nueva tiene rol solo si su título
+  ya estaba asignado.
+- Los títulos nuevos (≈ 4 % de las ofertas TI por semestre) quedan fuera de este indicador y de Hallazgos por rol.
+- Propongo hacerlo junto con `requirements:daily`: unos 0,4 USD al mes, ya estimados en fase 1.
+
+---
+
+## 6. Plan y decisiones
+
+| Paso | Qué | Costo |
+|---|---|---|
+| 0 | Desplegar GLPI (detalle de Computrabajo) y correr `computrabajo:fill-details` | — |
+| 1 | `OfferText::fill()` en los scrapers antiguos. Medir el detalle de reed con `jobs:test-source` (con tu aprobación) | — |
+| 2 | Migraciones, `requirements:extract --sample=50` y tu revisión del Excel | ≈ 0,10 USD |
+| 3 | Histórico con texto completo, `apply` y catálogo propuesto | ≈ 3,5-4 USD |
+| 4 | Revisión del catálogo por I+D (Excel) | — |
+| 5 | Página, Excel y precálculo; `requirements:daily` y `roles:classify` en `jobs:run-all` | ≈ 1-4 USD al mes |
+
+**Decisiones que necesito:**
+
+1. **Denominador:**
+   - **Recomendado:** funciones, blandas, formación e idiomas solo con texto completo (≥ 1 000 caracteres);
+     experiencia y técnicos, también de extractos, sin IA.
+   - Alternativa: tu regla de más de 300 caracteres para todo; los porcentajes se hunden (§1.3).
+2. **Extractos por la IA:**
+   - **Recomendado:** no.
+   - Incluirlos costaría ≈ 2,9 USD más con tope.
+3. **Agrupación:**
+   - **Recomendado:** la posterior (B), con catálogo de requisitos global y funciones por familia, revisado por I+D.
+4. **Tope:** 200 vacantes por rol y semestre, con Perú y LatAm siempre completos. ¿Lo apruebas?
+5. **Umbrales:** menos de 30 = muestra insuficiente; de 30 a 99 = muestra pequeña; variación solo con ≥ 50 en ambos
+   semestres.
+6. **Antes del indicador:** ¿hago `OfferText::fill()` y la prueba del detalle de reed (≈ 10 peticiones, sin IA)?
+7. **Validación:** ¿apruebas gastar ≈ 0,10 USD en la muestra de 50? Es lo primero que costaría dinero.
+8. **`roles:classify` diario** junto con este trabajo (≈ 0,4 USD al mes).
+
+---
+
+## 7. Recolección de texto en local y validación (2026-12-08/09)
+
+Todo se hizo en `observatorio_2` (local), sin producción. Respuestas aplicadas: solo texto completo, sin extractos,
+agrupación posterior revisable por I+D, tope de 200 por rol y semestre con Perú y LatAm completos, umbrales
+30 / 30-99 / 50.
+
+### 7.1 Qué se corrió
+
+| Paso | Resultado |
+|---|---|
+| `jobs:import-source {fuente} --refresh --limit=1000` (7 fuentes) | 1 330 nuevas, todas con descripción: Bundesagentur 722, Lever 291, SmartRecruiters 168, Ashby 135, Hireline 11, Working Nomads 3, Workable 0. Las ATS solo traen las empresas configuradas |
+| `computrabajo:fill-details` (reanudable; Perú desde 2026-10-01, resto desde 2026-10-15) | 439 completadas (Perú 61, México 158, Colombia 97, Chile 87, Argentina 36), 193 con funciones; 491 ya retiradas |
+| `computrabajo:search-ti --country=pe` (nuevo: categoría Informática / Telecomunicaciones + 9 búsquedas) | ≈ 2 870 nuevas de Perú con detalle; 571 descartadas por título no TI. Se cortó dos veces sin error y se reanudó |
+| `OfferText` en los scrapers antiguos (Adzuna, Arbeitnow, reed, Jooble, USAJOBS) | description al crear y al reencontrar; reed pide el detalle completo de cada oferta nueva |
+| `offers:backfill-text reed` | 3 943 ofertas de reed con descripción completa (avisos vigentes desde 2026-10-15) |
+| `offers:backfill-text arbeitnow` | 28 completadas: el listado vigente (5 182 avisos) casi no coincide con lo guardado en la copia |
+| `ai:classify --kind=offers --since=2026-12-08` (nuevo filtro) | 3 913 ofertas, **0,27 USD reales** (0,2154 + 0,056) |
+| `roles:classify` (nuevo, diario en `jobs:run-all`) | 1 060 títulos nuevos, **0,0549 USD reales** |
+| `job-offers:mark-duplicates` | 2 filas más (2 943 en total) |
+
+Corrección encontrada en el camino: `TiTitles` apagaba el staging local en cuanto existía una oferta "ti" (lo
+que escribe `ai:classify` en lo nuevo) y Hallazgos por rol veía 2 059 ofertas TI en vez de 226 865. Ahora el
+staging se usa mientras el histórico siga sin aplicar.
+
+### 7.2 Texto disponible antes → después (TI con rol, sin duplicados)
+
+| Semestre | Con rol | > 300 car. | ≥ 1 000 car. | Perú con rol | Perú > 300 | Roles con ≥ 30 con texto completo |
+|---|---:|---:|---:|---:|---:|---:|
+| 2025-s2 | 59 624 → 59 675 | 19 677 → 19 718 | 830 → 870 | 613 | 0 | 10 → 10 |
+| 2026-s1 | 68 508 → 68 632 | 11 008 → 11 124 | 1 064 → 1 180 | 560 | 0 | 8 → 11 |
+| 2026-s2 | 65 937 → **67 606** | 18 568 → **22 778** | 3 985 → **8 013** | 435 → **1 139** | 7 → **752** | 40 → **56** (51 en vacantes únicas) |
+
+2026-s2 por portal (≥ 1 000 car.): Arbeitnow 3 763, reed 0 → 2 164, Computrabajo 0 → 908, Bundesagentur 19 → 649,
+Lever 6 → 126, SmartRecruiters 1 → 107, Ashby 1 → 77, Get on Board 161. Lo recuperado es del semestre en curso:
+los avisos anteriores ya no están publicados.
+
+### 7.3 Validación con 50 ofertas
+
+`requirements:extract --sample=50 --direct`: 50 ofertas, 31 roles, 15 en español (6 de Perú), 15 en inglés, 12 en
+alemán, 8 en portugués; **0,0467 USD reales**. Excel de revisión: `storage/app/requirements/muestra_requisitos_50.xlsx`
+(no se versiona: tiene el texto de las ofertas).
+
+Promedio por oferta: 7,4 funciones, 9,9 requisitos (1,9 deseables), 3,3 habilidades blandas, 0,6 idiomas; años de
+experiencia en 28 de 50, formación en 27 de 50; ninguna marcada como texto insuficiente.
+
+Lo que se ve en una primera lectura (para revisar en el Excel):
+
+- Cuando el aviso lista tareas como "conocimientos", la IA repite las funciones como requisitos (p. ej. "Monitoreo de
+  eventos", "Escalamiento de incidentes").
+- Algunas conductas quedan como requisito "otro" ("Mentoring") en vez de función o habilidad blanda.
+- Formación a veces vaga ("Carrera Profesional"); idiomas sin nivel cuando el texto no lo dice.
+- Datos de origen: Arbeitnow guarda país "El Salvador" o "Latinoamérica" para avisos alemanes o remotos (no es de
+  la extracción).
+
+El histórico (≈ 5 300-6 500 ofertas con texto completo, ≈ 3,5-4 USD por la Batch API) **no se procesa** hasta tu
+revisión.
