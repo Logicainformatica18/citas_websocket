@@ -876,6 +876,10 @@ Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 8. Sin 
 - Local: 8 599 ofertas marcadas; 2026-s2 Ciberseguridad −60 %, Redes (admin.) −65 %, DevOps −13 %, Soporte −21 %,
   nivel Practicante 7,8 % → 2,6 % del total. Detalle y pase a prod: `nuevos_indicadores/06_cursos_como_oferta.md`.
 
+**Pase a producción:** todo lo pendiente (requisitos y funciones, exclusión por empresa, reed, Perú, clasificación,
+roles y duplicados) está en `docs/produccion/PASE_PENDIENTE.md`, que se actualiza en cada commit que agrega un paso
+de prod y se archiva en `docs/produccion/pases/AAAA-MM-DD.md` al enviarse.
+
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**
   (`course_language`): los 6 lenguajes nuevos solo los buscan Adzuna, Arbeitnow, Computrabajo, Jooble, Selecta y
