@@ -135,7 +135,7 @@ public function handle()
                         ->where('source', 'reed')
                         ->first()) {
                         OfferEntityLinker::for('languages')->attach($existing, [$languageId]);
-                        OfferText::fill($existing, $job['jobDescription'] ?? '');
+                        ReedDetail::refresh($existing, $job['jobDescription'] ?? null);   // detalle si aún no tiene el texto completo
 
                         $this->stats['skipped']++;
                         $totalSkippedAll++;

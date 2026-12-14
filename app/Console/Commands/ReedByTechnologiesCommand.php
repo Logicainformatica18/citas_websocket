@@ -165,7 +165,7 @@ class ReedByTechnologiesCommand extends Command
 
                     if ($existing) {
                         OfferEntityLinker::for('technologies')->attach($existing, [$technologyId]);
-                        OfferText::fill($existing, $job['jobDescription'] ?? '');
+                        ReedDetail::refresh($existing, $job['jobDescription'] ?? null);   // detalle si aún no tiene el texto completo
                         $this->stats['skipped']++;
                         $totalSkippedAll++;
                         continue;

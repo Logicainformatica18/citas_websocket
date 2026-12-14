@@ -162,7 +162,7 @@ public function handle()
                     if ($existing) {
                         $existing->methodologies()
                             ->syncWithoutDetaching([$methodologyId]);
-                        OfferText::fill($existing, $job['jobDescription'] ?? '');
+                        ReedDetail::refresh($existing, $job['jobDescription'] ?? null);   // detalle si aún no tiene el texto completo
                         $this->stats['skipped']++;
                         $totalSkippedAll++;
                         continue;

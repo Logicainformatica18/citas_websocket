@@ -11,6 +11,8 @@ use App\Models\CompetencyMetric;
 use App\Models\City;
 use App\Helpers\CountryNormalizer;
 use App\Helpers\RegionHelper;
+use App\Support\OfferText;
+use App\Support\ReedDetail;
 use Carbon\Carbon;
 
 class ReedByCompetenciesCommand extends Command
@@ -77,6 +79,7 @@ class ReedByCompetenciesCommand extends Command
 
                 if ($existing) {
                     $existing->competencies()->syncWithoutDetaching([$competencyId]);
+                    ReedDetail::refresh($existing, $job['jobDescription'] ?? null);   // detalle si aún no tiene el texto completo
                     $this->stats['skipped']++;
                     continue;
                 }
@@ -107,7 +110,8 @@ class ReedByCompetenciesCommand extends Command
 
                 $publishedAt = $this->parseReedDate($job['date'] ?? null);
 
-                // ✔ CREAR OFERTA
+                // ✔ CREAR OFERTA (descripción completa del detalle; si no, el extracto de la búsqueda)
+                $offerText = OfferText::text(ReedDetail::description($job['jobId'] ?? null) ?? ($job['jobDescription'] ?? ''));
                 $offer = JobOffer::create([
                     'title'          => $job['jobTitle'] ?? '',
                     'company'        => $job['employerName'] ?? '',
@@ -128,7 +132,8 @@ class ReedByCompetenciesCommand extends Command
                     'url'            => $job['jobUrl'] ?? null,
                     'search_query'   => $competencyName,
                     'published_at'   => $publishedAt,
-                ]);
+                    'description'    => $offerText,
+                ] + OfferText::functions($offerText));
 
                 $offer->competencies()->syncWithoutDetaching([$competencyId]);
                 $totalNew++;

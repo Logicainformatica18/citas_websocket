@@ -37,8 +37,6 @@ class BackfillOfferTextCommand extends Command
 
     protected $description = 'Recupera la descripción completa de ofertas aún publicadas de reed (detalle por id) y Arbeitnow (listado vigente)';
 
-    private const SKIP_DAYS = 30;
-
     public function handle(): int
     {
         $since = $this->option('since') ?: now()->subDays(45)->toDateString();
@@ -74,7 +72,7 @@ class BackfillOfferTextCommand extends Command
         $offers = $this->pending('reed', $since)->orderByDesc('published_at')->get(['id', 'external_id', 'description', 'functions']);
         $total = $offers->count();
         if (! $this->option('retry')) {
-            $offers = $offers->reject(fn ($o) => Cache::has(self::skipKey($o->id)))->values();
+            $offers = $offers->reject(fn ($o) => Cache::has(ReedDetail::skipKey($o->id)))->values();
         }
         $skipped = $total - $offers->count();
         $offers = $offers->take(max(1, (int) $this->option('limit')))->values();
@@ -91,7 +89,7 @@ class BackfillOfferTextCommand extends Command
             if ($text === null || mb_strlen($text) <= mb_strlen(trim((string) $offer->description))) {
                 $stats['sin_detalle']++;
                 if (! $dry) {
-                    Cache::put(self::skipKey($offer->id), $code, now()->addDays(self::SKIP_DAYS));
+                    Cache::put(ReedDetail::skipKey($offer->id), $code, now()->addDays(ReedDetail::SKIP_DAYS));
                 }
             } else {
                 $hadFunctions = $offer->functions !== null;
@@ -171,10 +169,5 @@ class BackfillOfferTextCommand extends Command
         $this->table(['Resultado', 'Valor'], array_map(fn ($k, $v) => [$k, $v], array_keys($stats), $stats));
 
         return self::SUCCESS;
-    }
-
-    private static function skipKey(int $id): string
-    {
-        return "offers:backfill-text:reed:sin-detalle:{$id}";
     }
 }

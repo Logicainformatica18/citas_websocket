@@ -203,7 +203,7 @@ class ReedByCertificationsCommand extends Command
                                 OfferEntityLinker::for('certifications')->attachIfConfirmed($existing, $certificationId, false, $job['jobDescription'] ?? null);
                             }
 
-                            OfferText::fill($existing, $job['jobDescription'] ?? '');
+                            ReedDetail::refresh($existing, $job['jobDescription'] ?? null);   // detalle si aún no tiene el texto completo
 
                             $this->stats['skipped']++;
                             $totalSkippedAll++;

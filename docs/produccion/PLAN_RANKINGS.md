@@ -855,6 +855,17 @@ Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 8. Sin 
   `2026_12_03_000001_add_role_index_to_indicator_facts.php`. Recalcular: `indicators:refresh-all --only=roles`.
 - Ver `FASE1_ROLES.md`, sección 11.
 
+### reed: detalle también al reencontrar; cursos de pago presentados como oferta (2026-12-14)
+
+- `ReedDetail::refresh($existing, $snippet)`: los scrapers de reed (`reed:languages|technologies|methodologies|
+  certifications` en `jobs:run-all` y `reed:competencies`, que antes no guardaba texto) piden `/api/1.0/jobs/{id}` al
+  **reencontrar** una oferta con menos de 1 000 caracteres; antes solo lo hacían al crear. No pide las `no_ti`; la
+  marca "sin detalle" (30 días, caché) es la misma de `offers:backfill-text reed`. Test `ReedDetailRefreshTest`.
+- Cursos de pago o financiados presentados como oferta (ITOL Recruit, Qualify Nation, Newto Training, IT Career
+  Switch, Netcom Online Learning, HGV Training Network): ≈ 8 560 ofertas de reed en `observatorio_5`, 5,3 % de lo que
+  cuenta en 2026-s2. La API no entrega "Training Course" (`contractType` = Permanent). La regla 3 del prompt v3
+  ("trainee de desarrollo = ti") las clasificaría como TI. **Solo reporte y propuesta; pendiente de aprobación.**
+
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**
   (`course_language`): los 6 lenguajes nuevos solo los buscan Adzuna, Arbeitnow, Computrabajo, Jooble, Selecta y

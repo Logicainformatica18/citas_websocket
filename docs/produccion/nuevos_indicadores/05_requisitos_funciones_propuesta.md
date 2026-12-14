@@ -53,7 +53,11 @@ La base `observatorio_2` de otra PC **no tiene** la recolección ni las extracci
    Sin `config:cache`, `route:cache` ni `optimize`. Opcional:
    - `jobs:import-source {fuente} --refresh --limit=1000` antes del import, para que crucen las 843 de las fuentes
      nuevas;
-   - `offers:backfill-text reed`, para traer el texto completo de reed.
+   - `offers:backfill-text reed --since=<hoy − 45 días> --limit=3000` (con nohup y log; ≈ 0,4 s por oferta), para
+     traer el texto completo de los avisos de reed aún publicados. Desde el 2026-12-14 los scrapers de reed
+     (`reed:languages|technologies|methodologies|certifications|competencies`) piden el detalle al crear **y al
+     reencontrar** una oferta sin texto completo (`ReedDetail::refresh()`), así que el backfill solo cubre lo que
+     no se vuelva a ver. Comparten la marca "sin detalle" (30 días): no se repiten peticiones a avisos retirados.
 2. **Extracción diaria de lo nuevo** en `jobs:run-all` (después de `mark-duplicates` y antes de
    `indicators:refresh-all`):
    - `requirements:extract --collect` del lote anterior;
