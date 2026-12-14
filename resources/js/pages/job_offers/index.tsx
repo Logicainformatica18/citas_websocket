@@ -190,6 +190,9 @@ export default function JobOffersIndex() {
         <Link href="/job-offers/title-exclusions" className="px-4 py-2 rounded-md shadow flex items-center gap-2 bg-[#0C647A] hover:bg-[#0a5466] text-white pointer-coarse:min-h-11">
           <ShieldOff className="w-4 h-4" /> Exclusión por título (roles no TI)
         </Link>
+        <Link href="/job-offers/company-exclusions" className="px-4 py-2 rounded-md shadow flex items-center gap-2 bg-[#0C647A] hover:bg-[#0a5466] text-white pointer-coarse:min-h-11">
+          <ShieldOff className="w-4 h-4" /> Exclusión por empresa (cursos)
+        </Link>
       </div>
       {exporting && <div className="mb-4"><ProcessBar process={exportProc} /></div>}
 

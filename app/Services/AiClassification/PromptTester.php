@@ -22,7 +22,11 @@ class PromptTester
         try {
             $base = Prompts::version((int) $test->base_version_id);
             $draft = Prompts::version((int) $test->draft_version_id);
-            [$items, $lines] = $test->kind === 'offers' ? $this->offerSample((int) $test->sample_size) : $this->trendSample((int) $test->sample_size);
+            // Muestra elegida (ai:prompt-test --offers=…): result trae {"offer_ids": [...], "with_description": bool}
+            $preset = $test->kind === 'offers' && $test->status !== 'terminada' ? json_decode((string) ($test->result ?? ''), true) : null;
+            [$items, $lines] = $test->kind === 'offers'
+                ? $this->offerSample((int) $test->sample_size, $preset['offer_ids'] ?? null, (bool) ($preset['with_description'] ?? false))
+                : $this->trendSample((int) $test->sample_size);
             $cost = 0.0;
             $answers = [];
             foreach (['base' => $base, 'draft' => $draft] as $tag => $v) {
@@ -61,19 +65,25 @@ class PromptTester
         }
     }
 
-    /** Ofertas al azar que no excluyó una keyword. */
-    private function offerSample(int $n): array
+    /**
+     * Ofertas al azar que no excluyó una keyword, o las elegidas ($ids, en ese orden). $withDescription manda la
+     * descripción también en los títulos específicos (como la segunda pasada), para probar reglas que dependen del texto.
+     */
+    private function offerSample(int $n, ?array $ids = null, bool $withDescription = false): array
     {
-        $rows = DB::table('job_offers as jo')->where(fn ($q) => $q->whereNull('jo.ti_origin')->orWhere('jo.ti_origin', '<>', 'keyword'))
-            ->where('jo.ti_status', '<>', 'en_proceso')->inRandomOrder()->limit($n)
-            ->selectRaw('jo.id, jo.title, jo.company, jo.source, jo.ti_status, jo.ti_origin, ' . OfferClassifier::DESC . ' AS d')->get();
+        $q = DB::table('job_offers as jo')
+            ->selectRaw('jo.id, jo.title, jo.company, jo.source, jo.ti_status, jo.ti_origin, ' . OfferClassifier::DESC . ' AS d');
+        $rows = $ids
+            ? $q->whereIn('jo.id', $ids)->get()->sortBy(fn ($r) => array_search($r->id, $ids))->values()
+            : $q->where(fn ($w) => $w->whereNull('jo.ti_origin')->orWhere('jo.ti_origin', '<>', 'keyword'))
+                ->where('jo.ti_status', '<>', 'en_proceso')->inRandomOrder()->limit($n)->get();
         $chars = (int) config('ai_classification.description_chars', 2000);
         $items = [];
         $lines = [];
         $i = 0;
         foreach ($rows as $r) {
             $generic = TitleKey::isGeneric((string) $r->title);
-            $text = $generic ? OfferClassifier::clean(OfferClassifier::plain($r->d), $chars) : '';
+            $text = $generic || $withDescription ? OfferClassifier::clean(OfferClassifier::plain($r->d), $chars) : '';
             $items[++$i] = ['id' => $r->id, 'title' => $r->title, 'company' => $r->company, 'source' => $r->source,
                 'generic' => $generic, 'current' => $r->ti_status, 'origin' => $r->ti_origin];
             $lines[$i] = $i . "\t" . OfferClassifier::clean($r->title, 200) . "\t" . OfferClassifier::clean($r->company, 80) . "\t" . $text;

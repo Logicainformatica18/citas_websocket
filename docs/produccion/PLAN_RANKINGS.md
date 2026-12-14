@@ -864,7 +864,17 @@ Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 8. Sin 
 - Cursos de pago o financiados presentados como oferta (ITOL Recruit, Qualify Nation, Newto Training, IT Career
   Switch, Netcom Online Learning, HGV Training Network): ≈ 8 560 ofertas de reed en `observatorio_5`, 5,3 % de lo que
   cuenta en 2026-s2. La API no entrega "Training Course" (`contractType` = Permanent). La regla 3 del prompt v3
-  ("trainee de desarrollo = ti") las clasificaría como TI. **Solo reporte y propuesta; pendiente de aprobación.**
+  ("trainee de desarrollo = ti") las clasificaría como TI. **Aprobado e implementado el mismo día** (ver abajo).
+
+### Cursos presentados como oferta: exclusión por empresa, sospechosas y regla del prompt (2026-12-14)
+
+- Migración `2026_12_14_000001_create_company_exclusions.php` (lista + marcas con el estado anterior; semilla de 6
+  empresas). `job-offers:apply-company-exclusions [--dry-run] [--suspects] [--revert-all]`; las ofertas nuevas de esas
+  empresas se guardan `no_ti` / `manual`. Página Empleos → Exclusión por empresa (con pestaña Sospechosas).
+- `RequirementFacts` ignora extracciones de ofertas `no_ti`. Prompt `ofertas_v3_formacion.txt` (versión 3, borrador en
+  local); `ai:prompt-version` y `ai:prompt-test --draft --offers --with-description`.
+- Local: 8 599 ofertas marcadas; 2026-s2 Ciberseguridad −60 %, Redes (admin.) −65 %, DevOps −13 %, Soporte −21 %,
+  nivel Practicante 7,8 % → 2,6 % del total. Detalle y pase a prod: `nuevos_indicadores/06_cursos_como_oferta.md`.
 
 ### Pendientes fuera de alcance (anotados, no tocados)
 - Greenhouse, GetOnBoard, reed, Remotive, RemoteOk, USAJOBS, Wantedly y BuiltIn solo buscan lenguajes **con cursos**

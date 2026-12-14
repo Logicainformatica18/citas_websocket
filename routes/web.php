@@ -762,6 +762,15 @@ Route::get(
         Route::delete('/title-exclusions/{keyword}', [JobOfferTitleExclusionController::class, 'destroy']);
         Route::get('/title-exclusions/{keyword}/examples', [JobOfferTitleExclusionController::class, 'examples'])->middleware('throttle:30,1');
         Route::get('/processes/{process}', [JobOfferTitleExclusionController::class, 'status'])->name('job_offers.process');
+
+        // Exclusión por empresa: cursos o programas de formación publicados como oferta (marca no_ti, no borra)
+        Route::get('/company-exclusions', [\App\Http\Controllers\JobOfferCompanyExclusionController::class, 'index'])->name('job_offers.company_exclusions');
+        Route::post('/company-exclusions', [\App\Http\Controllers\JobOfferCompanyExclusionController::class, 'store']);
+        Route::post('/company-exclusions/apply', [\App\Http\Controllers\JobOfferCompanyExclusionController::class, 'apply'])->middleware('throttle:6,1');
+        Route::post('/company-exclusions/suspects', [\App\Http\Controllers\JobOfferCompanyExclusionController::class, 'suspects'])->middleware('throttle:3,1');
+        Route::put('/company-exclusions/{exclusion}', [\App\Http\Controllers\JobOfferCompanyExclusionController::class, 'update'])->whereNumber('exclusion');
+        Route::patch('/company-exclusions/{exclusion}/toggle', [\App\Http\Controllers\JobOfferCompanyExclusionController::class, 'toggle'])->whereNumber('exclusion');
+        Route::get('/company-exclusions/{exclusion}/examples', [\App\Http\Controllers\JobOfferCompanyExclusionController::class, 'examples'])->whereNumber('exclusion')->middleware('throttle:30,1');
     });
 
     Route::get('/job-offers/{id}', [JobOfferController::class, 'show'])->whereNumber('id')

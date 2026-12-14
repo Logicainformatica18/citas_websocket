@@ -6,6 +6,7 @@ use App\Services\AiClassification\OfferClassifier;
 use App\Services\AiClassification\TitleKey;
 use App\Services\Indicators\IndicatorScope;
 use Illuminate\Support\Facades\DB;
+use App\Services\JobOffers\CompanyExclusionService;
 use App\Services\JobOffers\TitleExclusionMatcher;
 use App\Services\JobOffers\TitleExclusionStats;
 use App\Services\JobOffers\VacancyKey;
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\Schema;
 use App\Models\Certification;
 class JobOffer extends Model
 {
+    /** Exclusión por empresa que aplicó a la oferta al crearla (no es columna: la marca va en job_offer_company_exclusion_marks). */
+    public ?int $companyExclusionId = null;
+
     use HasFactory;
 
     protected $table = 'job_offers';
@@ -27,6 +31,8 @@ class JobOffer extends Model
      *     (save() devuelve false; lo cuenta TitleExclusionStats y se registra al terminar el scraper).
      *   - updating: si cambia el título de una oferta existente, se recalcula title_exclusion_id.
      * Las ofertas existentes se marcan con php artisan job-offers:apply-title-exclusions.
+     * Exclusión por empresa (job_offer_company_exclusions): la oferta nueva SÍ se guarda, pero no_ti / manual y con su
+     * marca (CompanyExclusionService); las existentes, con php artisan job-offers:apply-company-exclusions.
      */
     protected static function booted(): void
     {
@@ -41,9 +47,19 @@ class JobOffer extends Model
                 $offer->title_key = TitleKey::key($offer->title) ?: OfferClassifier::EMPTY_KEY;
                 $offer->inheritTitleClassification();
             }
+            // Exclusión por empresa (cursos presentados como oferta): se guarda, pero no_ti y con su marca
+            if (self::hasTiStatusColumn() && ($exclusion = CompanyExclusionService::excludeNew($offer)) !== null) {
+                $offer->companyExclusionId = $exclusion;
+            }
             // Deduplicación de vacantes (empresa + título sin región); las marcas las pone job-offers:mark-duplicates
             if (self::hasVacancyKeyColumn()) {
                 $offer->vacancy_key = VacancyKey::key($offer->company, $offer->title);
+            }
+        });
+
+        static::created(function (JobOffer $offer) {
+            if ($offer->companyExclusionId !== null) {
+                CompanyExclusionService::markNew((int) $offer->getKey(), $offer->companyExclusionId);
             }
         });
 

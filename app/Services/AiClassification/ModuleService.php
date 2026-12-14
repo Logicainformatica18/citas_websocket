@@ -3,6 +3,7 @@
 namespace App\Services\AiClassification;
 
 use App\Services\Indicators\IndicatorScope;
+use App\Services\JobOffers\CompanyExclusionService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -172,6 +173,10 @@ class ModuleService
             $q = DB::table('job_offers')->where('title_key', $titleKey)
                 ->where(fn ($w) => $w->whereNull('ti_origin')->orWhereIn('ti_origin', ['ia', 'manual']))
                 ->whereIn('ti_status', $generic ? [$fromStatus] : ['pendiente', 'ti', 'no_ti', 'dudosa']);
+            // Las ofertas excluidas por empresa (cursos presentados como oferta) no cambian al reclasificar el título
+            if ($marked = CompanyExclusionService::markedSubquery()) {
+                $q->whereRaw($marked);
+            }
             $n = (clone $q)->count();
             $rid = DB::table('ai_classification_results')->insertGetId([
                 'kind' => 'offer_title', 'item_key' => $titleKey, 'status' => $to, 'origin' => 'manual', 'pass' => 'manual',
@@ -199,6 +204,9 @@ class ModuleService
         $offer = DB::table('job_offers')->where('id', $id)->first(['id', 'ti_origin']);
         if (! $offer || $offer->ti_origin === 'keyword') {
             throw new RuntimeException('La oferta no existe o la excluyó una keyword (corrígela con una excepción de la exclusión por título)');
+        }
+        if (CompanyExclusionService::ready() && DB::table(CompanyExclusionService::MARKS)->where('job_offer_id', $id)->whereNull('reverted_at')->exists()) {
+            throw new RuntimeException('La oferta está excluida por empresa (curso presentado como oferta): corrígela en Empleos → Exclusión por empresa');
         }
         $rid = DB::table('ai_classification_results')->insertGetId([
             'kind' => 'offer', 'item_key' => (string) $id, 'status' => $to, 'origin' => 'manual', 'pass' => 'manual',
@@ -359,7 +367,8 @@ class ModuleService
             ->orderByDesc('t.id')->limit(20)
             ->get(['t.*', 'd.version AS draft_version', 'b.version AS base_version'])
             ->map(function ($t) {
-                $t->result = $t->result ? json_decode($t->result, true) : null;
+                // Pendiente con muestra elegida (ai:prompt-test --offers): result trae los ids, no los resultados
+                $t->result = $t->result && $t->status === 'terminada' ? json_decode($t->result, true) : null;
 
                 return $t;
             })->all();
