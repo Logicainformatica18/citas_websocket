@@ -58,12 +58,15 @@ La base `observatorio_2` de otra PC **no tiene** la recolección ni las extracci
      (`reed:languages|technologies|methodologies|certifications|competencies`) piden el detalle al crear **y al
      reencontrar** una oferta sin texto completo (`ReedDetail::refresh()`), así que el backfill solo cubre lo que
      no se vuelva a ver. Comparten la marca "sin detalle" (30 días): no se repiten peticiones a avisos retirados.
-2. **Extracción diaria de lo nuevo** en `jobs:run-all` (después de `mark-duplicates` y antes de
-   `indicators:refresh-all`):
-   - `requirements:extract --collect` del lote anterior;
-   - `requirements:extract --submit --origin=diario --max-offers=…`.
-
-   Falta agregarlo y medir el costo (≈ 1-4 USD/mes). Sin esto, en prod las ofertas nuevas no se extraen.
+2. ~~**Extracción diaria de lo nuevo**~~ **Hecho (2026-12-14):** `requirements:extract --daily` en `jobs:run-all`
+   (después de `mark-duplicates`, antes de `indicators:refresh-all`). Recoge los lotes terminados y envía lo nuevo
+   (origen "diario") de los semestres de los últimos 60 días, con el tope de 200 por rol y semestre y como mucho
+   `ai_classification.requirements_daily_max_offers` (300) ofertas por corrida. Si la IA está apagada, solo recoge.
+   - Corrida real en local: 2 ofertas pendientes (el resto del semestre ya llegó al tope), lote de 16 s,
+     **0,0011 USD** (0,00055 USD por oferta; el histórico salió a 0,00049).
+   - Volumen esperado: en noviembre entraron 92 candidatas por día (máximo 483). Al inicio de un semestre, con los
+     topes vacíos, ≈ 0,05 USD/día; con el tope de 300 por corrida, como mucho ≈ 0,17 USD/día. Cuando los roles
+     llegan a 200, casi nada (solo Perú, LatAm y roles chicos).
 3. **Catálogo** (`requirement_items` / `requirement_item_aliases`). Una pasada de IA agrupa las frases en
    elementos canónicos:
    - requisitos globales;

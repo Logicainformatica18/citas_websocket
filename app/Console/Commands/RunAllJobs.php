@@ -257,6 +257,10 @@ class RunAllJobs extends Command
 // (duplicate_of_id) para que cuente una vez en los indicadores, sin borrar filas. Después de ai:classify (las no TI
 // no participan) y antes de los recálculos.
 'job-offers:mark-duplicates',
+// Requisitos y funciones: recoge los lotes del día anterior y envía lo nuevo con texto completo (Batch API, origen
+// "diario"; tope por corrida en ai_classification.requirements_daily_max_offers y 200 por rol y semestre). Después de
+// roles:classify y mark-duplicates (necesita rol y vacante única) y antes de indicators:refresh-all.
+'requirements:extract --daily',
 // Recalcula el resumen del Ranking de Lenguajes con los datos ya importados y normalizados
 'ranking:refresh-languages',
 // Ídem para el Ranking de Tecnologías

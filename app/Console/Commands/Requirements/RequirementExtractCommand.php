@@ -22,6 +22,9 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  *
  *   --submit               histórico por la Batch API (−50 %): lo que falte, en lotes de --max-requests peticiones.
  *   --collect / --status   recoge los lotes terminados / muestra su estado.
+ *   --daily                jobs:run-all: recoge los lotes terminados y envía lo nuevo (origen "diario") de los semestres
+ *                          de los últimos 60 días, con el mismo tope por rol y semestre y como mucho
+ *                          ai_classification.requirements_daily_max_offers ofertas (o --max-offers).
  */
 class RequirementExtractCommand extends Command
 {
@@ -37,6 +40,7 @@ class RequirementExtractCommand extends Command
         {--submit : histórico por la Batch API (lo que falte)}
         {--collect : recoge los lotes terminados}
         {--status : estado de los lotes}
+        {--daily : jobs:run-all: collect + submit de lo nuevo con tope por corrida}
         {--origin=historico : historico o diario (con --submit)}
         {--max-offers= : con --submit, como mucho estas ofertas}
         {--max-requests=400 : peticiones (de 5 ofertas) por lote}
@@ -61,16 +65,10 @@ class RequirementExtractCommand extends Command
         if ($this->option('collect') || $this->option('status')) {
             return $this->batches($extractor, (bool) $this->option('collect'));
         }
-        $semesters = $this->semesters((string) $this->option('since'));
-
-        $this->line('Buscando ofertas TI con rol y texto completo (' . implode(', ', array_map(fn ($s) => "{$s[0]}-{$s[1]}", $semesters)) . ')…');
-        // Las ya extraídas (versión vigente) cuentan para el tope por rol y semestre; después se quitan de lo que se envía
-        $done = DB::table('job_offer_extractions')->where('prompt_version', RequirementExtractor::VERSION)->pluck('job_offer_id')->flip()->all();
-        $all = RequirementSample::candidates($semesters, false);
-        $capped = RequirementSample::cap($all, max(1, (int) $this->option('cap')), 20261208, $done);
-        $candidates = array_values(array_filter($all, fn ($c) => ! isset($done[$c['id']])));
-        $selected = array_values(array_filter($capped, fn ($c) => ! isset($done[$c['id']])));
-        $this->line(sprintf('Ya extraídas dentro del tope: %d · pendientes: %d', count($capped) - count($selected), count($selected)));
+        if ($this->option('daily')) {
+            return $this->daily($extractor);
+        }
+        [$candidates, $selected] = $this->select($this->semesters((string) $this->option('since')));
 
         if ($this->option('dry-run')) {
             $this->report($candidates, $selected);
@@ -102,7 +100,7 @@ class RequirementExtractCommand extends Command
                 return self::FAILURE;
             }
 
-            return $this->submit($extractor, $selected);
+            return $this->submit($extractor, $selected, (int) $this->option('max-offers'), $this->option('origin') === 'diario' ? 'diario' : 'historico');
         }
 
         $this->error('Indica --dry-run, --sample=50 --direct, --submit, --collect o --status.');
@@ -110,12 +108,48 @@ class RequirementExtractCommand extends Command
         return self::FAILURE;
     }
 
+    /**
+     * Candidatas con texto completo y selección dentro del tope por rol y semestre, sin las ya extraídas.
+     *
+     * @return array{0: list<array>, 1: list<array>}
+     */
+    private function select(array $semesters): array
+    {
+        $this->line('Buscando ofertas TI con rol y texto completo (' . implode(', ', array_map(fn ($s) => "{$s[0]}-{$s[1]}", $semesters)) . ')…');
+        // Las ya extraídas (versión vigente) cuentan para el tope por rol y semestre; después se quitan de lo que se envía
+        $done = DB::table('job_offer_extractions')->where('prompt_version', RequirementExtractor::VERSION)->pluck('job_offer_id')->flip()->all();
+        $all = RequirementSample::candidates($semesters, false);
+        $capped = RequirementSample::cap($all, max(1, (int) $this->option('cap')), 20261208, $done);
+        $candidates = array_values(array_filter($all, fn ($c) => ! isset($done[$c['id']])));
+        $selected = array_values(array_filter($capped, fn ($c) => ! isset($done[$c['id']])));
+        $this->line(sprintf('Ya extraídas dentro del tope: %d · pendientes: %d', count($capped) - count($selected), count($selected)));
+
+        return [$candidates, $selected];
+    }
+
+    /** jobs:run-all: recoge los lotes del día anterior y envía lo nuevo (Batch API, origen "diario"). Nunca falla la corrida. */
+    private function daily(RequirementExtractor $extractor): int
+    {
+        foreach ($extractor->collect() as $id => $r) {
+            $this->line("lote {$id}: " . (is_array($r) ? json_encode($r, JSON_UNESCAPED_UNICODE) : $r));
+        }
+        if (! AiSettings::enabled()) {
+            $this->warn('Interruptor de emergencia: IA apagada; no se envía nada.');
+
+            return self::SUCCESS;
+        }
+        $max = (int) ($this->option('max-offers') ?: config('ai_classification.requirements_daily_max_offers', 300));
+        [, $selected] = $this->select($this->semesters(now('America/Lima')->subDays(60)->toDateString()));
+
+        return $this->submit($extractor, $selected, max(1, $max), 'diario');
+    }
+
     /** Histórico por la Batch API: lo que falta (sin extracción de la versión vigente y fuera de los lotes en curso). */
-    private function submit(RequirementExtractor $extractor, array $selected): int
+    private function submit(RequirementExtractor $extractor, array $selected, int $max, string $origin): int
     {
         $busy = RequirementExtractor::inFlight();
         $selected = array_values(array_filter($selected, fn ($c) => ! isset($busy[$c['id']])));
-        if ($max = (int) $this->option('max-offers')) {
+        if ($max > 0) {
             $selected = array_slice($selected, 0, $max);
         }
         if (! $selected) {
@@ -134,7 +168,6 @@ class RequirementExtractCommand extends Command
         }
         $e = RequirementExtractor::estimate(count($offers), array_sum(array_map(fn ($o) => mb_strlen($o['text']), $offers)), true);
         $this->line("Se envían {$e['ofertas']} ofertas en {$e['peticiones']} peticiones · costo estimado (Batch API): {$e['usd']} USD");
-        $origin = $this->option('origin') === 'diario' ? 'diario' : 'historico';
         foreach ($extractor->submit($offers, $origin, (int) $this->option('max-requests'), (int) $this->option('max-in-flight')) as $r) {
             $this->line(json_encode($r, JSON_UNESCAPED_UNICODE));
         }

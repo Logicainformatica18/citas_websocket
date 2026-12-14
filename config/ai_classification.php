@@ -28,6 +28,10 @@ return [
     // ai:classify (lo nuevo, en jobs:run-all): tope de elementos por corrida y por tipo (corte de costo)
     'sync_max_items' => 5000,
 
+    // Requisitos y funciones (requirements:extract --daily en jobs:run-all): ofertas nuevas como mucho por corrida
+    // (Batch API, ≈ 0,0005 USD por oferta). Además rige el tope de 200 por rol y semestre.
+    'requirements_daily_max_offers' => 300,
+
     // Batch API: peticiones por archivo (la API admite 50 000; lotes más chicos fallan menos por el límite de
     // tokens en cola de la cuenta)
     'batch_max_requests' => 2000,

@@ -75,12 +75,13 @@ Perú y descripciones completas de reed. No se borra información.
     nohup php artisan indicators:refresh-all > storage/logs/refresh_all_<fecha>.log 2>&1 &
     ```
     Esperar a "Listo: … pasos" en el log.
-14. Reactivar el cron.
-15. Al día siguiente (los lotes del paso 12 tardan hasta 24 h):
+14. Reactivar el cron. Desde este pase, `jobs:run-all` incluye `requirements:extract --daily`: recoge los lotes del
+    día anterior (incluidos los del paso 12) y envía las ofertas nuevas con texto completo, como mucho 300 por corrida
+    (`requirements_daily_max_offers` en `config/ai_classification.php`) y 200 por rol y semestre. Costo esperado:
+    ≈ 0,05 USD/día (máximo ≈ 0,17 USD/día con el tope de 300).
+15. Al día siguiente, comprobar que los lotes se recogieron (lo hace el cron; a mano solo si hace falta):
     ```sh
     php artisan requirements:extract --status
-    php artisan requirements:extract --collect
-    php artisan indicators:refresh-all --only=requisitos
     ```
 
 **No ejecutar config:cache, route:cache ni optimize. Sin cambios en .env.**
