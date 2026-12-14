@@ -26,7 +26,7 @@ return new class extends Migration
                 $t->string('slug', 160)->unique();
                 $t->string('name', 200);
                 $t->enum('class', ['requisito', 'funcion']);
-                $t->enum('type', ['tecnico', 'blando', 'formacion', 'experiencia', 'idioma', 'certificacion', 'otro', 'funcion']);
+                $t->string('type', 20);                                        // tecnologia | conocimiento | certificacion | dominio | otro | blando | idioma | funcion
                 $t->string('family', 80)->nullable();                       // familia de roles (solo funciones)
                 $t->string('entity_type', 30)->nullable();                  // technologies | languages | certifications | methodologies
                 $t->unsignedBigInteger('entity_id')->nullable();

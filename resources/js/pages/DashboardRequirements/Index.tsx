@@ -6,13 +6,14 @@ import AppLayout from "@/layouts/app-layout";
 import { Head, router, usePage } from "@inertiajs/react";
 import { type BreadcrumbItem } from "@/types";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Info, Minus } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, BookOpen, ChevronRight, Download, Info, Minus } from "lucide-react";
 import HelpIcon from "@/components/ui/HelpIcon";
 import { PERIOD_LABEL, PERIOD_OPTIONS, type Period, useCurrentSemester, yearOptions } from "@/lib/semester";
+import { CatalogDialog, type PanelTarget, RequirementSheet } from "./RequirementPanel";
 
 type Scope = "todos" | "pe" | "latam" | "resto";
 type Item = { key: string; req: number; des: number; pct: number; pct_req: number; pct_des: number };
-type Requirement = Item & { type: string; variation: number | null };
+type Requirement = Item & { type: string; item_id: number | null; variation: number | null };
 type RoleOption = { id: number; slug: string; name: string; family: string; career_id: number | null; career2_id: number | null; n: number };
 
 type Props = {
@@ -23,6 +24,7 @@ type Props = {
         periodo_label: string;
         updated_at: string | null;
         catalog_approved: boolean;
+        catalog: number;
         thresholds: { min: number; small: number; variation: number };
     };
     data: {
@@ -31,11 +33,16 @@ type Props = {
         coverage_pct: number;
         scopes: Record<"pe" | "latam" | "resto", number> | null;
         langs: Item[];
+        sources: Item[];
         sample: "insuficiente" | "pequena" | "ok";
         variation: boolean;
+        variation_reason: string | null;
         previous: { year: number; period: Period; n: number };
-        requirements: Requirement[];
-        functions: Item[];
+        technical: Requirement[];
+        soft: Requirement[];
+        language_req: Requirement[];
+        domain: Requirement[];
+        functions: Requirement[];
         experience: Item[];
         education: Item[];
         education_area: Item[];
@@ -82,14 +89,28 @@ const AREA: Record<string, string> = {
 };
 const LEVEL: Record<string, string> = { sin_nivel: "sin nivel", basico: "básico", intermedio: "intermedio", avanzado: "avanzado", nativo: "nativo" };
 
-type Tab = "requisitos" | "perfil" | "funciones";
+type Tab = "tecnicos" | "blandas" | "idiomas" | "perfil" | "funciones";
+const TECH_TYPES = ["tecnologia", "conocimiento", "certificacion"];
 
 export default function RequirementFindingsPage() {
-    const { filters, meta, data, roles, careers } = usePage<Props>().props;
+    const { filters, meta, data, roles, careers, permissions } = usePage<Props & { permissions: string[] }>().props;
     const currentSemester = useCurrentSemester();
-    const [tab, setTab] = useState<Tab>("requisitos");
+    const [tab, setTab] = useState<Tab>("tecnicos");
     const [type, setType] = useState<string>("");
     const [roleSearch, setRoleSearch] = useState("");
+    const [panel, setPanel] = useState<PanelTarget | null>(null);
+    const [catalogOpen, setCatalogOpen] = useState(false);
+    const isAdmin = (permissions ?? []).includes("administrar");
+    // Filtros actuales (para el panel de detalle y el Excel)
+    const params = useMemo(() => {
+        const p: Record<string, string | number> = { year: meta.year, period: meta.period };
+        if (filters.scope !== "todos") p.scope = filters.scope;
+        if (filters.career) p.career = filters.career;
+        if (filters.role) p.role = filters.role;
+        return p;
+    }, [meta.year, meta.period, filters.scope, filters.career, filters.role]);
+    const exportUrl = `${URL}/export?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()}`;
+    const open = (cls: "requisito" | "funcion") => (r: Requirement) => setPanel({ class: cls, item_id: r.item_id, type: cls === "funcion" ? null : r.type, key: r.key });
 
     type Query = { year: number; period: Period; scope: Scope; career: number | null; role: string | null };
     const go = (over: Partial<Query>) => {
@@ -122,8 +143,13 @@ export default function RequirementFindingsPage() {
     const career = careers.find((c) => c.id === filters.career) ?? null;
     const subject = role ? role.name : career ? `Roles de ${career.name}` : "Todos los roles TI";
     const dim = data.sample === "insuficiente";
-    const requirements = data.requirements.filter((r) => !type || r.type === type);
+    const technical = data.technical.filter((r) => !type || r.type === type);
     const prevLabel = `${PERIOD_LABEL[data.previous.period]} ${data.previous.year}`;
+    const variationProps = {
+        prev: prevLabel,
+        enabled: data.variation && !dim,
+        reason: data.variation_reason ?? `Variación frente a ${prevLabel}: solo con ${meta.thresholds.variation} o más ofertas con texto en ambos semestres`,
+    };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -144,6 +170,22 @@ export default function RequirementFindingsPage() {
                                 ofertas con el texto completo del aviso, extraído con IA.
                             </p>
                             {meta.updated_at && <p className="text-xs text-slate-500 dark:text-slate-400">Última actualización: {meta.updated_at}</p>}
+                            <div className="flex flex-wrap gap-2 pt-1">
+                                <a
+                                    href={exportUrl}
+                                    className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-sky-700 shadow-sm hover:bg-sky-50 dark:bg-slate-800 dark:text-sky-300"
+                                >
+                                    <Download className="h-4 w-4" /> Descargar Excel
+                                </a>
+                                {isAdmin && (
+                                    <button
+                                        onClick={() => setCatalogOpen(true)}
+                                        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-sky-300 bg-white/70 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-white dark:border-sky-800 dark:bg-slate-900/60 dark:text-sky-300"
+                                    >
+                                        <BookOpen className="h-4 w-4" /> Catálogo (I+D)
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-4 rounded-2xl border bg-white/80 p-4 shadow-sm backdrop-blur dark:bg-slate-900/60">
@@ -182,13 +224,13 @@ export default function RequirementFindingsPage() {
                 </header>
 
                 {/* ================= FILTROS ================= */}
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] md:items-end">
-                    <label className="flex flex-col gap-1">
+                <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] md:items-end">
+                    <label className="flex min-w-0 flex-col gap-1">
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Carrera ISIL</span>
                         <select
                             value={filters.career ?? ""}
                             onChange={(e) => go({ career: e.target.value ? Number(e.target.value) : null, role: null })}
-                            className="rounded-xl border bg-white px-4 py-2.5 text-[15px] dark:bg-slate-900 dark:text-slate-100"
+                            className="w-full min-w-0 rounded-xl border bg-white px-4 py-2.5 text-[15px] dark:bg-slate-900 dark:text-slate-100"
                         >
                             <option value="">Todas las carreras ISIL</option>
                             {careers.map((c) => (
@@ -198,19 +240,19 @@ export default function RequirementFindingsPage() {
                             ))}
                         </select>
                     </label>
-                    <div className="flex flex-col gap-1">
+                    <div className="flex min-w-0 flex-col gap-1">
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Rol</span>
-                        <div className="flex gap-2">
+                        <div className="flex min-w-0 gap-2">
                             <input
                                 value={roleSearch}
                                 onChange={(e) => setRoleSearch(e.target.value)}
                                 placeholder="Buscar rol…"
-                                className="w-36 rounded-xl border bg-white px-3 py-2.5 text-sm dark:bg-slate-900 dark:text-slate-100"
+                                className="w-28 shrink-0 rounded-xl border sm:w-36 bg-white px-3 py-2.5 text-sm dark:bg-slate-900 dark:text-slate-100"
                             />
                             <select
                                 value={filters.role ?? ""}
                                 onChange={(e) => go({ role: e.target.value || null })}
-                                className="min-w-0 flex-1 rounded-xl border bg-white px-4 py-2.5 text-[15px] dark:bg-slate-900 dark:text-slate-100"
+                                className="w-full min-w-0 flex-1 rounded-xl border bg-white px-4 py-2.5 text-[15px] dark:bg-slate-900 dark:text-slate-100"
                             >
                                 <option value="">{career ? "Todos los roles de la carrera" : "Todos los roles"}</option>
                                 {roleGroups.map(([family, list]) => (
@@ -225,14 +267,14 @@ export default function RequirementFindingsPage() {
                             </select>
                         </div>
                     </div>
-                    <div className="flex flex-col gap-1">
+                    <div className="flex min-w-0 flex-col gap-1">
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Ámbito</span>
-                        <div className="flex overflow-hidden rounded-xl border bg-white shadow-sm dark:bg-slate-900">
+                        <div className="flex overflow-x-auto rounded-xl border bg-white shadow-sm dark:bg-slate-900">
                             {SCOPES.map((s) => (
                                 <button
                                     key={s.key}
                                     onClick={() => go({ scope: s.key })}
-                                    className={`whitespace-nowrap px-3 py-2.5 text-sm font-semibold ${
+                                    className={`flex-1 whitespace-nowrap px-3 py-2.5 text-sm font-semibold ${
                                         filters.scope === s.key ? "bg-sky-500 text-white" : "text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-slate-800"
                                     }`}
                                 >
@@ -256,6 +298,9 @@ export default function RequirementFindingsPage() {
                             · Perú {nf.format(data.scopes.pe)} · LatAm {nf.format(data.scopes.latam)} · otros {nf.format(data.scopes.resto)}
                         </span>
                     )}
+                    {data.sources.length > 0 && (
+                        <span className="text-slate-500">· portales: {data.sources.slice(0, 3).map((l) => `${l.key} ${Math.round(l.pct)} %`).join(", ")}</span>
+                    )}
                     {data.langs.length > 0 && (
                         <span className="text-slate-500">
                             · idiomas del aviso: {data.langs.slice(0, 4).map((l) => `${LANG[l.key] ?? l.key} ${Math.round(l.pct)} %`).join(", ")}
@@ -275,10 +320,21 @@ export default function RequirementFindingsPage() {
                         Los porcentajes son orientativos: el margen de error puede ser de ±10 puntos o más.
                     </Notice>
                 )}
-                {!meta.catalog_approved && (
-                    <Notice tone="slate" title="Nombres provisionales: catálogo en revisión por I+D">
-                        Cada requisito o función se muestra con la frase más frecuente. Hasta que I+D agrupe y apruebe el catálogo, frases parecidas pueden
-                        aparecer por separado (por ejemplo, «Go» y «Golang»).
+                {meta.catalog === 0 ? (
+                    <Notice tone="slate" title="Nombres provisionales: catálogo en preparación">
+                        Cada requisito o función se muestra con la frase más frecuente; frases parecidas pueden aparecer por separado.
+                    </Notice>
+                ) : (
+                    !meta.catalog_approved && (
+                        <Notice tone="slate" title="Catálogo agrupado por IA, en revisión por I+D">
+                            Las variantes de un mismo requisito («Go» y «Golang», «APIs REST» y «REST APIs») se cuentan juntas y las funciones se agrupan por
+                            familia de roles. Los nombres pueden cambiar cuando I+D apruebe el catálogo.
+                        </Notice>
+                    )
+                )}
+                {data.sample !== "insuficiente" && data.variation_reason && data.previous.n > 0 && (
+                    <Notice tone="slate" title={`Sin variación frente a ${prevLabel}`}>
+                        {data.variation_reason}
                     </Notice>
                 )}
 
@@ -286,7 +342,9 @@ export default function RequirementFindingsPage() {
                 <div className="flex flex-wrap gap-2 border-b pb-2">
                     {(
                         [
-                            ["requisitos", "Requisitos"],
+                            ["tecnicos", "Requisitos técnicos"],
+                            ["blandas", "Habilidades blandas"],
+                            ["idiomas", "Idiomas"],
                             ["perfil", "Experiencia y formación"],
                             ["funciones", "Funciones"],
                         ] as [Tab, string][]
@@ -302,7 +360,7 @@ export default function RequirementFindingsPage() {
                         </button>
                     ))}
                     {["Sin match ISIL", "Matriz de oportunidad", "Perfil por nivel"].map((label) => (
-                        <span key={label} title="Próximamente: depende del vínculo con las competencias" className="cursor-not-allowed rounded-xl px-4 py-2 text-sm text-slate-400">
+                        <span key={label} title="Próximamente: depende del vínculo con las competencias" className="hidden cursor-not-allowed rounded-xl px-4 py-2 text-sm text-slate-400 lg:inline">
                             {label} <span className="text-[10px] uppercase">próximamente</span>
                         </span>
                     ))}
@@ -312,61 +370,40 @@ export default function RequirementFindingsPage() {
                     <p className="rounded-2xl border border-dashed p-8 text-center text-slate-500">
                         No hay ofertas con texto completo extraídas para este filtro y semestre.
                     </p>
-                ) : tab === "requisitos" ? (
+                ) : tab === "tecnicos" ? (
                     <section className="space-y-4">
                         <div className="flex flex-wrap items-center gap-2">
                             <Chip active={!type} onClick={() => setType("")}>
                                 Todos
                             </Chip>
-                            {TYPES.map((t) => (
+                            {TYPES.filter((t) => TECH_TYPES.includes(t.key)).map((t) => (
                                 <Chip key={t.key} active={type === t.key} onClick={() => setType(t.key)}>
                                     {t.label}
                                 </Chip>
                             ))}
-                            <span className="ml-auto flex items-center gap-3 text-xs text-slate-500">
-                                <span className="flex items-center gap-1">
-                                    <span className="inline-block h-2.5 w-4 rounded bg-sky-600" /> obligatorio
-                                </span>
-                                <span className="flex items-center gap-1">
-                                    <span className="inline-block h-2.5 w-4 rounded bg-sky-200" /> deseable
-                                </span>
-                            </span>
+                            <Legend />
                         </div>
-                        <ol className={`divide-y rounded-2xl border bg-white shadow-sm dark:bg-slate-900 ${dim ? "opacity-60" : ""}`}>
-                            {requirements.slice(0, 40).map((r, i) => (
-                                <li key={r.type + r.key} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-1 p-3 sm:grid-cols-[2rem_minmax(0,16rem)_minmax(0,1fr)_7rem_4.5rem] sm:items-center">
-                                    <span className="text-sm font-semibold text-slate-400">{dim ? "·" : i + 1}</span>
-                                    <span className="min-w-0">
-                                        <span className="block truncate font-medium text-[#0A2540] dark:text-slate-100" title={r.key}>
-                                            {r.key}
-                                        </span>
-                                        <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] ${TYPE[r.type]?.chip ?? TYPE.otro.chip}`}>
-                                            {TYPE[r.type]?.label ?? r.type}
-                                        </span>
-                                    </span>
-                                    <Bar req={r.pct_req} des={r.pct_des} className="col-span-2 sm:col-span-1" />
-                                    <span
-                                        className="col-span-2 text-sm sm:col-span-1 sm:text-right"
-                                        title={`Lo piden ${r.req + r.des} de ${data.n} ofertas con texto completo: ${r.req} como obligatorio, ${r.des} como deseable`}
-                                    >
-                                        <b className="text-[#0A2540] dark:text-slate-100">{r.pct} %</b>
-                                        <span className="block text-[11px] text-slate-500">
-                                            oblig. {r.pct_req} % · des. {r.pct_des} %
-                                        </span>
-                                    </span>
-                                    <Variation value={dim ? null : r.variation} prev={prevLabel} enabled={data.variation} min={meta.thresholds.variation} />
-                                </li>
-                            ))}
-                            {requirements.length === 0 && <li className="p-6 text-center text-sm text-slate-500">Sin requisitos de este tipo.</li>}
-                        </ol>
+                        <RankList rows={technical.slice(0, 40)} dim={dim} chips onOpen={open("requisito")} variation={variationProps} empty="Sin requisitos de este tipo." />
                     </section>
-                ) : tab === "perfil" ? (
-                    <section className={`grid gap-4 md:grid-cols-2 xl:grid-cols-4 ${dim ? "opacity-60" : ""}`}>
-                        <Block title="Años de experiencia mínimos" items={data.experience} label={(k) => (k === "no indica" ? "No indica" : `${k} años`)} />
-                        <Block title="Nivel de formación" items={data.education} label={(k) => EDU[k] ?? k} />
-                        <Block title="Área de formación" items={data.education_area} label={(k) => AREA[k] ?? k} note="% de todas las ofertas con texto; el resto no pide formación" />
+                ) : tab === "blandas" ? (
+                    <section className="space-y-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm text-slate-500">Habilidades de comportamiento que piden las ofertas (comunicación, trabajo en equipo…).</p>
+                            <Legend />
+                        </div>
+                        <RankList rows={data.soft} dim={dim} onOpen={open("requisito")} variation={variationProps} empty="Las ofertas de este filtro no piden habilidades blandas." />
+                    </section>
+                ) : tab === "idiomas" ? (
+                    <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                        <div className="space-y-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm text-slate-500">Idiomas que piden las ofertas, además del idioma en que está escrito el aviso.</p>
+                                <Legend />
+                            </div>
+                            <RankList rows={data.language_req} dim={dim} onOpen={open("requisito")} variation={variationProps} empty="Las ofertas de este filtro no piden idiomas." />
+                        </div>
                         <Block
-                            title="Idiomas y nivel"
+                            title="Idioma y nivel"
                             items={data.languages}
                             label={(k) => {
                                 const [l, lv] = k.split(" · ");
@@ -374,25 +411,30 @@ export default function RequirementFindingsPage() {
                             }}
                         />
                     </section>
+                ) : tab === "perfil" ? (
+                    <section className={`grid gap-4 md:grid-cols-2 xl:grid-cols-4 ${dim ? "opacity-60" : ""}`}>
+                        <Block title="Años de experiencia mínimos" items={data.experience} label={(k) => (k === "no indica" ? "No indica" : `${k} años`)} />
+                        <Block title="Nivel de formación" items={data.education} label={(k) => EDU[k] ?? k} />
+                        <Block title="Área de formación" items={data.education_area} label={(k) => AREA[k] ?? k} note="% de todas las ofertas con texto; el resto no pide formación" />
+                        <Block title="Sector o dominio y otros" items={data.domain} label={(k) => k} note="Experiencia en un sector (banca, salud…) u otros requisitos" />
+                    </section>
                 ) : (
                     <section className="space-y-2">
-                        <p className="text-sm text-slate-500">Lo que la persona hará en el puesto, según las ofertas (frases normalizadas por la IA, en español).</p>
-                        <ol className={`divide-y rounded-2xl border bg-white shadow-sm dark:bg-slate-900 ${dim ? "opacity-60" : ""}`}>
-                            {data.functions.map((f, i) => (
-                                <li key={f.key} className="grid grid-cols-[2rem_minmax(0,1fr)_4rem] items-center gap-3 p-3 sm:grid-cols-[2rem_minmax(0,24rem)_minmax(0,1fr)_4rem]">
-                                    <span className="text-sm font-semibold text-slate-400">{dim ? "·" : i + 1}</span>
-                                    <span className="truncate text-[#0A2540] dark:text-slate-100" title={f.key}>
-                                        {f.key}
-                                    </span>
-                                    <Bar req={f.pct} des={0} className="hidden sm:block" />
-                                    <b className="text-right text-sm text-[#0A2540] dark:text-slate-100" title={`${f.req + f.des} de ${data.n} ofertas`}>
-                                        {f.pct} %
-                                    </b>
-                                </li>
-                            ))}
-                        </ol>
+                        <p className="text-sm text-slate-500">
+                            Lo que la persona hará en el puesto, según las ofertas. {meta.catalog > 0 ? "Funciones agrupadas por familia de roles." : "Frases normalizadas por la IA, en español."}
+                        </p>
+                        <RankList rows={data.functions} dim={dim} onOpen={open("funcion")} variation={variationProps} single empty="Sin funciones para este filtro." />
                     </section>
                 )}
+
+                <RequirementSheet
+                    target={panel}
+                    params={params}
+                    typeLabel={(t) => (t ? (TYPE[t]?.label ?? t) : "Requisito")}
+                    sampleN={data.n}
+                    onClose={() => setPanel(null)}
+                />
+                {isAdmin && <CatalogDialog open={catalogOpen} onClose={() => setCatalogOpen(false)} items={meta.catalog} />}
             </div>
         </AppLayout>
     );
@@ -438,10 +480,10 @@ function Bar({ req, des, className = "" }: { req: number; des: number; className
     );
 }
 
-function Variation({ value, prev, enabled, min }: { value: number | null; prev: string; enabled: boolean; min: number }) {
+function Variation({ value, prev, enabled, reason }: { value: number | null; prev: string; enabled: boolean; reason: string }) {
     if (!enabled || value === null) {
         return (
-            <span className="hidden text-right text-xs text-slate-400 sm:block" title={`Variación frente a ${prev}: solo con ${min} o más ofertas con texto en ambos semestres`}>
+            <span className="cursor-help text-right text-xs text-slate-400" title={reason} aria-label={reason}>
                 —
             </span>
         );
@@ -451,13 +493,88 @@ function Variation({ value, prev, enabled, min }: { value: number | null; prev: 
     const Icon = up ? ArrowUpRight : down ? ArrowDownRight : Minus;
     return (
         <span
-            className={`hidden items-center justify-end gap-0.5 text-xs font-semibold sm:flex ${up ? "text-emerald-600" : down ? "text-rose-600" : "text-slate-400"}`}
+            className={`flex items-center justify-end gap-0.5 text-xs font-semibold ${up ? "text-emerald-600" : down ? "text-rose-600" : "text-slate-400"}`}
             title={`Puntos porcentuales frente a ${prev}`}
         >
             <Icon className="h-3.5 w-3.5" />
             {value > 0 ? "+" : ""}
             {value} pp
         </span>
+    );
+}
+
+function Legend() {
+    return (
+        <span className="ml-auto flex items-center gap-3 text-xs text-slate-500">
+            <span className="flex items-center gap-1">
+                <span className="inline-block h-2.5 w-4 rounded bg-sky-600" /> obligatorio
+            </span>
+            <span className="flex items-center gap-1">
+                <span className="inline-block h-2.5 w-4 rounded bg-sky-200" /> deseable
+            </span>
+        </span>
+    );
+}
+
+// Ranking: clic en una fila abre el panel de detalle. single = una sola barra (funciones: sin obligatorio/deseable)
+function RankList({
+    rows,
+    dim,
+    chips = false,
+    single = false,
+    onOpen,
+    variation,
+    empty,
+}: {
+    rows: Requirement[];
+    dim: boolean;
+    chips?: boolean;
+    single?: boolean;
+    onOpen: (r: Requirement) => void;
+    variation: { prev: string; enabled: boolean; reason: string };
+    empty: string;
+}) {
+    return (
+        <ol className={`divide-y rounded-2xl border bg-white shadow-sm dark:bg-slate-900 ${dim ? "opacity-60" : ""}`}>
+            {rows.map((r, i) => (
+                <li key={r.type + r.key}>
+                    <button
+                        onClick={() => onOpen(r)}
+                        className="grid w-full grid-cols-[2rem_minmax(0,1fr)_3.5rem] items-center gap-x-3 gap-y-1 p-3 text-left hover:bg-sky-50/60 sm:grid-cols-[2rem_minmax(0,18rem)_minmax(0,1fr)_7rem_4.5rem_1rem] dark:hover:bg-slate-800/60"
+                        title="Ver detalle y ofertas de ejemplo"
+                    >
+                        <span className="text-sm font-semibold text-slate-400">{dim ? "·" : i + 1}</span>
+                        <span className="min-w-0">
+                            <span className="block truncate font-medium text-[#0A2540] dark:text-slate-100" title={r.key}>
+                                {r.key}
+                            </span>
+                            {chips && (
+                                <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] ${TYPE[r.type]?.chip ?? TYPE.otro.chip}`}>
+                                    {TYPE[r.type]?.label ?? r.type}
+                                </span>
+                            )}
+                        </span>
+                        <span className="text-right sm:hidden">
+                            <b className="text-sm text-[#0A2540] dark:text-slate-100">{r.pct} %</b>
+                        </span>
+                        <Bar req={single ? r.pct : r.pct_req} des={single ? 0 : r.pct_des} className="col-span-3 sm:col-span-1" />
+                        <span className="hidden text-sm sm:block sm:text-right" title={`Lo piden ${r.req + r.des} ofertas: ${r.req} como obligatorio, ${r.des} como deseable`}>
+                            <b className="text-[#0A2540] dark:text-slate-100">{r.pct} %</b>
+                            {!single && (
+                                <span className="block text-[11px] text-slate-500">
+                                    oblig. {r.pct_req} % · des. {r.pct_des} %
+                                </span>
+                            )}
+                        </span>
+                        <span className={variation.enabled && !dim ? "col-span-3 sm:col-span-1" : "hidden sm:block"}>
+                            <Variation value={dim ? null : r.variation} {...variation} />
+                        </span>
+                        <ChevronRight className="hidden h-4 w-4 text-slate-300 sm:block" />
+                    </button>
+                </li>
+            ))}
+            {rows.length === 0 && <li className="p-6 text-center text-sm text-slate-500">{empty}</li>}
+        </ol>
     );
 }
 

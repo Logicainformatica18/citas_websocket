@@ -406,6 +406,15 @@ Route::post(
         // Requisitos y funciones (05_requisitos_funciones_propuesta.md): lo que piden las ofertas con texto completo
         Route::get('/indicators/requirements', [\App\Http\Controllers\Dashboard\RequirementFindingsController::class, 'index'])
             ->name('dashboard.indicators.requirements');
+        Route::get('/indicators/requirements/item', [\App\Http\Controllers\Dashboard\RequirementFindingsController::class, 'item'])
+            ->middleware('throttle:60,1')->name('dashboard.indicators.requirements.item');
+        Route::get('/indicators/requirements/export', [\App\Http\Controllers\Dashboard\RequirementFindingsController::class, 'export'])
+            ->middleware('throttle:20,1')->name('dashboard.indicators.requirements.export');
+        // Catálogo agrupado (requirements:catalog): Excel de revisión para I+D
+        Route::get('/indicators/requirements/catalog/excel', [\App\Http\Controllers\Dashboard\RequirementFindingsController::class, 'catalogExcel'])
+            ->middleware(['permission:administrar', 'throttle:6,1'])->name('dashboard.indicators.requirements.catalog_excel');
+        Route::post('/indicators/requirements/catalog/import', [\App\Http\Controllers\Dashboard\RequirementFindingsController::class, 'catalogImport'])
+            ->middleware(['permission:administrar', 'throttle:10,1'])->name('dashboard.indicators.requirements.catalog_import');
 Route::post(
     '/ranking-carreras/sync',
     [RankingCarrerasController::class, 'syncRoles']

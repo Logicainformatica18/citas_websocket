@@ -261,6 +261,9 @@ class RunAllJobs extends Command
 // "diario"; tope por corrida en ai_classification.requirements_daily_max_offers y 200 por rol y semestre). Después de
 // roles:classify y mark-duplicates (necesita rol y vacante única) y antes de indicators:refresh-all.
 'requirements:extract --daily',
+// Catálogo de requisitos y funciones: frases nuevas de lo recogido y asignación sin IA a los elementos existentes
+// (misma clave: "APIs REST" = "REST APIs"). Antes de indicators:refresh-all.
+'requirements:catalog --sync',
 // Recalcula el resumen del Ranking de Lenguajes con los datos ya importados y normalizados
 'ranking:refresh-languages',
 // Ídem para el Ranking de Tecnologías

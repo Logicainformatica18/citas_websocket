@@ -24,9 +24,10 @@ use PDO;
  *   - idioma:      key = "Idioma · nivel"
  * n_required / n_desirable = ofertas que lo piden como obligatorio / deseable; n_base = ofertas con texto del grupo.
  *
- * Mientras no exista el catálogo (requirement_items), las frases se agrupan por alias_hash (frase normalizada) y se
- * muestran con su variante más frecuente. Para no guardar la cola larga: por grupo se guardan las frases pedidas en
- * ≥ 2 ofertas y, si son menos, las 30 primeras.
+ * Las frases se agrupan por elemento del catálogo (requirements:catalog; item_id y nombre del elemento, una vez por
+ * oferta; los descartados no cuentan) y, si aún no tienen elemento, por alias_hash con su variante más frecuente.
+ * Para no guardar la cola larga: por grupo se guardan las pedidas en ≥ 2 ofertas y, si son menos, las 30 primeras.
+ * base:source:xx guarda la mezcla de portales (comparabilidad de la variación entre semestres).
  */
 final class RequirementFacts
 {
@@ -57,7 +58,7 @@ final class RequirementFacts
             ->where('o.ti_status', '<>', 'no_ti')
             ->where('e.prompt_version', \App\Services\Requirements\RequirementExtractor::VERSION)
             ->select('e.job_offer_id', 'e.role_id', 'e.lang', 'e.years_min', 'e.years_required', 'e.education_level', 'e.education_area',
-                'e.education_required', 'o.country')->orderBy('e.job_offer_id')->cursor() as $e) {
+                'e.education_required', 'o.country', 'o.source')->orderBy('e.job_offer_id')->cursor() as $e) {
             $offers[(int) $e->job_offer_id] = [(int) ($e->role_id ?? 0), RequirementSample::scope($e->country), $e];
         }
 
@@ -80,6 +81,7 @@ final class RequirementFacts
                 }
             }
             $add($role, $scope, 'base', 'lang', (string) ($e->lang ?: 'otro'), true);
+            $add($role, $scope, 'base', 'source', (string) ($e->source ?: 'otro'), true);
             $y = $e->years_min;
             $tramo = $y === null ? 'no indica' : ($y <= 1 ? '0-1' : ($y <= 3 ? '2-3' : ($y <= 5 ? '4-5' : '6+')));
             $add($role, $scope, 'experiencia', 'anios', $tramo, $y === null ? true : (bool) ($e->years_required ?? true));
@@ -89,21 +91,30 @@ final class RequirementFacts
             }
         }
 
-        // Frases (una vez por oferta y frase)
+        // Catálogo (requirements:catalog): alias → elemento; los descartados no cuentan
+        $catalog = self::catalog();
+        // Frases (una vez por oferta y elemento del catálogo, o por frase si aún no tiene elemento)
         foreach (array_chunk(array_keys($offers), 2000) as $ids) {
             $seen = [];
             foreach (DB::table('job_offer_requirements')->whereIn('job_offer_id', $ids)
                 ->get(['job_offer_id', 'class', 'type', 'text', 'alias_hash', 'required', 'level']) as $q) {
                 [$role, $scope] = $offers[(int) $q->job_offer_id];
-                $type = $q->class === 'funcion' ? null : ($q->type === 'blando' ? 'blando' : $q->type);
-                $k = $q->job_offer_id . '|' . $q->alias_hash;
+                $item = $catalog[$q->alias_hash] ?? null;
+                if ($item && $item[2] === 'descartado') {
+                    continue;
+                }
+                $type = $q->class === 'funcion' ? null : ($item[1] ?? $q->type);
+                $key = $item ? 'i' . $item[0] : 'h' . $q->alias_hash;
+                $k = $q->job_offer_id . '|' . $q->class . '|' . $key;
                 if (isset($seen[$k])) {
                     continue;
                 }
                 $seen[$k] = true;
-                $labels[$q->alias_hash][$q->text] = ($labels[$q->alias_hash][$q->text] ?? 0) + 1;
+                if (! $item) {
+                    $labels[$key][$q->text] = ($labels[$key][$q->text] ?? 0) + 1;
+                }
                 $required = $q->required === null ? true : (bool) $q->required;
-                $add($role, $scope, $q->class === 'funcion' ? 'funcion' : 'requisito', $type, $q->alias_hash, $required);
+                $add($role, $scope, $q->class === 'funcion' ? 'funcion' : 'requisito', $type, $key, $required);
                 if ($q->type === 'idioma') {
                     $add($role, $scope, 'idioma', 'nivel', $q->text . ' · ' . ($q->level ?: 'sin_nivel'), $required);
                 }
@@ -115,12 +126,13 @@ final class RequirementFacts
             $acc["{$r}|{$s}|base|vacantes|vacantes"] = [$n, 0];
         }
 
-        // Nombre visible de cada alias: la variante más frecuente
+        // Nombre visible: el del elemento del catálogo o, sin elemento, la variante más frecuente de la frase
         $name = [];
-        foreach ($labels as $hash => $variants) {
+        foreach ($labels as $key => $variants) {
             arsort($variants);
-            $name[$hash] = (string) array_key_first($variants);
+            $name[$key] = (string) array_key_first($variants);
         }
+        $itemNames = DB::table('requirement_items')->pluck('name', 'id')->all();
 
         // Poda: por (rol, ámbito, clase, tipo), las pedidas en ≥ 2 ofertas o, si son menos, las 30 primeras
         $groups = [];
@@ -140,9 +152,10 @@ final class RequirementFacts
                     break;
                 }
                 $i++;
+                $itemId = $phrase && str_starts_with((string) $key, 'i') ? (int) substr((string) $key, 1) : null;
                 $rows[] = ['year' => $year, 'period' => $period, 'role_id' => (int) $r, 'scope' => $s, 'class' => $class,
-                    'type' => $type !== '' ? $type : null, 'item_id' => null,
-                    'key' => mb_substr($phrase ? ($name[$key] ?? $key) : (string) $key, 0, 200),
+                    'type' => $type !== '' ? $type : null, 'item_id' => $itemId,
+                    'key' => mb_substr($phrase ? ($itemId ? ($itemNames[$itemId] ?? $key) : ($name[$key] ?? $key)) : (string) $key, 0, 200),
                     'n_required' => $req, 'n_desirable' => $des, 'n_base' => $base["{$r}|{$s}"] ?? 0, 'calculated_at' => $now];
             }
         }
@@ -161,6 +174,25 @@ final class RequirementFacts
         IndicatorFacts::logRun(self::INDICATOR, $year, $period, count($rows), $t, $now);
 
         return ['ofertas' => count($offers), 'filas' => count($rows), 's' => round(microtime(true) - $t, 1)];
+    }
+
+    /**
+     * Alias del catálogo con elemento: alias_hash => [item_id, tipo del elemento, estado].
+     *
+     * @return array<string, array{0: int, 1: string, 2: string}>
+     */
+    private static function catalog(): array
+    {
+        if (! Schema::hasTable('requirement_item_aliases')) {
+            return [];
+        }
+        $out = [];
+        foreach (DB::table('requirement_item_aliases as a')->join('requirement_items as i', 'i.id', '=', 'a.item_id')
+            ->get(['a.alias_hash', 'i.id', 'i.type', 'i.status']) as $r) {
+            $out[$r->alias_hash] = [(int) $r->id, $r->type, $r->status];
+        }
+
+        return $out;
     }
 
     /**
@@ -209,10 +241,17 @@ final class RequirementFacts
     public const MIN_SAMPLE = 30;
     public const SMALL_SAMPLE = 100;
     public const MIN_VARIATION = 50;
+    /** Variación solo si la mezcla de portales y de idiomas de los dos semestres coincide al menos en estas fracciones. */
+    public const MIN_SOURCE_OVERLAP = 0.70;
+    public const MIN_LANG_OVERLAP = 0.80;
+    /** Ranking de requisitos técnicos. */
+    public const TECH_TYPES = ['tecnologia', 'conocimiento', 'certificacion'];
 
     /**
      * Datos de la página para un semestre, ámbito y conjunto de roles ([] = todos los roles; varios = suma de los roles
      * de una carrera: cada oferta tiene un solo rol, así que las cuentas se suman sin repetir ofertas).
+     * Rankings separados: técnicos (tecnología, conocimiento, certificación), habilidades blandas, idiomas, sector u
+     * otros y funciones; cada uno con su variación frente al semestre anterior cuando es comparable.
      */
     public static function page(int $year, string $period, string $scope, array $roleIds): array
     {
@@ -220,29 +259,37 @@ final class RequirementFacts
         [$py, $pp] = $period === 's1' ? [$year - 1, 's2'] : [$year, 's1'];
         $prev = self::aggregate($py, $pp, $scope, $roleIds);
         $n = $cur['n'];
-        $variation = $n >= self::MIN_VARIATION && $prev['n'] >= self::MIN_VARIATION;
+        $mix = self::comparability($cur, $prev, "{$year}-{$period}", "{$py}-{$pp}");
+        $sizeOk = $n >= self::MIN_VARIATION && $prev['n'] >= self::MIN_VARIATION;
+        $variation = $sizeOk && $mix['comparable'];
+        $reason = ! $sizeOk
+            ? 'Variación oculta: hacen falta ' . self::MIN_VARIATION . " o más ofertas con texto en ambos semestres (hay {$n} y {$prev['n']})."
+            : ($mix['comparable'] ? null : $mix['reason']);
         $pct = fn (int $x, int $base) => $base > 0 ? round(100 * $x / $base, 1) : 0.0;
 
-        $requirements = [];
-        foreach ($cur['requisito'] as $k => $r) {
-            [$type, $key] = explode('|', $k, 2);
-            $p = $pct($r[0] + $r[1], $n);
-            $old = $prev['requisito'][$k] ?? null;
-            $requirements[] = ['key' => $key, 'type' => $type, 'req' => $r[0], 'des' => $r[1], 'pct' => $p,
-                'pct_req' => $pct($r[0], $n), 'pct_des' => $pct($r[1], $n),
-                'variation' => $variation ? round($p - ($old ? $pct($old[0] + $old[1], $prev['n']) : 0), 1) : null];
-        }
-        usort($requirements, fn ($a, $b) => ($b['req'] + $b['des']) <=> ($a['req'] + $a['des']));
-        // Las 40 primeras de cada tipo (los chips filtran en la página)
-        $byType = [];
-        $kept = [];
-        foreach ($requirements as $r) {
-            $byType[$r['type']] = ($byType[$r['type']] ?? 0) + 1;
-            if ($byType[$r['type']] <= 40) {
-                $kept[] = $r;
+        // Ranking de un grupo: [clase|tipo|clave => [req, des]] filtrado por tipos, con variación
+        $rank = function (string $class, ?array $types, int $perType) use ($cur, $prev, $n, $pct, $variation) {
+            $rows = [];
+            foreach ($cur[$class] as $k => $r) {
+                [$type, $key] = explode('|', $k, 2);
+                if ($types !== null && ! in_array($type, $types, true)) {
+                    continue;
+                }
+                $p = $pct($r[0] + $r[1], $n);
+                $old = $prev[$class][$k] ?? null;
+                $rows[] = ['key' => $key, 'type' => $type, 'item_id' => $cur['ids']["{$class}|{$k}"] ?? null, 'req' => $r[0], 'des' => $r[1],
+                    'pct' => $p, 'pct_req' => $pct($r[0], $n), 'pct_des' => $pct($r[1], $n),
+                    'variation' => $variation ? round($p - ($old ? $pct($old[0] + $old[1], $prev['n']) : 0), 1) : null];
             }
-        }
-        $requirements = $kept;
+            usort($rows, fn ($a, $b) => ($b['req'] + $b['des']) <=> ($a['req'] + $a['des']));
+            $byType = [];
+
+            return array_values(array_filter($rows, function ($r) use (&$byType, $perType) {
+                $byType[$r['type']] = ($byType[$r['type']] ?? 0) + 1;
+
+                return $byType[$r['type']] <= $perType;
+            }));
+        };
 
         $list = fn (array $items, int $limit) => array_slice(array_map(fn ($k, $r) => ['key' => (string) $k, 'req' => $r[0], 'des' => $r[1],
             'pct' => $pct($r[0] + $r[1], $n), 'pct_req' => $pct($r[0], $n), 'pct_des' => $pct($r[1], $n)], array_keys($items), $items), 0, $limit);
@@ -259,15 +306,68 @@ final class RequirementFacts
             'coverage_pct' => $pct($n, $cur['vacantes']),
             'scopes' => $scope === 'todos' ? $cur['scopes'] : null,
             'langs' => $list($sort($cur['lang']), 8),
+            'sources' => $list($sort($cur['source']), 8),
             'sample' => $n < self::MIN_SAMPLE ? 'insuficiente' : ($n < self::SMALL_SAMPLE ? 'pequena' : 'ok'),
             'variation' => $variation,
+            'variation_reason' => $reason,
+            'mix' => $mix,
             'previous' => ['year' => $py, 'period' => $pp, 'n' => $prev['n']],
-            'requirements' => $requirements,
-            'functions' => $list($sort($cur['funcion']), 40),
+            'technical' => $rank('requisito', self::TECH_TYPES, 40),
+            'soft' => $rank('requisito', ['blando'], 30),
+            'language_req' => $rank('requisito', ['idioma'], 15),
+            'domain' => $rank('requisito', ['dominio', 'otro'], 15),
+            'functions' => $rank('funcion', null, 40),
             'experience' => $list($order($cur['experiencia'], ['0-1', '2-3', '4-5', '6+', 'no indica']), 10),
             'education' => $list($order($cur['nivel'], ['tecnico', 'universitario', 'posgrado', 'no indica']), 10),
             'education_area' => $list($sort($cur['area']), 10),
             'languages' => $list($sort($cur['idioma']), 15),
+        ];
+    }
+
+    /**
+     * ¿Se pueden comparar los dos semestres? Coincidencia de la mezcla de portales y de idiomas del aviso (suma de los
+     * mínimos de las proporciones: 1 = misma mezcla, 0 = nada en común).
+     */
+    public static function comparability(array $cur, array $prev, string $curLabel, string $prevLabel): array
+    {
+        $share = function (array $bucket): array {
+            $tot = array_sum(array_map(fn ($r) => $r[0], $bucket));
+
+            return $tot > 0 ? array_map(fn ($r) => $r[0] / $tot, $bucket) : [];
+        };
+        $overlap = function (array $a, array $b): ?float {
+            if (! $a || ! $b) {
+                return null;
+            }
+            $s = 0.0;
+            foreach ($a as $k => $v) {
+                $s += min($v, $b[$k] ?? 0.0);
+            }
+
+            return round($s, 2);
+        };
+        [$sc, $sp, $lc, $lp] = [$share($cur['source']), $share($prev['source']), $share($cur['lang']), $share($prev['lang'])];
+        $so = $overlap($sc, $sp);
+        $lo = $overlap($lc, $lp);
+        $top = function (array $sh, array $names = []) {
+            arsort($sh);
+
+            return implode(', ', array_map(fn ($k, $v) => ($names[$k] ?? $k) . ' ' . round(100 * $v) . ' %', array_keys(array_slice($sh, 0, 3, true)), array_slice($sh, 0, 3, true)));
+        };
+        $langNames = ['es' => 'español', 'en' => 'inglés', 'de' => 'alemán', 'pt' => 'portugués', 'fr' => 'francés', 'it' => 'italiano', 'otro' => 'otros'];
+        $why = [];
+        if ($so !== null && $so < self::MIN_SOURCE_OVERLAP) {
+            $why[] = "los portales cambiaron ({$prevLabel}: " . $top($sp) . "; {$curLabel}: " . $top($sc) . '; coinciden en ' . round(100 * $so) . ' %)';
+        }
+        if ($lo !== null && $lo < self::MIN_LANG_OVERLAP) {
+            $why[] = "el idioma de los avisos cambió ({$prevLabel}: " . $top($lp, $langNames) . "; {$curLabel}: " . $top($lc, $langNames) . '; coinciden en ' . round(100 * $lo) . ' %)';
+        }
+
+        return [
+            'comparable' => ! $why,
+            'source_overlap' => $so,
+            'lang_overlap' => $lo,
+            'reason' => $why ? 'Variación oculta: los semestres no son comparables porque ' . implode(' y ', $why) . '.' : null,
         ];
     }
 
@@ -280,8 +380,8 @@ final class RequirementFacts
 
     private static function aggregate(int $year, string $period, string $scope, array $roleIds): array
     {
-        $out = ['n' => 0, 'vacantes' => 0, 'scopes' => ['pe' => 0, 'latam' => 0, 'resto' => 0], 'lang' => [], 'requisito' => [], 'funcion' => [],
-            'experiencia' => [], 'nivel' => [], 'area' => [], 'idioma' => []];
+        $out = ['n' => 0, 'vacantes' => 0, 'scopes' => ['pe' => 0, 'latam' => 0, 'resto' => 0], 'lang' => [], 'source' => [], 'requisito' => [], 'funcion' => [],
+            'experiencia' => [], 'nivel' => [], 'area' => [], 'idioma' => [], 'ids' => []];
         if (! self::available()) {
             return $out;
         }
@@ -300,12 +400,16 @@ final class RequirementFacts
             $out[$bucket][$key][0] += (int) $r->n_required;
             $out[$bucket][$key][1] += (int) $r->n_desirable;
         };
-        foreach ($q->where('scope', $scope)->get(['class', 'type', 'key', 'n_required', 'n_desirable']) as $r) {
+        foreach ($q->where('scope', $scope)->get(['class', 'type', 'key', 'item_id', 'n_required', 'n_desirable']) as $r) {
+            if ($r->item_id) {
+                $out['ids'][$r->class . '|' . ($r->class === 'funcion' ? '' : $r->type) . '|' . $r->key] = (int) $r->item_id;
+            }
             match (true) {
                 $r->class === 'base' && $r->type === 'vacantes' => $out['vacantes'] += (int) $r->n_required,
                 $r->class === 'base' && $r->type === 'lang' => $add('lang', $r->key, $r),
+                $r->class === 'base' && $r->type === 'source' => $add('source', $r->key, $r),
                 $r->class === 'requisito' => $add('requisito', $r->type . '|' . $r->key, $r),
-                $r->class === 'funcion' => $add('funcion', $r->key, $r),
+                $r->class === 'funcion' => $add('funcion', '|' . $r->key, $r),
                 $r->class === 'experiencia' => $add('experiencia', $r->key, $r),
                 $r->class === 'formacion' && $r->type === 'nivel' => $add('nivel', $r->key, $r),
                 $r->class === 'formacion' && $r->type === 'area' => $add('area', $r->key, $r),
