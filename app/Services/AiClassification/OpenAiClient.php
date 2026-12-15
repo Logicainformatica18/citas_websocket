@@ -49,6 +49,7 @@ class OpenAiClient
         }
 
         return [
+            'content' => $content,
             'rows' => is_array($data['r'] ?? null) ? $data['r'] : [],
             'in' => (int) data_get($json, 'usage.prompt_tokens', 0),
             'cached' => (int) data_get($json, 'usage.prompt_tokens_details.cached_tokens', 0),

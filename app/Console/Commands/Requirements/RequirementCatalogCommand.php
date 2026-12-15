@@ -31,9 +31,13 @@ class RequirementCatalogCommand extends Command
         {--requisitos : agrupa los requisitos sin elemento (IA, llamadas directas)}
         {--type=* : con --requisitos: solo estos tipos}
         {--funciones : propone funciones por familia y envía la clasificación (Batch API)}
+        {--proponer : con --funciones: solo propone, sin enviar la clasificación}
+        {--muestra= : prueba la clasificación de funciones con N frases, sin guardar (IA, llamadas directas)}
         {--collect : recoge la clasificación de funciones}
         {--export : Excel del catálogo para revisión}
         {--import= : aplica un Excel revisado}
+        {--link : vincula tecnologías y certificaciones con market_entities (detector de los rankings; sin IA)}
+        {--revalidate : suelta las variantes que no se parecen a su elemento (sin IA; luego --requisitos)}
         {--dump : exporta el catálogo a .jsonl.gz}
         {--load= : carga un catálogo exportado (.jsonl.gz)}
         {--dry-run : con --import o --load, solo muestra los cambios}';
@@ -52,12 +56,22 @@ class RequirementCatalogCommand extends Command
             $r = RequirementCatalog::sync();
             $this->info(sprintf('Alias: %d (%d nuevos) · asignados sin IA: %d · %.1f s', $r['alias'], $r['nuevos'], $r['asignados'], microtime(true) - $t));
         }
+        if ($this->option('link')) {
+            $r = RequirementCatalog::linkEntities((bool) $this->option('dry-run'));
+            $this->info('Vínculo con entidades: ' . json_encode(array_diff_key($r, ['ejemplos_rechazados' => 1]), JSON_UNESCAPED_UNICODE));
+            foreach ($r['ejemplos_rechazados'] as $e) {
+                $this->line("  sin vincular (frase más amplia): {$e}");
+            }
+        }
+        if ($this->option('revalidate')) {
+            $this->info('Revalidación: ' . json_encode(RequirementCatalog::revalidate((bool) $this->option('dry-run')), JSON_UNESCAPED_UNICODE));
+        }
         if ($this->option('estimate')) {
             $e = RequirementCatalog::estimate();
             $this->table(['Paso', 'Frases', 'Peticiones', 'Tokens entrada', 'Tokens salida', 'USD'], $e['rows']);
             $this->info("Total estimado: {$e['usd']} USD");
         }
-        if (($this->option('requisitos') || $this->option('funciones')) && ! AiSettings::enabled()) {
+        if (($this->option('requisitos') || $this->option('funciones') || $this->option('muestra')) && ! AiSettings::enabled()) {
             $this->warn('Interruptor de emergencia: IA apagada; no se envía nada.');
 
             return self::FAILURE;
@@ -82,7 +96,16 @@ class RequirementCatalogCommand extends Command
             foreach (array_slice($p['errores'], 0, 5) as $e) {
                 $this->warn("    {$e}");
             }
-            $this->info('Clasificación: ' . json_encode($catalog->submitFunctions(), JSON_UNESCAPED_UNICODE));
+            if (! $this->option('proponer')) {
+                $this->info('Clasificación: ' . json_encode($catalog->submitFunctions(), JSON_UNESCAPED_UNICODE));
+            }
+        }
+        if ($n = (int) $this->option('muestra')) {
+            $r = $catalog->sampleFunctions($n);
+            $this->info('Muestra: ' . json_encode(array_diff_key($r, ['filas' => 1]), JSON_UNESCAPED_UNICODE));
+            foreach ($r['filas'] as $f) {
+                $this->line('  ' . implode(' | ', $f));
+            }
         }
         if ($this->option('collect')) {
             foreach ($catalog->collectFunctions() as $file => $r) {
@@ -106,8 +129,8 @@ class RequirementCatalogCommand extends Command
             }
             $this->info($this->option('dry-run') ? 'Simulación: no se guardó nada.' : 'Aplicado. Recalcular: php artisan indicators:refresh-all --only=requisitos');
         }
-        if (! array_filter([$this->option('sync'), $this->option('estimate'), $this->option('requisitos'), $this->option('funciones'),
-            $this->option('collect'), $this->option('export'), $this->option('import'), $this->option('dump'), $this->option('load')])) {
+        if (! array_filter([$this->option('sync'), $this->option('estimate'), $this->option('requisitos'), $this->option('funciones'), $this->option('muestra'),
+            $this->option('collect'), $this->option('export'), $this->option('import'), $this->option('dump'), $this->option('load'), $this->option('revalidate'), $this->option('link')])) {
             $this->line(json_encode([
                 'elementos' => DB::table(RequirementCatalog::ITEMS)->selectRaw('class, status, COUNT(*) n')->groupBy('class', 'status')->get(),
                 'alias_sin_elemento' => DB::table(RequirementCatalog::ALIASES)->whereNull('item_id')->selectRaw('class, COUNT(*) n')->groupBy('class')->get(),

@@ -876,6 +876,17 @@ Detalle en `docs/produccion/nuevos_indicadores/FASE1_ROLES.md`, sección 8. Sin 
 - Local: 8 599 ofertas marcadas; 2026-s2 Ciberseguridad −60 %, Redes (admin.) −65 %, DevOps −13 %, Soporte −21 %,
   nivel Practicante 7,8 % → 2,6 % del total. Detalle y pase a prod: `nuevos_indicadores/06_cursos_como_oferta.md`.
 
+### Requisitos y funciones: catálogo, rankings separados y panel de detalle (2026-12-15)
+
+- `requirements:catalog`: tecnologías y certificaciones vinculadas a `market_entities` con el detector de los rankings
+  (424 variantes, 232 entidades), el resto agrupado con IA (13 150 requisitos) y 460 funciones en 12 familias (93,4 %
+  de las frases asignadas). Excel de revisión para I+D, `--dump` / `--load` entre entornos y `--sync` diario sin IA.
+- Migración `2026_12_14_000002_widen_requirement_items_type.php` (idempotente).
+- Página: rankings de técnicos, blandas, idiomas y funciones; variación oculta si los semestres no son comparables;
+  panel con ofertas de ejemplo y Excel. Capturas en `docs/responsive/capturas/requisitos/`.
+- IA: ≈ 2,04 USD en total, de los que 0,96 fueron un lote de funciones con un formato defectuoso, ya corregido.
+- Tests: `tests/Unit/RequirementCatalogTest.php` (8). Detalle: `nuevos_indicadores/05_requisitos_funciones_propuesta.md`.
+
 **Pase a producción:** todo lo pendiente (requisitos y funciones, exclusión por empresa, reed, Perú, clasificación,
 roles y duplicados) está en `docs/produccion/PASE_PENDIENTE.md`, que se actualiza en cada commit que agrega un paso
 de prod y se archiva en `docs/produccion/pases/AAAA-MM-DD.md` al enviarse.

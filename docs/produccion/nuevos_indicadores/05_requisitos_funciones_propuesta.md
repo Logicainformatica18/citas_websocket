@@ -67,25 +67,25 @@ La base `observatorio_2` de otra PC **no tiene** la recolección ni las extracci
    - Volumen esperado: en noviembre entraron 92 candidatas por día (máximo 483). Al inicio de un semestre, con los
      topes vacíos, ≈ 0,05 USD/día; con el tope de 300 por corrida, como mucho ≈ 0,17 USD/día. Cuando los roles
      llegan a 200, casi nada (solo Perú, LatAm y roles chicos).
-3. **Catálogo** (`requirement_items` / `requirement_item_aliases`). Una pasada de IA agrupa las frases en
-   elementos canónicos:
-   - requisitos globales;
-   - funciones por familia de roles.
-
-   Después, I+D lo revisa en Excel (exportar e importar, como el catálogo de roles). Hasta entonces:
-   - el ranking de **funciones** no sirve, porque cada frase es casi única;
-   - aparecen duplicados como "APIs REST" / "REST APIs" o "Go" / "Golang".
-4. **Panel de detalle** (`?item=`):
-   - nombre y variantes (alias);
-   - obligatorio y deseable;
-   - ámbito y portal;
-   - ejemplos de ofertas con la frase resaltada, en páginas de 25.
-5. **Excel del indicador**: `/dashboard/indicators/requirements/export`, con hojas de requisitos, funciones,
-   experiencia / formación / idiomas y muestra.
-6. **Variación entre semestres:** hoy refleja el cambio de fuentes (2026-s1 era casi todo Arbeitnow, por eso
-   "Alemán −34 pp"). Decidir si se muestra solo cuando la mezcla de fuentes sea comparable o con un aviso.
+3. ~~**Catálogo**~~ **Hecho (2026-12-15):** `requirements:catalog` (`RequirementCatalog`).
+   - Tecnologías y certificaciones se vinculan primero a `market_entities` con el detector de los rankings
+     (`EntityTextMatcher`), sin IA: 424 variantes en 232 entidades. Con las que sumó la agrupación, cubren el 48 % de
+     las menciones de tecnología y el 34 % de las de certificación. "AWS Glue" o "React Native" no son la entidad.
+   - El resto lo agrupa la IA por tipo, con control de parecido (`similar()`, `--revalidate`): 13 150 requisitos.
+   - Funciones: 460 canónicas en 12 familias (30-43 por familia). 49 207 de 52 694 frases asignadas (93,4 %); el
+     resto no encaja en ninguna. Formato `{"frase": código}`: 4 tokens de salida por frase. El formato anterior
+     (código → lista de frases) repetía frases y costó 0,96 USD sin servir. Antes de un lote grande: `--muestra=500`.
+   - I+D revisa por Excel (botón "Catálogo (I+D)"); `--dump` / `--load` lo llevan a otro entorno.
+   - A diario, `--sync` solo asigna sin IA las frases iguales a otras conocidas. Las nuevas se agrupan a mano
+     (`--estimate`, `--requisitos`, `--funciones`, `--collect`), por ejemplo una vez al mes.
+   - Para I+D: en "otros requisitos" hay idiomas mal tipados en la extracción ("Deutsch", "Englisch"); y algún nombre
+     aparece en dos tipos (SQL como tecnología y como conocimiento), que se cuentan por separado.
+4. ~~**Panel de detalle**~~ **Hecho (2026-12-14):** ámbito, portales, países, variantes y ofertas con el fragmento.
+5. ~~**Excel del indicador**~~ **Hecho (2026-12-14):** `/dashboard/indicators/requirements/export`.
+6. ~~**Variación entre semestres**~~ **Hecho (2026-12-14):** se oculta ("—" con el motivo) si los portales coinciden en
+   menos del 70 % o los idiomas en menos del 80 %. Hoy 2026-s2 frente a s1: 56 % y 53 %.
 7. **Pendientes menores:**
-   - revisar la página en el navegador (escritorio y celular);
+   - ~~revisar la página en el navegador~~ hecho: `docs/responsive/capturas/requisitos/`;
    - responsive del rol en hoja inferior;
    - pestañas "Sin match ISIL", "Matriz de oportunidad" y "Perfil por nivel" (dependen del vínculo con las
      competencias, `requirement_item_competency`);
@@ -99,6 +99,8 @@ php artisan requirements:extract --dry-run            # cuánto falta y costo (B
 php artisan requirements:extract --status             # lotes
 php artisan requirements:extract --excel-only         # Excel de revisión de la muestra vigente (sin IA)
 php artisan indicators:refresh-all --only=requisitos  # precálculo
+php artisan requirements:catalog                      # estado del catálogo (opciones en el comando)
+php artisan requirements:catalog --muestra=500        # prueba de la clasificación de funciones, sin guardar
 ```
 
 ---

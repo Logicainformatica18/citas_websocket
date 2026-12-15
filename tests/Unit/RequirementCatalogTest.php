@@ -42,6 +42,31 @@ class RequirementCatalogTest extends TestCase
         $this->assertNull(DB::table('requirement_item_aliases')->where('alias_hash', 'a3')->value('item_id'));
     }
 
+    public function test_codigos_de_funciones_uno_por_frase_y_solo_validos(): void
+    {
+        $rows = json_decode('{"0":2,"1":0,"2":"3","3":9,"7":1,"x":1}', true);   // 9 no existe, 7 no es una frase
+        $this->assertSame([0 => 2, 1 => 0, 2 => 3], RequirementCatalog::codes($rows, 4, 3));
+        $this->assertSame([], RequirementCatalog::codes([[5, 0, 44], [15, 1, 18]], 4, 3));   // formato anterior: se ignora
+    }
+
+    public function test_quitar_vacios_conserva_las_funciones_propuestas(): void
+    {
+        $empty = RequirementCatalog::item('requisito', 'tecnologia', null, 'Sin variantes');
+        $fn = RequirementCatalog::item('funcion', 'funcion', 'Datos e IA', 'Diseñar modelos de datos');
+        $this->assertSame(1, RequirementCatalog::dropEmptyItems());
+        $this->assertFalse(DB::table('requirement_items')->where('id', $empty)->exists());
+        $this->assertTrue(DB::table('requirement_items')->where('id', $fn)->exists());   // esperan la recogida del lote
+    }
+
+    public function test_parecido_no_confunde_siglas_ni_genericos(): void
+    {
+        $this->assertSame(1.0, RequirementCatalog::similar('Certificación PMP', 'PMP'));
+        $this->assertGreaterThanOrEqual(0.75, RequirementCatalog::similar('Go', 'Golang'));
+        $this->assertLessThan(0.6, RequirementCatalog::similar('CCNA', 'CCNP'));
+        $this->assertLessThan(0.6, RequirementCatalog::similar('Java', 'JavaScript'));
+        $this->assertLessThan(0.75, RequirementCatalog::similar('Administración de empresas', 'Administración de firewalls'));
+    }
+
     public function test_excel_renombrar_igual_a_otro_fusiona_y_estado_descartado(): void
     {
         $go = RequirementCatalog::item('requisito', 'tecnologia', null, 'Go');

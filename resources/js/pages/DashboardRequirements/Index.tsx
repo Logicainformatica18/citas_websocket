@@ -224,7 +224,7 @@ export default function RequirementFindingsPage() {
                 </header>
 
                 {/* ================= FILTROS ================= */}
-                <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] md:items-end">
+                <div className="grid min-w-0 gap-3 md:grid-cols-2 md:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto]">
                     <label className="flex min-w-0 flex-col gap-1">
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Carrera ISIL</span>
                         <select
@@ -267,14 +267,14 @@ export default function RequirementFindingsPage() {
                             </select>
                         </div>
                     </div>
-                    <div className="flex min-w-0 flex-col gap-1">
+                    <div className="flex min-w-0 flex-col gap-1 md:col-span-2 lg:col-span-1">
                         <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Ámbito</span>
                         <div className="flex overflow-x-auto rounded-xl border bg-white shadow-sm dark:bg-slate-900">
                             {SCOPES.map((s) => (
                                 <button
                                     key={s.key}
                                     onClick={() => go({ scope: s.key })}
-                                    className={`flex-1 whitespace-nowrap px-3 py-2.5 text-sm font-semibold ${
+                                    className={`flex-auto whitespace-nowrap px-2 py-2.5 text-[13px] font-semibold sm:px-3 sm:text-sm ${
                                         filters.scope === s.key ? "bg-sky-500 text-white" : "text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-slate-800"
                                     }`}
                                 >
@@ -540,12 +540,16 @@ function RankList({
                 <li key={r.type + r.key}>
                     <button
                         onClick={() => onOpen(r)}
-                        className="grid w-full grid-cols-[2rem_minmax(0,1fr)_3.5rem] items-center gap-x-3 gap-y-1 p-3 text-left hover:bg-sky-50/60 sm:grid-cols-[2rem_minmax(0,18rem)_minmax(0,1fr)_7rem_4.5rem_1rem] dark:hover:bg-slate-800/60"
+                        className={`grid w-full grid-cols-[2rem_minmax(0,1fr)_3.5rem] items-center gap-x-3 gap-y-1 p-3 text-left hover:bg-sky-50/60 dark:hover:bg-slate-800/60 ${
+                            single
+                                ? "sm:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_4rem_4.5rem_1rem]"
+                                : "sm:grid-cols-[2rem_minmax(0,18rem)_minmax(0,1fr)_7rem_4.5rem_1rem]"
+                        }`}
                         title="Ver detalle y ofertas de ejemplo"
                     >
                         <span className="text-sm font-semibold text-slate-400">{dim ? "·" : i + 1}</span>
                         <span className="min-w-0">
-                            <span className="block truncate font-medium text-[#0A2540] dark:text-slate-100" title={r.key}>
+                            <span className={`block font-medium text-[#0A2540] dark:text-slate-100 ${single ? "text-[15px] leading-snug" : "truncate"}`} title={r.key}>
                                 {r.key}
                             </span>
                             {chips && (

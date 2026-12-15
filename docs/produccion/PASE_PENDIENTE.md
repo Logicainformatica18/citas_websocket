@@ -9,7 +9,8 @@ agrega una migración, comando o paso; al enviarse, su contenido pasa a `docs/pr
 
 **Asunto:** Observatorio: indicador "Requisitos y funciones", exclusión de cursos presentados como oferta y más ofertas de Perú
 
-**Descripción:** Se agrega el indicador "Requisitos y funciones" (qué piden las ofertas TI) con su historial. Se dejan
+**Descripción:** Se agrega el indicador "Requisitos y funciones" (qué piden las ofertas TI) con su historial y su
+catálogo agrupado (los sinónimos se cuentan juntos y las funciones van por familia de roles). Se dejan
 fuera de los indicadores los cursos de academias que se publican como si fueran empleos, y se traen más ofertas TI de
 Perú y descripciones completas de reed. No se borra información.
 
@@ -20,12 +21,14 @@ Perú y descripciones completas de reed. No se borra información.
    ```sh
    git pull origin observer
    ```
-3. Migraciones (una por una; solo crean tablas nuevas):
+3. Migraciones (una por una; solo crean tablas nuevas. La última ajusta una columna de la primera y no hace nada si
+   ya está bien):
    ```sh
    php artisan migrate --path=database/migrations/2026_12_09_000001_create_requirement_catalog_tables.php --force
    php artisan migrate --path=database/migrations/2026_12_09_000002_create_job_offer_extraction_tables.php --force
    php artisan migrate --path=database/migrations/2026_12_09_000003_create_requirement_indicator_period.php --force
    php artisan migrate --path=database/migrations/2026_12_14_000001_create_company_exclusions.php --force
+   php artisan migrate --path=database/migrations/2026_12_14_000002_widen_requirement_items_type.php --force
    ```
 4. Compilar la interfaz:
    ```sh
@@ -70,18 +73,39 @@ Perú y descripciones completas de reed. No se borra información.
     php artisan requirements:extract --dry-run
     php artisan requirements:extract --submit
     ```
-13. Recalcular todo (≈ 17 min en local; con log):
+13. Cargar el catálogo de requisitos y funciones (archivo de Drive; sin IA ni costo). Va después del paso 11, porque
+    asigna las frases de las extracciones. La simulación debe decir ≈ 13 600 elementos nuevos y ≈ 65 000 variantes
+    asignadas (menos si el paso 11 no encontró aquí todas las ofertas):
+    ```sh
+    php artisan requirements:catalog --load=storage/app/requirements/catalogo_20261215_170148.jsonl.gz --dry-run
+    php artisan requirements:catalog --load=storage/app/requirements/catalogo_20261215_170148.jsonl.gz
+    php artisan requirements:catalog --sync
+    ```
+14. Recalcular todo (≈ 17 min en local; con log):
     ```sh
     nohup php artisan indicators:refresh-all > storage/logs/refresh_all_<fecha>.log 2>&1 &
     ```
     Esperar a "Listo: … pasos" en el log.
-14. Reactivar el cron. Desde este pase, `jobs:run-all` incluye `requirements:extract --daily`: recoge los lotes del
+15. Reactivar el cron. Desde este pase, `jobs:run-all` incluye `requirements:extract --daily` y
+    `requirements:catalog --sync` (sin IA: suma las frases nuevas al catálogo). El primero recoge los lotes del
     día anterior (incluidos los del paso 12) y envía las ofertas nuevas con texto completo, como mucho 300 por corrida
     (`requirements_daily_max_offers` en `config/ai_classification.php`) y 200 por rol y semestre. Costo esperado:
     ≈ 0,05 USD/día (máximo ≈ 0,17 USD/día con el tope de 300).
-15. Al día siguiente, comprobar que los lotes se recogieron (lo hace el cron; a mano solo si hace falta):
+16. Al día siguiente, comprobar que los lotes se recogieron (lo hace el cron; a mano solo si hace falta):
     ```sh
     php artisan requirements:extract --status
+    ```
+17. Con los lotes ya recogidos, agrupar las frases nuevas que no estaban en el catálogo (IA; revisar antes el costo
+    con `--estimate`; si pasa de 1 USD, avisar antes de seguir):
+    ```sh
+    php artisan requirements:catalog --sync --estimate
+    php artisan requirements:catalog --requisitos
+    php artisan requirements:catalog --funciones
+    ```
+    Cuando termine el lote de funciones (minutos; repetir hasta que diga "asignadas"):
+    ```sh
+    php artisan requirements:catalog --collect
+    php artisan indicators:refresh-all --only=requisitos
     ```
 
 **No ejecutar config:cache, route:cache ni optimize. Sin cambios en .env.**
@@ -93,9 +117,13 @@ Perú y descripciones completas de reed. No se borra información.
 | Archivo | Ruta en el servidor |
 |---|---|
 | `extracciones_20261214_155907.jsonl.gz` (2,1 MB, 7 620 extracciones v2.2; local: `storage/app/requirements/`) | `storage/app/requirements/extracciones_20261214_155907.jsonl.gz` |
+| `catalogo_20261215_170148.jsonl.gz` (2,7 MB, catálogo: 13 610 elementos y 64 967 variantes; local: `storage/app/requirements/`) | `storage/app/requirements/catalogo_20261215_170148.jsonl.gz` |
 
 ## Lo hago yo desde la web
 
+- **Catálogo de requisitos y funciones:** Indicadores → Requisitos y funciones → "Catálogo (I+D)": descargar el Excel,
+  pasarlo a I+D, subirlo revisado ("Ver cambios" y luego "Aplicar cambios") y recalcular con
+  `indicators:refresh-all --only=requisitos`.
 - **Prompt de clasificación de ofertas:** Clasificación con IA → Ofertas → Editar instrucciones: pegar el texto de
   `database/data/ai_prompts/ofertas_v3_formacion.txt` (regla de cursos y trainee), probar con el botón de prueba y
   activar. Antes del paso 10 si se quiere que lo nuevo ya use la regla.
@@ -109,9 +137,14 @@ SELECT e.company, COUNT(m.job_offer_id) marcadas FROM job_offer_company_exclusio
   LEFT JOIN job_offer_company_exclusion_marks m ON m.exclusion_id = e.id AND m.reverted_at IS NULL GROUP BY e.id;
 SELECT prompt_version, origin, COUNT(*) FROM job_offer_extractions GROUP BY 1, 2;      -- v2.2 historico ≈ 7 600
 SELECT year, period, COUNT(*) FROM requirement_indicator_period GROUP BY 1, 2;        -- 6 semestres
+SELECT class, COUNT(*) elementos, SUM(entity_id IS NOT NULL) con_entidad FROM requirement_items GROUP BY class;
+  -- requisito ≈ 13 150 (≈ 235 con entidad) · funcion = 460
+SELECT class, COUNT(*) variantes, SUM(item_id IS NULL) sin_elemento FROM requirement_item_aliases GROUP BY class;
+SELECT COUNT(*) filas, SUM(item_id IS NOT NULL) con_elemento FROM requirement_indicator_period;   -- más del 80 % con elemento
 ```
 
-En la web: Indicadores → Roles y competencias → "Requisitos y funciones" carga con datos.
+En la web: Indicadores → Roles y competencias → "Requisitos y funciones" carga con datos; "Python" abre el panel con
+ofertas de ejemplo, la pestaña Funciones muestra funciones agrupadas y "Descargar Excel" funciona.
 
 ## Detalle
 
