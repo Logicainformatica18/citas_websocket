@@ -972,7 +972,7 @@ de prod y se archiva en `docs/produccion/pases/AAAA-MM-DD.md` al enviarse.
   en la lista o una cifra que no está en los datos.
 - Tabla `job_role_ai_details`: texto de la IA y correcciones de I+D en columnas separadas; al regenerar, las correcciones quedan.
 - `roles:ai-details` (a mano) y `--auto` en `jobs:run-all` (máximo 10 por corrida, solo si los datos cambiaron mucho).
-- Estado: 3 ejemplos generados en local; los 90 restantes (≈ 0,27 USD) esperan aprobación.
+- Estado: los 93 roles generados en local (2026-12-17). Los números de curso que no existen se descartan.
 
 ### Ofertas válidas y VERA (2026-12-17)
 

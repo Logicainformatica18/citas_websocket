@@ -39,10 +39,12 @@ class RoleAiDetailTest extends TestCase
         $this->assertSame([], RoleAiDetail::parse($this->answer(), $this->context('carrera'))['gaps']);
     }
 
-    public function test_rechaza_cursos_que_no_existen(): void
+    public function test_descarta_cursos_que_no_existen_y_rechaza_si_no_queda_ninguno(): void
     {
+        $d = RoleAiDetail::parse($this->answer(['cursos' => [4, 999]]), $this->context());
+        $this->assertSame(['Algoritmos'], array_column($d['courses'], 'name'));
         $this->expectException(RuntimeException::class);
-        RoleAiDetail::parse($this->answer(['cursos' => [4, 999]]), $this->context());
+        RoleAiDetail::parse($this->answer(['cursos' => [999]]), $this->context());
     }
 
     public function test_rechaza_cifras_que_no_estan_en_los_datos(): void

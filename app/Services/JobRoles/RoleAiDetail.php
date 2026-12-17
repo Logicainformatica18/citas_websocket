@@ -300,10 +300,11 @@ class RoleAiDetail
                 throw new RuntimeException("contiene una cifra que no está en los datos ({$number})");
             }
         }
-        $courses = array_values(array_unique(array_map('intval', (array) ($d['cursos'] ?? []))));
-        $unknown = array_diff($courses, array_keys($c['courses']));
-        if ($unknown || ! $courses) {
-            throw new RuntimeException('"cursos" debe tener números de la lista' . ($unknown ? ' (no existen: ' . implode(', ', $unknown) . ')' : ''));
+        // Los números que no están en la lista se descartan: solo se muestran cursos reales. Si no queda ninguno, se rechaza.
+        $chosen = array_values(array_unique(array_map('intval', (array) ($d['cursos'] ?? []))));
+        $courses = array_values(array_intersect($chosen, array_keys($c['courses'])));
+        if (! $courses) {
+            throw new RuntimeException('"cursos" debe tener números de la lista' . ($chosen ? ' (no existen: ' . implode(', ', $chosen) . ')' : ''));
         }
         $gaps = [];
         if ($c['role']->kind === 'emergente') {

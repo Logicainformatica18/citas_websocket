@@ -129,7 +129,7 @@ países, fuentes, roles y carreras) con su desglose, y cada tarjeta de "Hallazgo
     php artisan roles:ai-details --estimate
     nohup php artisan roles:ai-details > storage/logs/roles_ai_<fecha>.log 2>&1 &
     ```
-    Esperar a "Listo: … generados, 0 con error" en el log.
+    Esperar a "Listo: … generados, 0 con error" en el log. Si alguno falla, repetir el comando: solo genera los que falten.
 17. Reactivar el cron. `jobs:run-all` incluye además `roles:ai-details --auto`: actualiza como mucho 10 roles por corrida
     y solo si sus datos cambiaron mucho (≈ 0,003 USD por rol). Desde este pase, `jobs:run-all` incluye `requirements:extract --daily` y
     `requirements:catalog --sync` (sin IA: suma las frases nuevas al catálogo). El primero recoge los lotes del
