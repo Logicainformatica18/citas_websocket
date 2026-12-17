@@ -458,6 +458,7 @@ export default function AiChatView({ embedded = false }: AiChatViewProps) {
                 {/* ===============================
       HEADER — MODO
   =============================== */}
+                {logic.canQueryData && (
                 <div className="flex justify-end mb-3">
                     <div className="flex items-center gap-2 w-full">
 
@@ -498,6 +499,7 @@ export default function AiChatView({ embedded = false }: AiChatViewProps) {
 
 
                 </div>
+                )}
 
                 {/* ===============================
       INPUT

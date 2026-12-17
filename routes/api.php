@@ -11,12 +11,14 @@ use App\Http\Controllers\AI\DashboardAIController;
 use App\Http\Controllers\AI\AITrainingController;
 use App\Http\Controllers\CourseController;
 
-Route::prefix('ai')->group(function () {
+// Entrenamiento de VERA: genera y ejecuta SQL. Solo administradores con sesión.
+Route::prefix('ai')->middleware(['auth:web', 'permission:administrar', 'throttle:30,1'])->group(function () {
     Route::post('/training/start', [AITrainingController::class, 'startTraining']);
     Route::post('/training/test', [AITrainingController::class, 'testSql']);
     Route::post('/training/finalize', [AITrainingController::class, "finalizeTraining"]);
 });
-Route::prefix('ai')->group(function () {
+// Chat de VERA: ejecuta los SQL guardados y gasta crédito de IA. Solo con sesión.
+Route::prefix('ai')->middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
     Route::get('/suggestions', [DashboardAIController::class, 'suggestions']);
       Route::post('/chat', [DashboardAIController::class, 'chat']);
         // 🎙️ Voz → texto (transcripción)

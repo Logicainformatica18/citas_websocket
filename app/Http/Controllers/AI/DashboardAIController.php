@@ -194,6 +194,7 @@ return response()->json([
 // ⚡ 2.5️⃣ Si el modo es "train" → redirigir a entrenamiento SQL
 // ============================
 if ($request->get('mode') === 'train') {
+    abort_unless($request->user()?->checkPermissionTo('administrar', 'web'), 403, 'Solo un administrador puede entrenar a VERA.');
     Log::info("🎓 [AI TRAINING] Iniciando entrenamiento SQL", ['message' => $userMessage]);
 
     try {

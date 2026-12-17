@@ -7,7 +7,7 @@ use App\Http\Controllers\SQLDashboardController;
 use App\Http\Controllers\SegmentAnalyzerController;
 
 Route::get('/job-stats', [JobStatsController::class, 'index']);
-Route::post('/sqltrainings/dashboard/execute', [SQLDashboardController::class, 'runAll']);
+Route::post('/sqltrainings/dashboard/execute', [SQLDashboardController::class, 'runAll'])->middleware(['auth:web', 'permission:administrar']);
 
 Route::post('/ai/dashboard-widgets/{id}/segment', [SegmentAnalyzerController::class, 'segmentData']);
 Route::get('/segment/analyze/{id}', [SegmentAnalyzerController::class, 'analyze']);

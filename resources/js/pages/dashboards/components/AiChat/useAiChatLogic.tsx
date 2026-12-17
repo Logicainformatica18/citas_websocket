@@ -1,6 +1,7 @@
 // useAiChatLogic.ts
 import { useState, useEffect, useRef } from "react";
 import axios from "axios";
+import { usePage } from "@inertiajs/react";
 import { useDashboard } from "../../DashboardContext";
 import { v4 as uuidv4 } from "uuid"; // ✅ más seguro y compatible
 
@@ -536,8 +537,10 @@ if (data.topic && data.result) {
     };
 
     // 📊 Modo (chat/train)
+    // Consultar datos genera y ejecuta SQL: solo administradores (el servidor también lo exige)
+    const canQueryData = ((usePage().props as { permissions?: string[] }).permissions ?? []).includes("administrar");
     const [mode, setMode] = useState<"chat" | "train">(
-        () => (localStorage.getItem("veraMode") as "chat" | "train") || "chat"
+        () => (canQueryData && (localStorage.getItem("veraMode") as "chat" | "train")) || "chat"
     );
     useEffect(() => localStorage.setItem("veraMode", mode), [mode]);
 const handleSaveTraining = async (sql_training_id: number, prompt: string) => {
@@ -742,6 +745,7 @@ reloadWidgets();
         chatEndRef,
         mode,
         setMode,
+        canQueryData,
         setInput,
         setForceNew,
         setVoiceEnabled,
