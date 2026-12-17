@@ -7,13 +7,13 @@ agrega una migración, comando o paso; al enviarse, su contenido pasa a `docs/pr
 
 ## GLPI (copiar desde aquí)
 
-**Asunto:** Observatorio: indicador "Requisitos y funciones", resumen general en el dashboard, exclusión de cursos presentados como oferta y más ofertas de Perú
+**Asunto:** Observatorio: indicador "Requisitos y funciones", resumen general en el dashboard, detalle de cada rol con IA, exclusión de cursos presentados como oferta y más ofertas de Perú
 
 **Descripción:** Se agrega el indicador "Requisitos y funciones" (qué piden las ofertas TI) con su historial y su
 catálogo agrupado (los sinónimos se cuentan juntos y las funciones van por familia de roles). Se dejan
 fuera de los indicadores los cursos de academias que se publican como si fueran empleos, y se traen más ofertas TI de
 Perú y descripciones completas de reed. El dashboard principal muestra un resumen general (vacantes, tendencias, empresas,
-países, fuentes, roles y carreras) con su desglose. No se borra información.
+países, fuentes, roles y carreras) con su desglose, y cada tarjeta de "Hallazgos por rol" explica qué hace el rol y cómo lo cubre ISIL. No se borra información.
 
 ### EN EL SERVIDOR WEB (desde la carpeta del proyecto)
 
@@ -31,6 +31,7 @@ países, fuentes, roles y carreras) con su desglose. No se borra información.
    php artisan migrate --path=database/migrations/2026_12_14_000001_create_company_exclusions.php --force
    php artisan migrate --path=database/migrations/2026_12_14_000002_widen_requirement_items_type.php --force
    php artisan migrate --path=database/migrations/2026_12_17_000001_create_dashboard_summaries.php --force
+   php artisan migrate --path=database/migrations/2026_12_17_000002_create_job_role_ai_details.php --force
    ```
 4. Compilar la interfaz:
    ```sh
@@ -89,16 +90,25 @@ países, fuentes, roles y carreras) con su desglose. No se borra información.
     ```
     Esperar a "Listo: … pasos" en el log. Los dos últimos pasos ("resumen actual" y "resumen total") llenan el resumen
     general de `/dashboard`; hasta entonces el dashboard se ve como antes, sin las tarjetas.
-15. Reactivar el cron. Desde este pase, `jobs:run-all` incluye `requirements:extract --daily` y
+15. Detalle con IA de los roles de "Hallazgos por rol" (llamadas directas, uno por uno; ≈ 0,30 USD y unos 10 minutos para
+    los 93). Va después del paso 14, porque usa los datos recalculados. La segunda línea se puede repetir: solo genera los
+    que falten.
+    ```sh
+    php artisan roles:ai-details --estimate
+    nohup php artisan roles:ai-details > storage/logs/roles_ai_<fecha>.log 2>&1 &
+    ```
+    Esperar a "Listo: … generados, 0 con error" en el log.
+16. Reactivar el cron. `jobs:run-all` incluye además `roles:ai-details --auto`: actualiza como mucho 10 roles por corrida
+    y solo si sus datos cambiaron mucho (≈ 0,003 USD por rol). Desde este pase, `jobs:run-all` incluye `requirements:extract --daily` y
     `requirements:catalog --sync` (sin IA: suma las frases nuevas al catálogo). El primero recoge los lotes del
     día anterior (incluidos los del paso 12) y envía las ofertas nuevas con texto completo, como mucho 300 por corrida
     (`requirements_daily_max_offers` en `config/ai_classification.php`) y 200 por rol y semestre. Costo esperado:
     ≈ 0,05 USD/día (máximo ≈ 0,17 USD/día con el tope de 300).
-16. Al día siguiente, comprobar que los lotes se recogieron (lo hace el cron; a mano solo si hace falta):
+17. Al día siguiente, comprobar que los lotes se recogieron (lo hace el cron; a mano solo si hace falta):
     ```sh
     php artisan requirements:extract --status
     ```
-17. Con los lotes ya recogidos, agrupar las frases nuevas que no estaban en el catálogo (IA; revisar antes el costo
+18. Con los lotes ya recogidos, agrupar las frases nuevas que no estaban en el catálogo (IA; revisar antes el costo
     con `--estimate`; si pasa de 1 USD, avisar antes de seguir):
     ```sh
     php artisan requirements:catalog --sync --estimate
@@ -124,6 +134,8 @@ países, fuentes, roles y carreras) con su desglose. No se borra información.
 
 ## Lo hago yo desde la web
 
+- **Detalle de los roles:** Indicadores → Hallazgos por rol → "Ver detalle" → "Editar": I+D revisa y corrige los textos. Lo
+  corregido no se pierde al regenerar.
 - **Catálogo de requisitos y funciones:** Indicadores → Requisitos y funciones → "Catálogo (I+D)": descargar el Excel,
   pasarlo a I+D, subirlo revisado ("Ver cambios" y luego "Aplicar cambios") y recalcular con
   `indicators:refresh-all --only=requisitos`.
@@ -148,6 +160,10 @@ SELECT COUNT(*) filas, SUM(item_id IS NOT NULL) con_elemento FROM requirement_in
 
 ```sql
 SELECT scope, year, period, calculated_at FROM dashboard_summaries;                   -- 2 filas: actual y total
+```
+
+```sql
+SELECT COUNT(*) roles, SUM(cost_usd) usd, SUM(manual IS NOT NULL) corregidos FROM job_role_ai_details;   -- 93 roles
 ```
 
 En la web: `/dashboard` muestra "Resumen general" con 10 tarjetas y cada una abre su desglose. Indicadores → Roles y competencias → "Requisitos y funciones" carga con datos; "Python" abre el panel con

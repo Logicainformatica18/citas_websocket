@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Services\AiClassification\AiSettings;
 use App\Services\Indicators\Facts\RoleDetail;
 use App\Services\Indicators\Facts\RoleFacts;
 use App\Services\Indicators\IndicatorFacts;
+use App\Services\JobRoles\RoleAiDetail;
 use App\Services\JobRoles\RoleAssignments;
 use App\Support\CurrentSemester;
 use App\Support\Xlsx\StreamingXlsxWriter;
@@ -59,7 +61,54 @@ class RoleFindingsController extends Controller
             'careers' => fn () => DB::table('careers')->where('active', 1)->orderBy('name')->get(['id', 'name']),
             'roleDetail' => fn () => $role ? RoleDetail::get($year, $period, $role, $q, max(1, (int) $request->get('rp', 1))) : null,
             'catalog' => fn () => $available ? $this->catalog() : [],
+            // Detalle redactado con IA de cada rol (role_id => textos); "Ver detalle" en la tarjeta
+            'aiDetails' => fn () => (object) RoleAiDetail::forPage(),
         ]);
+    }
+
+    /** I+D corrige los textos del detalle de un rol (permiso administrar). */
+    public function updateAiDetail(Request $request, string $slug)
+    {
+        $values = $request->validate([
+            'what' => 'sometimes|nullable|string|max:600',
+            'coverage' => 'sometimes|nullable|string|max:1200',
+            'proposal' => 'sometimes|nullable|string|max:150',
+            'proposal_reason' => 'sometimes|nullable|string|max:400',
+        ]);
+        $role = $this->aiRole($slug);
+        abort_if(! DB::table(RoleAiDetail::TABLE)->where('job_role_id', $role->id)->exists(), 404, 'Este rol aún no tiene detalle.');
+
+        return response()->json(RoleAiDetail::edit((int) $role->id, $values, $this->userName($request)));
+    }
+
+    /** Vuelve a redactar con IA el detalle de un rol (permiso administrar). Una llamada corta: sin cola. */
+    public function regenerateAiDetail(Request $request, string $slug, RoleAiDetail $service)
+    {
+        $role = $this->aiRole($slug);
+        if (! AiSettings::enabled()) {
+            return response()->json(['message' => 'La IA está apagada (interruptor de emergencia en Clasificación con IA).'], 409);
+        }
+        set_time_limit(180);
+        try {
+            return response()->json($service->generate($role, $this->userName($request)));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'La IA no devolvió un texto válido. El detalle anterior se mantiene; inténtalo de nuevo.'], 502);
+        }
+    }
+
+    private function userName(Request $request): string
+    {
+        return Str::limit(trim($request->user()->names . ' ' . $request->user()->firstname), 140, '');
+    }
+
+    private function aiRole(string $slug): object
+    {
+        $role = RoleAiDetail::available() ? (array_values(RoleAiDetail::roles([$slug]))[0] ?? null) : null;
+        abort_if($role === null, 404, 'No existe ese rol.');
+
+        return $role;
     }
 
     /** Excel con los títulos agrupados en un rol (o sin rol) del semestre, por portal y país. */

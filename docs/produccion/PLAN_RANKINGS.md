@@ -963,6 +963,17 @@ de prod y se archiva en `docs/produccion/pases/AAAA-MM-DD.md` al enviarse.
   `App\Support\CountryNames` junta las grafías de un país solo al contar.
 - Recalcular: `indicators:refresh-all --only=resumen` (≈ 15-25 s).
 
+### Hallazgos por rol: detalle con IA (2026-12-17)
+
+- "Ver detalle" en cada tarjeta: qué hace el rol, cómo lo cubre ISIL (o por qué no, en los emergentes) con sus cursos y lo que
+  no aparece en ellos, y la propuesta de carrera que agrupa emergentes parecidos. El panel lateral sigue igual.
+- `RoleAiDetail` + `IsilCourses` (cursos, sílabos y competencias), prompts `rol_detalle_v1.txt` (gpt-4.1-mini) y
+  `rol_propuestas_v1.txt` (gpt-4.1, una llamada para todos los emergentes). La respuesta se rechaza si cita un curso que no está
+  en la lista o una cifra que no está en los datos.
+- Tabla `job_role_ai_details`: texto de la IA y correcciones de I+D en columnas separadas; al regenerar, las correcciones quedan.
+- `roles:ai-details` (a mano) y `--auto` en `jobs:run-all` (máximo 10 por corrida, solo si los datos cambiaron mucho).
+- Estado: 3 ejemplos generados en local; los 90 restantes (≈ 0,27 USD) esperan aprobación.
+
 ## 3. Estado actual (2026-11-16: plan completo)
 
 ### Lenguajes — hecho y probado

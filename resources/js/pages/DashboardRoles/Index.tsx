@@ -9,6 +9,7 @@ import { type BreadcrumbItem } from "@/types";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, ListTree, Minus } from "lucide-react";
 import { CatalogDialog, type CatalogRole, RoleDetailSheet, type RoleDetailData, type RolePreview } from "./RoleDetailPanel";
+import RoleAiDetail, { type AiDetail } from "./RoleAiDetail";
 import HelpIcon from "@/components/ui/HelpIcon";
 import HelpTooltip from "@/components/ui/HelpTooltip";
 import { PERIOD_LABEL, PERIOD_OPTIONS, type Period, useCurrentSemester, yearOptions } from "@/lib/semester";
@@ -75,6 +76,9 @@ type Props = {
     careers: { id: number; name: string }[];
     roleDetail: RoleDetailData | null;
     catalog: CatalogRole[];
+    /** Detalle redactado con IA, por id de rol. */
+    aiDetails: Record<string, AiDetail>;
+    permissions?: string[];
 };
 
 const URL_ROLES = "/dashboard/indicators/roles";
@@ -90,7 +94,8 @@ const nf = new Intl.NumberFormat("es-PE");
 type Section = { key: string; title: string; subtitle: string; roles: Role[] };
 
 export default function RoleFindingsPage() {
-    const { filters, meta, data, status, careers, roleDetail, catalog } = usePage<Props>().props;
+    const { filters, meta, data, status, careers, roleDetail, catalog, aiDetails, permissions } = usePage<Props>().props;
+    const isAdmin = (permissions ?? []).includes("administrar");
     const currentSemester = useCurrentSemester();
     const career = filters.career ?? "";
     const skill: SkillType | "" = filters.skill ?? "";
@@ -439,7 +444,7 @@ export default function RoleFindingsPage() {
                         {s.roles.length === 0 ? (
                             <p className="text-sm text-slate-500">Sin roles con ofertas en este semestre.</p>
                         ) : (
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-4 items-start md:grid-cols-2 xl:grid-cols-3">
                                 {s.roles.map((r) => (
                                     <RoleCard
                                         key={r.id}
@@ -448,6 +453,8 @@ export default function RoleFindingsPage() {
                                         prevLabel={prevLabel}
                                         skill={skill}
                                         variationHidden={data.preliminary}
+                                        aiDetail={aiDetails?.[r.id]}
+                                        isAdmin={isAdmin}
                                         onOpen={() => openRole(r.slug)}
                                     />
                                 ))}
@@ -518,6 +525,8 @@ function RoleCard({
     prevLabel,
     skill,
     variationHidden,
+    aiDetail,
+    isAdmin,
     onOpen,
 }: {
     role: Role;
@@ -525,6 +534,8 @@ function RoleCard({
     prevLabel: string;
     skill: SkillType | "";
     variationHidden: boolean;
+    aiDetail?: AiDetail;
+    isAdmin: boolean;
     onOpen: () => void;
 }) {
     const levelHelp = role.level
@@ -604,6 +615,7 @@ function RoleCard({
                     <HelpIcon text="Ninguna habilidad aparece en 5 ofertas o más de este rol. Muchas ofertas de los portales no guardan la descripción, así que solo cuenta lo que se detecta en el título, los requisitos o las habilidades." />
                 </p>
             )}
+            <RoleAiDetail slug={role.slug} kind={role.kind} detail={aiDetail} isAdmin={isAdmin} />
         </article>
     );
 }

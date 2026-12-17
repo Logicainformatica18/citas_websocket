@@ -273,6 +273,9 @@ class RunAllJobs extends Command
 // Precálculos de los demás indicadores (Seniority, Geo y alineamiento, Empresas, Modalidad, Demanda
 // por ciudad, Datos Generales, PE, CCTC y las evoluciones): todos los pasos en un proceso
 'indicators:refresh-all',
+// Detalle con IA de los roles (Hallazgos por rol): solo los que faltan o cuyos datos cambiaron mucho, con tope; no hace
+// nada hasta la primera generación a mano. Después de los precálculos (los usa como contexto).
+'roles:ai-details --auto',
 ];
 
         $total = count($commands);

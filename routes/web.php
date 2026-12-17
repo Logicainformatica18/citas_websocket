@@ -403,6 +403,11 @@ Route::post(
             ->name('dashboard.indicators.roles');
         Route::get('/indicators/roles/export', [\App\Http\Controllers\Dashboard\RoleFindingsController::class, 'export'])
             ->name('dashboard.indicators.roles.export');
+        // Detalle con IA de un rol: corregir textos y regenerar (solo administradores)
+        Route::put('/indicators/roles/{slug}/ai-detail', [\App\Http\Controllers\Dashboard\RoleFindingsController::class, 'updateAiDetail'])
+            ->middleware(['permission:administrar', 'throttle:30,1'])->name('dashboard.indicators.roles.ai_detail');
+        Route::post('/indicators/roles/{slug}/ai-detail/regenerate', [\App\Http\Controllers\Dashboard\RoleFindingsController::class, 'regenerateAiDetail'])
+            ->middleware(['permission:administrar', 'throttle:10,1'])->name('dashboard.indicators.roles.ai_detail_regenerate');
         // Requisitos y funciones (05_requisitos_funciones_propuesta.md): lo que piden las ofertas con texto completo
         Route::get('/indicators/requirements', [\App\Http\Controllers\Dashboard\RequirementFindingsController::class, 'index'])
             ->name('dashboard.indicators.requirements');
