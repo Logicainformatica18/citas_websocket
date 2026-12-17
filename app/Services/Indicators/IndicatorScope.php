@@ -3,6 +3,8 @@
 namespace App\Services\Indicators;
 
 use App\Models\JobOffer;
+use App\Services\JobRoles\TiTitles;
+use App\Services\JobRoles\ValidOffers;
 use App\Services\Ranking\ExclusionSettings;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -14,9 +16,10 @@ use Illuminate\Support\Facades\DB;
  * job-offers, estado de scraping, importaciones, logs) NO lo usan: muestran todo lo recolectado.
  *
  *  a) Ofertas: se ignoran las marcadas como duplicadas (job_offers.duplicate_of_id: la misma vacante de la
- *     misma empresa en varias regiones o fuentes, ver DuplicateMarker; las filas no se borran) y las de estado no_ti (job_offers.ti_status, estado ÚNICO: lo escriben la
+ *     misma empresa en varias regiones o fuentes, ver DuplicateMarker; las filas no se borran) y SOLO cuentan las
+ *     confirmadas como TI (job_offers.ti_status = ti, estado ÚNICO: lo escriben la
  *     exclusión por keywords —origen keyword—, la clasificación con IA y la revisión manual). Las
- *     dudosas, pendientes y en proceso cuentan. Si la columna aún no existe (código desplegado antes de
+ *     no TI (incluidos los cursos de academias), dudosas, pendientes y en proceso no cuentan. Si la columna aún no existe (código desplegado antes de
  *     la migración 2026_11_25_000004), se usa title_exclusion_id: mismo resultado.
  *  d) Reportes de tendencia (solo rankings, sus modales y su evolución): se ignoran los de estado ruido
  *     (entity_trends.relevance_status) SOLO si está activo el filtro (ai_classification_settings.
@@ -52,11 +55,10 @@ final class IndicatorScope
     public static array $off = [];
 
     /**
-     * true = "oferta válida" es solo la confirmada como TI (valid_ti_offers: ti_status = ti, sin duplicate_of_id), como
-     * en Hallazgos por rol, las tarjetas del dashboard y VERA. Con false, las dudosas y las que faltan clasificar
-     * también cuentan. Activarlo aquí unifica TODOS los indicadores; requiere recalcular rankings e indicadores.
+     * true = solo cuentan las confirmadas como TI (criterio de TODOS los indicadores desde el 2026-12-17). false = el
+     * criterio anterior, que también contaba las dudosas y sin clasificar: SOLO para medir la diferencia.
      */
-    public static bool $confirmedOnly = false;
+    public static bool $confirmedOnly = true;
 
     /** @var array<string, string> ids activos por tipo, durante la petición/proceso */
     private static array $activeIds = [];
@@ -92,7 +94,12 @@ final class IndicatorScope
         $conditions = [];
         if (! in_array('title', self::$off, true)) {
             if (JobOffer::hasTiStatusColumn()) {
-                $conditions[] = "{$alias}.ti_status <> 'no_ti'";
+                $conditions[] = match (true) {
+                    ! self::$confirmedOnly => "{$alias}.ti_status <> 'no_ti'",
+                    // Copia local con el histórico sin aplicar: lo confirmado está en valid_ti_offers
+                    TiTitles::historyUnapplied() => 'EXISTS (SELECT 1 FROM ' . ValidOffers::TABLE . " vo WHERE vo.job_offer_id = {$alias}.id)",
+                    default => "{$alias}.ti_status = 'ti'",
+                };
             } elseif (JobOffer::hasTitleExclusionColumn()) {
                 $conditions[] = "{$alias}.title_exclusion_id IS NULL";
             }
@@ -100,23 +107,8 @@ final class IndicatorScope
         if (! in_array('duplicates', self::$off, true) && self::hasDuplicateColumn()) {
             $conditions[] = "{$alias}.duplicate_of_id IS NULL";
         }
-        if (self::$confirmedOnly) {
-            $conditions[] = 'EXISTS (SELECT 1 FROM ' . \App\Services\JobRoles\ValidOffers::TABLE . " vo WHERE vo.job_offer_id = {$alias}.id)";
-        }
 
         return $conditions === [] ? null : implode(' AND ', $conditions);
-    }
-
-    /** Ejecuta $fn contando solo las ofertas confirmadas como TI (ver $confirmedOnly). */
-    public static function withConfirmedOnly(callable $fn): mixed
-    {
-        $before = self::$confirmedOnly;
-        self::$confirmedOnly = true;
-        try {
-            return $fn();
-        } finally {
-            self::$confirmedOnly = $before;
-        }
     }
 
     private static function hasDuplicateColumn(): bool
@@ -126,7 +118,7 @@ final class IndicatorScope
         return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('job_offers', 'duplicate_of_id');
     }
 
-    /** " AND {alias}.ti_status <> 'no_ti'" (vacío si la columna aún no existe). */
+    /** " AND {alias}.ti_status = 'ti' AND {alias}.duplicate_of_id IS NULL" (vacío si la columna aún no existe). */
     public static function offersSql(string $alias = 'job_offers'): string
     {
         $c = self::offerCondition($alias);

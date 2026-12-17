@@ -317,8 +317,8 @@ useEffect(() => {
                         className="border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-700"
                     >
                         <option value="">Todas</option>
-                        <option value="ti">TI</option>
-                        <option value="no_ti">No TI (no cuentan en los indicadores)</option>
+                        <option value="ti">TI (las únicas que cuentan en los indicadores)</option>
+                        <option value="no_ti">No TI</option>
                         <option value="dudosa">Dudosas</option>
                         <option value="pendiente">Pendientes</option>
                         <option value="en_proceso">En proceso (Batch API)</option>

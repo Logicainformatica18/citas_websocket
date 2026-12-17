@@ -981,10 +981,10 @@ de prod y se archiva en `docs/produccion/pases/AAAA-MM-DD.md` al enviarse.
   La usan las tarjetas del dashboard y las vistas `vera_*`. En local, lo pendiente toma el resultado de staging, como Hallazgos por rol.
 - **VERA** solo ejecuta un SELECT sobre las vistas y los catálogos (`VeraSql`); prompt en `vera_sql_v2.txt`; el chat sin consulta no da cifras.
 - `vera:use-valid-views` (`--dry-run`, `--rollback`): 169 consultas y 12 widgets migrados; 51 antiguas (48 de `*_metrics`) quedan
-  "revisar": no se ejecutan ni se sugieren. `vera:check` (paso `cuadre_vera`, al final): 4 de 5 cifras cuadran.
-- **Pendiente de decisión:** rankings, empresas, geo, modalidad, nivel, carreras y PE cuentan también dudosas y sin clasificar. Se unifica con
-  `IndicatorScope::$confirmedOnly = true` y recalculando; medido: los lenguajes quedan idénticos a VERA.
-- Rutas `/api/ai/*` con sesión; las que ejecutan SQL, solo administradores.
+  "revisar": no se ejecutan ni se sugieren. `vera:check` (paso `cuadre_vera`, al final): 5 de 5 cifras cuadran.
+- **Criterio único (aprobado 2026-12-17):** todos los indicadores cuentan solo `ti_status = 'ti'` sin duplicadas (`IndicatorScope`). Cifras que
+  cambian: `nuevos_indicadores/08_criterio_unico_cifras.md`.
+- Rutas `/api/ai/*` con sesión; las que ejecutan SQL y `/api/users*`, solo administradores.
 
 ## 3. Estado actual (2026-11-16: plan completo)
 

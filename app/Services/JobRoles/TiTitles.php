@@ -16,6 +16,8 @@ final class TiTitles
 {
     private static ?bool $staging = null;
 
+    private static ?bool $unapplied = null;
+
     /** @var array<string, string> title_key => ti | no_ti | dudosa */
     private static array $titles = [];
 
@@ -28,11 +30,7 @@ final class TiTitles
             // Histórico sin aplicar = quedan pendientes hasta el corte del histórico. Antes se miraba si existía
             // alguna oferta "ti": en la copia local, ai:classify de lo nuevo escribe "ti" y apagaba el staging de
             // todo el histórico.
-            $maxId = \App\Services\AiClassification\AiSettings::historyMaxId('offers');
-            self::$staging = Schema::hasTable('ai_staging_title_results') && DB::table('ai_staging_title_results')->exists()
-                && ($maxId > 0
-                    ? DB::table('job_offers')->where('id', '<=', $maxId)->where('ti_status', 'pendiente')->exists()
-                    : ! DB::table('job_offers')->where('ti_status', 'ti')->exists());
+            self::$staging = self::historyUnapplied();
             if (self::$staging) {
                 foreach (DB::table('ai_staging_title_results')->select('title_key', 'status')->cursor() as $r) {
                     self::$titles[$r->title_key] = $r->status;
@@ -42,6 +40,24 @@ final class TiTitles
         }
 
         return self::$staging;
+    }
+
+    /**
+     * ¿El histórico está clasificado en staging pero sin aplicar a job_offers? Solo en la copia local: en producción se
+     * aplicó (ai:apply-staging deja apply_status) y vale siempre job_offers.ti_status. No carga los mapas.
+     */
+    public static function historyUnapplied(): bool
+    {
+        if (self::$unapplied === null) {
+            $maxId = fn () => \App\Services\AiClassification\AiSettings::historyMaxId('offers');
+            self::$unapplied = Schema::hasTable('ai_staging_title_results') && DB::table('ai_staging_title_results')->exists()
+                && ! DB::table('ai_staging_offer_results')->whereNotNull('apply_status')->exists()
+                && (($id = $maxId()) > 0
+                    ? DB::table('job_offers')->where('id', '<=', $id)->where('ti_status', 'pendiente')->exists()
+                    : ! DB::table('job_offers')->where('ti_status', 'ti')->exists());
+        }
+
+        return self::$unapplied;
     }
 
     /** Clave del título (la guardada o calculada). */
@@ -63,7 +79,7 @@ final class TiTitles
     /** Para pruebas o después de aplicar el staging. */
     public static function reset(): void
     {
-        self::$staging = null;
+        self::$staging = self::$unapplied = null;
         self::$titles = [];
         self::$offers = [];
     }

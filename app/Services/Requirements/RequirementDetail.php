@@ -40,8 +40,9 @@ final class RequirementDetail
                 ->join('job_offer_extractions as e', 'e.job_offer_id', '=', 'r.job_offer_id')
                 ->join('job_offers as o', 'o.id', '=', 'r.job_offer_id')
                 ->whereIn('r.alias_hash', $chunk)->where('r.class', $class)
-                ->whereBetween('o.published_at', [$from, $to])->whereNull('o.duplicate_of_id')->where('o.ti_status', '<>', 'no_ti')
+                ->whereBetween('o.published_at', [$from, $to])
                 ->where('e.sufficient', 1)->where('e.prompt_version', RequirementExtractor::VERSION);
+            \App\Services\Indicators\IndicatorScope::offers($q, 'o');
             if ($roleIds) {
                 $q->whereIn('e.role_id', $roleIds);
             }

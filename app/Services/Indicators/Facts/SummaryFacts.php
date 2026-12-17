@@ -70,11 +70,6 @@ final class SummaryFacts
 
     public static function build(string $scope): array
     {
-        return IndicatorScope::withConfirmedOnly(fn () => self::compute($scope));
-    }
-
-    private static function compute(string $scope): array
-    {
         if (! in_array($scope, self::SCOPES, true)) {
             throw new \InvalidArgumentException("Alcance desconocido: {$scope}");
         }

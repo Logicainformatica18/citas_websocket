@@ -99,7 +99,7 @@ Criterio elegido: B (solo TI confirmadas). Comparación de 2026-s2 después del 
 | Cifra | VERA | Página | ¿Cuadra? |
 |---|---|---|---|
 | Ofertas TI | 65 829 | 65 829 (resumen) | sí |
-| Top lenguajes | Python 3 197 · Java 2 045 · SQL 1 754 · C++ 1 252 · TypeScript 1 233 | Python 3 336 · Java 2 058 · SQL 1 918 · C++ 1 269 · TypeScript 1 255 | no: el ranking usa el criterio A; con el B da lo mismo que VERA |
+| Top lenguajes | Python 3 197 · Java 2 045 · SQL 1 754 · C++ 1 252 · TypeScript 1 233 | iguales (ranking, con el criterio unificado) | sí |
 | Top roles | Software 12 448 · DevOps 4 490 · Full Stack 4 095 · Backend 2 732 · Datos 2 540 | iguales (Hallazgos por rol) | sí |
 | Ofertas de Perú | 1 202 | 1 202 (resumen) | sí |
 | Empresas | 15 032 | 15 032 (resumen) | sí |

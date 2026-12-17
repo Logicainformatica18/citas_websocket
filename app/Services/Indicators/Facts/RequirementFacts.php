@@ -51,11 +51,10 @@ final class RequirementFacts
         ini_set('memory_limit', '2048M');
         [$from, $to] = CareerRankingFacts::range($year, $period);
 
-        // Extracciones de ofertas publicadas en el semestre (sin duplicadas ni no_ti: p. ej. cursos excluidos por empresa)
+        // Extracciones de ofertas publicadas en el semestre (criterio común: IndicatorScope)
         $offers = [];   // id => [role_id, scope]
-        foreach (DB::table('job_offer_extractions as e')->join('job_offers as o', 'o.id', '=', 'e.job_offer_id')
-            ->whereBetween('o.published_at', [$from, $to])->whereNull('o.duplicate_of_id')->where('e.sufficient', 1)
-            ->where('o.ti_status', '<>', 'no_ti')
+        foreach (\App\Services\Indicators\IndicatorScope::offers(DB::table('job_offer_extractions as e')->join('job_offers as o', 'o.id', '=', 'e.job_offer_id'), 'o')
+            ->whereBetween('o.published_at', [$from, $to])->where('e.sufficient', 1)
             ->where('e.prompt_version', \App\Services\Requirements\RequirementExtractor::VERSION)
             ->select('e.job_offer_id', 'e.role_id', 'e.lang', 'e.years_min', 'e.years_required', 'e.education_level', 'e.education_area',
                 'e.education_required', 'o.country', 'o.source')->orderBy('e.job_offer_id')->cursor() as $e) {

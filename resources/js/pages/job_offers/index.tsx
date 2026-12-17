@@ -17,7 +17,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Ofertas de Empleo', href: '/job-offers' },
 ];
 
-// Clasificación TI (estado único de los indicadores: solo "No TI" deja de contar)
+// Clasificación TI (estado único de los indicadores: solo cuentan las "TI")
 const TI_LABEL: Record<string, string> = { pendiente: 'pendiente', en_proceso: 'en proceso', ti: 'TI', no_ti: 'No TI', dudosa: 'dudosa' };
 const TI_BADGE: Record<string, string> = {
     en_proceso: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',

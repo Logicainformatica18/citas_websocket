@@ -74,7 +74,7 @@ abstract class RefreshEntityRankingCommand extends Command
             ? '  Exclusiones del matcher: APLICADAS (entity_association_exclusions)'
             : '  Exclusiones del matcher: NO aplicadas (desactivadas con entities:exclusions --disable, o sin tabla)');
         $this->line($service::titleExclusionSql() !== ''
-            ? '  Ofertas no TI: IGNORADAS (job_offers.ti_status = no_ti: keyword, IA o manual)'
+            ? '  Ofertas: solo las confirmadas como TI (job_offers.ti_status = ti), sin duplicadas'
             : '  Ofertas no TI: falta la columna job_offers.ti_status / title_exclusion_id (no se filtran)');
         $this->line(\App\Services\Indicators\IndicatorScope::trendsFilterActive()
             ? '  Reportes de tendencia en estado ruido: IGNORADOS (filtro de la clasificación con IA ACTIVO)'
