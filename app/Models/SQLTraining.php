@@ -97,7 +97,7 @@ class SQLTraining extends Model
             return false;
         }
 
-        $result = DB::select($finalSQL);
+        $result = \App\Services\Vera\VeraSql::run($finalSQL);
 
         $this->update([
             'last_test_output' => json_encode($result),

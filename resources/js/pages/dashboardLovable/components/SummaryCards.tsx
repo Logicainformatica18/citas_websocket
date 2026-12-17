@@ -16,7 +16,7 @@ type ScopeData = {
     period: string | null;
     label: string;
     calculated_at: string;
-    offers: { total: number; full_pct: number; pending_pct: number; last_at: string | null };
+    offers: { total: number; full_pct: number; waiting?: number; last_at: string | null };
     sources: { total: number; active: number; rows: SourceRow[] };
     countries: { total: number; unknown: number; unknown_pct: number; rows: Row[] };
     region: { pe: number; pe_pct: number; latam: number; latam_pct: number; rest: number; rest_pct: number; rows: Row[] };
@@ -39,11 +39,11 @@ function cards(d: ScopeData, semester: boolean): Card[] {
     const when = semester ? `publicadas en ${d.label}` : "de todo el histórico";
     return [
         { key: "offers", icon: Briefcase, title: "Vacantes TI", value: nf.format(d.offers.total), note: `Última: ${d.offers.last_at ?? "—"}`,
-            help: `Ofertas de empleo ${when}, sin ofertas que no son de TI, sin cursos de academias y sin avisos repetidos. Es la misma base de los indicadores.` },
+            help: `Ofertas de empleo ${when} confirmadas como de TI, sin cursos de academias ni avisos repetidos. Es la misma base de Hallazgos por rol y de VERA.` },
         { key: "trends", icon: Newspaper, title: "Tendencias", value: nf.format(d.trends.total), note: `${nf.format(d.trends.mentions)} menciones`,
             help: "Publicaciones distintas (artículos, informes, estudios y eventos) que hablan de una tecnología, lenguaje, certificación o metodología activa del Observatorio." },
         { key: "companies", icon: Building2, title: "Empresas", value: nf.format(d.companies.total), note: "con vacantes TI",
-            help: "Empresas distintas con al menos una vacante TI válida y región conocida. Es la misma cifra del indicador de Empresas." },
+            help: "Empresas distintas con al menos una vacante TI confirmada." },
         { key: "countries", icon: Globe2, title: "Países", value: nf.format(d.countries.total), note: d.countries.rows[0] ? `1.º ${d.countries.rows[0].name}` : "—",
             help: "Países distintos con vacantes TI válidas. Las formas de escribir un mismo país se cuentan una vez; remoto y mundial no cuentan como país." },
         { key: "sources", icon: Rss, title: "Fuentes activas", value: nf.format(d.sources.active), note: `de ${d.sources.total} con vacantes`,
@@ -147,10 +147,9 @@ function Detail({ k, d }: { k: Key; d: ScopeData }) {
         case "offers":
             return (
                 <>
-                    {d.offers.pending_pct >= 5 && (
+                    {(d.offers.waiting ?? 0) > 0 && (
                         <Note>
-                            El {pct(d.offers.pending_pct)} de estas vacantes aún no pasa por la clasificación con IA, así que puede haber ofertas que no son de TI. La
-                            cifra bajará cuando se clasifiquen.
+                            Hay otras {nf.format(d.offers.waiting ?? 0)} ofertas dudosas o sin clasificar. No se cuentan hasta confirmar que son de TI.
                         </Note>
                     )}
                     <Sources d={d} />

@@ -55,6 +55,7 @@ países, fuentes, roles y carreras) con su desglose, y cada tarjeta de "Hallazgo
    php artisan migrate --path=database/migrations/2026_12_14_000002_widen_requirement_items_type.php --force
    php artisan migrate --path=database/migrations/2026_12_17_000001_create_dashboard_summaries.php --force
    php artisan migrate --path=database/migrations/2026_12_17_000002_create_job_role_ai_details.php --force
+   php artisan migrate --path=database/migrations/2026_12_17_000003_create_valid_ti_offers_and_vera_views.php --force
    ```
 4. Compilar la interfaz:
    ```sh
@@ -113,7 +114,15 @@ países, fuentes, roles y carreras) con su desglose, y cada tarjeta de "Hallazgo
     ```
     Esperar a "Listo: … pasos" en el log. Los dos últimos pasos ("resumen actual" y "resumen total") llenan el resumen
     general de `/dashboard`; hasta entonces el dashboard se ve como antes, sin las tarjetas.
-15. Detalle con IA de los roles de "Hallazgos por rol" (llamadas directas, uno por uno; ≈ 0,30 USD y unos 10 minutos para
+15. VERA: pasar sus consultas guardadas y los gráficos a las vistas con los filtros de los indicadores (≈ 1 minuto). Guarda
+    los originales; `--rollback` los devuelve. Va después del paso 14, que calcula las ofertas válidas:
+    ```sh
+    php artisan vera:use-valid-views --dry-run
+    php artisan vera:use-valid-views
+    php artisan vera:check
+    ```
+    Enviar la salida de `vera:check`. Hasta unificar el criterio de los rankings, "Top 5 lenguajes" puede diferir un poco.
+16. Detalle con IA de los roles de "Hallazgos por rol" (llamadas directas, uno por uno; ≈ 0,30 USD y unos 10 minutos para
     los 93). Va después del paso 14, porque usa los datos recalculados. La segunda línea se puede repetir: solo genera los
     que falten.
     ```sh
@@ -121,17 +130,17 @@ países, fuentes, roles y carreras) con su desglose, y cada tarjeta de "Hallazgo
     nohup php artisan roles:ai-details > storage/logs/roles_ai_<fecha>.log 2>&1 &
     ```
     Esperar a "Listo: … generados, 0 con error" en el log.
-16. Reactivar el cron. `jobs:run-all` incluye además `roles:ai-details --auto`: actualiza como mucho 10 roles por corrida
+17. Reactivar el cron. `jobs:run-all` incluye además `roles:ai-details --auto`: actualiza como mucho 10 roles por corrida
     y solo si sus datos cambiaron mucho (≈ 0,003 USD por rol). Desde este pase, `jobs:run-all` incluye `requirements:extract --daily` y
     `requirements:catalog --sync` (sin IA: suma las frases nuevas al catálogo). El primero recoge los lotes del
     día anterior (incluidos los del paso 12) y envía las ofertas nuevas con texto completo, como mucho 300 por corrida
     (`requirements_daily_max_offers` en `config/ai_classification.php`) y 200 por rol y semestre. Costo esperado:
     ≈ 0,05 USD/día (máximo ≈ 0,17 USD/día con el tope de 300).
-17. Al día siguiente, comprobar que los lotes se recogieron (lo hace el cron; a mano solo si hace falta):
+18. Al día siguiente, comprobar que los lotes se recogieron (lo hace el cron; a mano solo si hace falta):
     ```sh
     php artisan requirements:extract --status
     ```
-18. Con los lotes ya recogidos, agrupar las frases nuevas que no estaban en el catálogo (IA; revisar antes el costo
+19. Con los lotes ya recogidos, agrupar las frases nuevas que no estaban en el catálogo (IA; revisar antes el costo
     con `--estimate`; si pasa de 1 USD, avisar antes de seguir):
     ```sh
     php artisan requirements:catalog --sync --estimate
@@ -154,6 +163,14 @@ países, fuentes, roles y carreras) con su desglose, y cada tarjeta de "Hallazgo
 |---|---|
 | `extracciones_20261214_155907.jsonl.gz` (2,1 MB, 7 620 extracciones v2.2; local: `storage/app/requirements/`) | `storage/app/requirements/extracciones_20261214_155907.jsonl.gz` |
 | `catalogo_20261215_170148.jsonl.gz` (2,7 MB, catálogo: 13 610 elementos y 64 967 variantes; local: `storage/app/requirements/`) | `storage/app/requirements/catalogo_20261215_170148.jsonl.gz` |
+
+## DBA: antes del paso 3
+
+- La migración `2026_12_17_000003` crea vistas: el usuario de la aplicación necesita el permiso `CREATE VIEW` (y `SHOW VIEW`):
+  `SHOW GRANTS FOR CURRENT_USER();`. Si falta: `GRANT CREATE VIEW, SHOW VIEW ON <base_observatorio>.* TO '<usuario>'@'<host>';`
+- Comprobar cuántas ofertas siguen sin clasificar. Las tarjetas y VERA solo cuentan las confirmadas como TI:
+  `SELECT ti_status, COUNT(*) FROM job_offers WHERE duplicate_of_id IS NULL GROUP BY ti_status;`
+  Si `pendiente` tiene decenas de miles, falta aplicar el histórico (`clasificacion_ia/STAGING.md`, sección c) antes del paso 14.
 
 ## Lo hago yo desde la web
 
@@ -186,6 +203,8 @@ SELECT scope, year, period, calculated_at FROM dashboard_summaries;             
 ```
 
 ```sql
+SELECT COUNT(*) ofertas_validas FROM valid_ti_offers;                                  -- igual que Vacantes TI, todo el histórico
+SELECT target, status, COUNT(*) FROM vera_sql_backups GROUP BY target, status;         -- revisar = consultas antiguas sin uso
 SELECT COUNT(*) roles, SUM(cost_usd) usd, SUM(manual IS NOT NULL) corregidos FROM job_role_ai_details;   -- 93 roles
 ```
 

@@ -51,6 +51,13 @@ final class IndicatorScope
      */
     public static array $off = [];
 
+    /**
+     * true = "oferta válida" es solo la confirmada como TI (valid_ti_offers: ti_status = ti, sin duplicate_of_id), como
+     * en Hallazgos por rol, las tarjetas del dashboard y VERA. Con false, las dudosas y las que faltan clasificar
+     * también cuentan. Activarlo aquí unifica TODOS los indicadores; requiere recalcular rankings e indicadores.
+     */
+    public static bool $confirmedOnly = false;
+
     /** @var array<string, string> ids activos por tipo, durante la petición/proceso */
     private static array $activeIds = [];
 
@@ -93,8 +100,23 @@ final class IndicatorScope
         if (! in_array('duplicates', self::$off, true) && self::hasDuplicateColumn()) {
             $conditions[] = "{$alias}.duplicate_of_id IS NULL";
         }
+        if (self::$confirmedOnly) {
+            $conditions[] = 'EXISTS (SELECT 1 FROM ' . \App\Services\JobRoles\ValidOffers::TABLE . " vo WHERE vo.job_offer_id = {$alias}.id)";
+        }
 
         return $conditions === [] ? null : implode(' AND ', $conditions);
+    }
+
+    /** Ejecuta $fn contando solo las ofertas confirmadas como TI (ver $confirmedOnly). */
+    public static function withConfirmedOnly(callable $fn): mixed
+    {
+        $before = self::$confirmedOnly;
+        self::$confirmedOnly = true;
+        try {
+            return $fn();
+        } finally {
+            self::$confirmedOnly = $before;
+        }
     }
 
     private static function hasDuplicateColumn(): bool

@@ -17,6 +17,8 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\ArrayExport;
 use Carbon\Carbon;
 use App\Helpers\DataSanitizer;
+use App\Services\Vera\VeraPrompt;
+use App\Services\Vera\VeraSql;
 class AITrainingController extends Controller
 {
     /**
@@ -249,387 +251,8 @@ public function index(Request $request)
             }
 
 
-            // ============================================================
-            // 🧩 2️⃣ Obtener estructura real de la base de datos
-            // ============================================================
-            $database = DB::getDatabaseName();
-
-   $allowedTables = [
-
-    // Núcleo académico
-    'careers',
-    'courses',
-    'career_course',
-
-    'course_language',
-    'course_technology',
-    'course_methodology',
-
-    // 🔴 FALTABA ESTA
-    'certification_course',
-
-    // Mercado laboral
-    'job_offers',
-    'cities',
-
-    // Entidades
-    'market_entities',
-
-    // Relaciones mercado
-    'language_job',
-    'technology_job',
-    'certification_job',
-    'methodology_job',
-
-    // Tendencias
-    'entity_trends',
-    'macro_trends',
-    'macro_trend_entity_trend',
-];
-
-$schemaData = DB::select("
-    SELECT table_name,
-           GROUP_CONCAT(column_name ORDER BY ordinal_position SEPARATOR ', ') AS columns
-    FROM information_schema.columns
-    WHERE table_schema = ?
-      AND table_name IN ('" . implode("','", $allowedTables) . "')
-    GROUP BY table_name
-    ORDER BY table_name;
-", [$database]);
-
-// $schemaText = collect($schemaData)
-//     ->map(fn($t) => "{$t->table_name}({$t->columns})")
-//     ->implode("\n");
-$schemaText = collect($schemaData)
-    ->map(function ($t) {
-        $tableName = $t->table_name ?? $t->TABLE_NAME ?? array_values((array)$t)[0];
-        $columns   = $t->columns ?? $t->COLUMNS ?? array_values((array)$t)[1] ?? '';
-        return "{$tableName}({$columns})";
-    })
-    ->implode("\n");
-
-$schemaText .= "
-
-===============================
-🔗 RELACIONES CLAVE DEL MODELO
-===============================
-
-📌 Relación Mercado Laboral:
-
-language_job.market_entity_id → market_entities.id
-language_job.job_offer_id → job_offers.id
-
-technology_job.market_entity_id → market_entities.id
-technology_job.job_offer_id → job_offers.id
-
-certification_job.market_entity_id → market_entities.id
-certification_job.job_offer_id → job_offers.id
-
-📌 Relación Académica:
-
-career_course.career_id → careers.id
-career_course.course_id → courses.id
-
-course_language.course_id → courses.id
-course_technology.course_id → courses.id
-course_methodology.course_id → courses.id
-
-📌 Relación Geográfica:
-
-job_offers NO tiene city_id, country_id ni region_id: la ubicación es texto en la misma tabla.
-País → job_offers.country (filtrar directamente, sin usar cities)
-Ciudad → job_offers.city (texto libre con variantes; usar LIKE)
-Macrorregión → job_offers.region ('Latinoamérica', 'Europa', 'Norteamérica', ...)
-cities es solo un catálogo de coordenadas (sin columna name); unir únicamente si se piden lat/lng o población:
-cities.city = job_offers.city AND cities.country = job_offers.country
-
-📌 Relación Tendencias:
-
-entity_trends.market_entity_id → market_entities.id
-macro_trend_entity_trend.macro_trend_id → macro_trends.id
-macro_trend_entity_trend.entity_trend_id → entity_trends.id
-";
-
-            // Valores reales de job_offers.country (mezclan español e inglés)
-            $countryList = Cache::remember('vera_sql_countries', now()->addHours(24), fn () =>
-                DB::table('job_offers')
-                    ->select('country')
-                    ->distinct()
-                    ->whereNotNull('country')
-                    ->where('country', '<>', '')
-                    ->orderBy('country')
-                    ->pluck('country')
-                    ->implode(', ')
-            );
-
-
-            // ============================================================
-            // 🧠 3️⃣ Añadir contexto del historial reciente
-            // ============================================================
-            // $historyExamples = DB::table('sqltrainings')
-            //     ->where('test_status', 'ok')
-            //     ->orderByDesc('id')
-            //     ->limit(5)
-            //     ->get(['query_text', 'sql_validated'])
-            //     ->map(fn($h, $i) => "🧩 Ejemplo " . ($i + 1) . ":\nUsuario pidió: {$h->query_text}\nSQL usada: {$h->sql_validated}\n")
-            //     ->implode("\n");
-    //       $historyExamples = DB::table('sqltrainings')
-    // ->where('test_status', 'ok')
-    // ->whereNotNull('sql_validated')
-    // ->orderByDesc('id')
-    // ->limit(5)
-    // ->get(['query_text', 'sql_validated'])
-    // ->map(function ($h, $i) {
-    //     $cleanSql = preg_replace('/\b[a-z_]*\.id,?\s*/i', '', $h->sql_validated);
-    //     return "🧩 Ejemplo " . ($i + 1) . ":\nUsuario pidió: {$h->query_text}\nSQL usada: {$cleanSql}\n";
-    // })
-    // ->implode("\n");
-
-
-
-            // ============================================================
-            // 🧠 4️⃣ Prompt del modelo IA
-            // ============================================================
-  $systemPrompt = <<<PROMPT
-Eres VERA, analista del Observatorio Tecnológico ISIL.
-
-Genera consultas SQL válidas para MariaDB usando únicamente las tablas indicadas.
-
-================================
-================================
-TABLAS DISPONIBLES
-================================
-
-careers
-courses
-career_course
-
-course_language
-course_technology
-course_methodology
-certification_course
-
-job_offers
-cities
-
-market_entities
-
-language_job
-technology_job
-certification_job
-methodology_job
-
-entity_trends
-macro_trends
-macro_trend_entity_trend
-
-================================
-REGLAS IMPORTANTES
-================================
-
-1. Solo generar consultas SELECT.
-2. No inventar tablas ni columnas.
-3. No usar markdown ni explicaciones.
-4. Si no puedes generar una consulta válida responde: NO_MATCH
-
-================================
-================================
-RELACIONES IMPORTANTES
-================================
-
-Carreras → cursos
-
-careers.id = career_course.career_id
-career_course.course_id = courses.id
-
-Lenguajes
-
-courses.id = course_language.course_id
-course_language.language_id = language_job.language_id
-language_job.market_entity_id = market_entities.id
-language_job.job_offer_id = job_offers.id
-
-Tecnologías
-
-courses.id = course_technology.course_id
-course_technology.technology_id = technology_job.technology_id
-technology_job.market_entity_id = market_entities.id
-technology_job.job_offer_id = job_offers.id
-
-Certificaciones
-
-courses.id = certification_course.course_id
-certification_course.certification_id = certification_job.certification_id
-certification_job.market_entity_id = market_entities.id
-certification_job.job_offer_id = job_offers.id
-
-Metodologías
-
-courses.id = course_methodology.course_id
-course_methodology.methodology_id = methodology_job.methodology_id
-methodology_job.market_entity_id = market_entities.id
-methodology_job.job_offer_id = job_offers.id
-================================
-CONSULTA PARA LENGUAJES DE UNA CARRERA CON EMPLEO
-================================
-
-Si el usuario pregunta por lenguajes enseñados en una carrera con número de ofertas laborales usa este patrón:
-
-SELECT
-me.name AS lenguaje,
-COUNT(DISTINCT lj.job_offer_id) AS total_ofertas
-FROM careers c
-JOIN career_course cc ON cc.career_id = c.id
-JOIN courses co ON co.id = cc.course_id
-JOIN course_language cl ON cl.course_id = co.id
-JOIN language_job lj ON lj.language_id = cl.language_id
-JOIN market_entities me ON me.id = lj.market_entity_id
-WHERE c.name LIKE '%NOMBRE%'
-GROUP BY me.name
-ORDER BY total_ofertas DESC
-
-TECNOLOGÍAS EN UNA CARRERA CON EMPLEO
-
-SELECT
-me.name AS tecnologia,
-COUNT(DISTINCT tj.job_offer_id) AS total_ofertas
-FROM careers c
-JOIN career_course cc ON cc.career_id = c.id
-JOIN courses co ON co.id = cc.course_id
-JOIN course_technology ct ON ct.course_id = co.id
-JOIN technology_job tj ON tj.technology_id = ct.technology_id
-JOIN market_entities me ON me.id = tj.market_entity_id
-WHERE c.name LIKE '%NOMBRE%'
-GROUP BY me.name
-ORDER BY total_ofertas DESC
-
-CERTIFICACIONES EN UNA CARRERA CON EMPLEO
-
-SELECT
-me.name AS certificacion,
-COUNT(DISTINCT cj.job_offer_id) AS total_ofertas
-FROM careers c
-JOIN career_course cc ON cc.career_id = c.id
-JOIN courses co ON co.id = cc.course_id
-JOIN certification_course cc2 ON cc2.course_id = co.id
-JOIN certification_job cj ON cj.certification_id = cc2.certification_id
-JOIN market_entities me ON me.id = cj.market_entity_id
-WHERE c.name LIKE '%NOMBRE%'
-GROUP BY me.name
-ORDER BY total_ofertas DESC
-
-METODOLOGÍAS EN UNA CARRERA CON EMPLEO
-
-SELECT
-me.name AS metodologia,
-COUNT(DISTINCT mj.job_offer_id) AS total_ofertas
-FROM careers c
-JOIN career_course cc ON cc.career_id = c.id
-JOIN courses co ON co.id = cc.course_id
-JOIN course_methodology cm ON cm.course_id = co.id
-JOIN methodology_job mj ON mj.methodology_id = cm.methodology_id
-JOIN market_entities me ON me.id = mj.market_entity_id
-WHERE c.name LIKE '%NOMBRE%'
-GROUP BY me.name
-ORDER BY total_ofertas DESC
-
-================================
-INTERPRETACIÓN DE TIEMPO Y DEMANDA
-================================
-
-Cuando el usuario pregunte por demanda en un año específico (por ejemplo 2026, 2025, etc.) debes usar la fecha de publicación de las ofertas laborales.
-
-La fecha se encuentra en la tabla:
-
-job_offers.published_at
-
-Para filtrar por año usa:
-
-YEAR(job_offers.published_at) = AÑO
-
-Ejemplo:
-
-Si el usuario pregunta:
-"¿Qué lenguajes tienen mayor demanda en 2026?"
-
-Genera una consulta como:
-
-SELECT
-me.name AS lenguaje,
-COUNT(DISTINCT lj.job_offer_id) AS total_ofertas
-FROM language_job lj
-JOIN market_entities me ON me.id = lj.market_entity_id
-JOIN job_offers jo ON jo.id = lj.job_offer_id
-WHERE YEAR(jo.published_at) = 2026
-GROUP BY me.name
-ORDER BY total_ofertas DESC
-
-Si el usuario pregunta por:
-
-- "este año"
-- "actualmente"
-- "año actual"
-
-usa:
-
-YEAR(job_offers.published_at) = YEAR(CURDATE())
-
-Si el usuario no menciona año, no agregues filtro de fecha.
-
-================================
-UBICACIÓN DE LAS OFERTAS (PAÍS, CIUDAD, REGIÓN)
-================================
-
-job_offers NO tiene city_id, country_id ni region_id. La ubicación se guarda como texto en la misma tabla:
-- job_offers.country  → país
-- job_offers.city     → ciudad (texto libre; puede tener variantes: 'Bogotá', 'Bogota Dc')
-- job_offers.region   → macrorregión ('Latinoamérica', 'Europa', 'Norteamérica', 'Asia', 'Oceanía', 'África')
-
-Reglas:
-1. Para filtrar por país usa siempre job_offers.country = 'País'. No uses la tabla cities.
-   El valor debe escribirse EXACTAMENTE como aparece en la lista de países válidos (mezcla español e inglés).
-2. Para filtrar por ciudad usa job_offers.city LIKE '%Ciudad%' (el LIKE cubre las variantes), de preferencia junto con job_offers.country.
-3. Para continentes o macrorregiones usa job_offers.region.
-4. La tabla cities es solo un catálogo de coordenadas; no tiene columna "name" ni se une por id.
-   Úsala únicamente si se piden lat/lng o población, uniendo cities.city = job_offers.city AND cities.country = job_offers.country.
-
-Países válidos en job_offers.country:
-{$countryList}
-
-Ejemplo: "Top 5 lenguajes con más ofertas en Colombia"
-
-SELECT me.name AS lenguaje, COUNT(DISTINCT lj.job_offer_id) AS total_ofertas
-FROM language_job lj
-JOIN market_entities me ON me.id = lj.market_entity_id
-JOIN job_offers jo ON jo.id = lj.job_offer_id
-WHERE jo.country = 'Colombia'
-GROUP BY me.id, me.name
-ORDER BY total_ofertas DESC
-LIMIT 5
-
-Ejemplo: "Tecnologías más pedidas en Medellín"
-
-SELECT me.name AS tecnologia, COUNT(DISTINCT tj.job_offer_id) AS total_ofertas
-FROM technology_job tj
-JOIN market_entities me ON me.id = tj.market_entity_id
-JOIN job_offers jo ON jo.id = tj.job_offer_id
-WHERE jo.country = 'Colombia' AND jo.city LIKE '%Medell%'
-GROUP BY me.id, me.name
-ORDER BY total_ofertas DESC
-LIMIT 10
-
-================================
-ESQUEMA REAL (tabla(columnas)) — usa SOLO estas columnas
-================================
-
-{$schemaText}
-
-================================
-OBJETIVO
-================================
-
-Generar consultas SQL limpias y correctas para analizar carreras, tecnologías, lenguajes y mercado laboral del Observatorio ISIL.
-PROMPT;
+            // 🧠 2️⃣ Instrucciones: solo las vistas vera_* (mismos filtros que los indicadores)
+            $systemPrompt = VeraPrompt::sql();
 
 
 
@@ -732,49 +355,9 @@ PROMPT;
         $sql = trim($request->input('sql_query'));
 
         try {
-            // ============================================================
-            // 🧠 1️⃣ Preprocesamiento: limpiar SQL
-            // ============================================================
-            $sql = preg_replace('/;+\s*$/', '', $sql); // elimina ';' final
-            $sql = trim(str_replace(["\n", "\r"], ' ', $sql));
-
-            // ============================================================
-            // 🔍 2️⃣ Detectar si la consulta hace referencia a web_scrapping
-            // ============================================================
-            $isWebScrapping = str_contains(strtolower($sql), 'web_scrapping.');
-            $connection = DB::connection(); // usa la conexión por defecto
-
-            // ============================================================
-            // 🧩 3️⃣ Verificar existencia de tablas antes de ejecutar
-            // ============================================================
-            if (preg_match_all('/from\s+([a-zA-Z0-9_\.]+)/i', $sql, $matches)) {
-                foreach ($matches[1] as $tbl) {
-                    $tbl = trim(str_replace('`', '', $tbl));
-
-                    // si tiene prefijo, separar schema.tabla
-                    if (str_contains($tbl, '.')) {
-                        [$schema, $table] = explode('.', $tbl);
-                    } else {
-                        $schema = DB::getDatabaseName();
-                        $table = $tbl;
-                    }
-
-                    $exists = DB::selectOne("
-                    SELECT COUNT(*) as c
-                    FROM information_schema.tables
-                    WHERE table_schema = ? AND table_name = ?
-                ", [$schema, $table]);
-
-                    if (!$exists || !$exists->c) {
-                        throw new \Exception("❌ La tabla '{$tbl}' no existe en la base de datos '{$schema}'.");
-                    }
-                }
-            }
-
-            // ============================================================
-            // ⚙️ 4️⃣ Ejecutar SQL en conexión por defecto
-            // ============================================================
-            $data = $connection->select($sql);
+            // Una sola consulta de lectura, sobre las vistas vera_* y los catálogos permitidos
+            $sql = VeraSql::check(trim(str_replace(["\n", "\r"], ' ', $sql)));
+            $data = VeraSql::run($sql);
 
             $rows = count($data);
 
@@ -785,9 +368,7 @@ PROMPT;
                 'sql_validated' => $sql,
                 'last_test_output' => json_encode($data, JSON_UNESCAPED_UNICODE),
                 'test_status' => 'ok',
-                'test_message' => $isWebScrapping
-                    ? "Ejecutada correctamente (incluye tablas del esquema web_scrapping)"
-                    : "Ejecutada correctamente en la BD principal",
+                'test_message' => 'Ejecutada correctamente',
                 'updated_at' => now(),
             ]);
 
@@ -798,9 +379,7 @@ PROMPT;
                 'status' => 'ok',
                 'rows' => $rows,
              'preview' => $data, // devuelve todos, no los corta
-                'message' => $isWebScrapping
-                    ? '✅ Consulta ejecutada correctamente (usando tablas del esquema web_scrapping).'
-                    : '✅ Consulta ejecutada correctamente en la base principal.',
+                'message' => '✅ Consulta ejecutada correctamente.',
             ]);
         } catch (\Throwable $e) {
             // ============================================================
@@ -855,16 +434,9 @@ public function finalizeTraining(Request $request)
         ============================================================ */
         $rawSql = trim((string) $sqlTraining->sql_validated);
 
-        if ($rawSql === '' || !str_starts_with(strtoupper($rawSql), 'SELECT')) {
-            return response()->json(['error' => 'SQL inválido o no es SELECT.'], 400);
-        }
-
-        if (preg_match('/\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|EXEC|CREATE|REPLACE|MERGE)\b/i', $rawSql)) {
-            return response()->json(['error' => '❌ Operación SQL no permitida.'], 400);
-        }
-
+        // VeraSql rechaza lo que no sea una consulta de lectura sobre lo permitido
         $results = DataSanitizer::cleanCollection(
-            collect(DB::select($rawSql)),
+            collect(VeraSql::run($rawSql)),
             ['company' => fn ($v) => $v && $v !== '0' ? trim($v) : 'Sin nombre']
         )->toArray();
 

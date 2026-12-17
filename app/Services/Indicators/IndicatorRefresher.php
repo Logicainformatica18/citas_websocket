@@ -12,6 +12,8 @@ use App\Services\Indicators\Facts\RequirementFacts;
 use App\Services\Indicators\Facts\RoleFacts;
 use App\Services\Indicators\Facts\SeniorityFacts;
 use App\Services\Indicators\Facts\SummaryFacts;
+use App\Services\JobRoles\ValidOffers;
+use App\Services\Vera\VeraCheck;
 
 /**
  * Recálculo de los precálculos de los indicadores de análisis, en PASOS cortos (< 60 s cada uno):
@@ -23,6 +25,7 @@ final class IndicatorRefresher
 {
     /** Indicadores y su forma de dividirse en pasos. */
     public const INDICATORS = [
+        'ofertas_validas' => 'valid_ti_offers: ofertas confirmadas como TI y su rol (va primero: la usan el totalizador y las vistas de VERA)',
         'alignment' => 'job_offer_alignment por tramos de 25 000 ofertas (base del ranking de ciudades de Geo y de la evolución por carrera)',
         'seniority' => 'por semestre',
         'geo' => 'por semestre + regiones',
@@ -38,7 +41,8 @@ final class IndicatorRefresher
         'companies_evolution' => 'companies:backfill-all del año en curso, por mes',
         'careers_evolution' => 'careers:backfill-all del año en curso, por semestre',
         'market_status' => 'Datos Generales: conteos cacheados por semestre',
-        'resumen' => 'Totalizador de /dashboard: semestre en curso y total (va al final: usa empresas y roles)',
+        'resumen' => 'Totalizador de /dashboard: semestre en curso y total (usa ofertas_validas y roles)',
+        'cuadre_vera' => 'Compara 5 cifras de VERA con las de los indicadores y avisa en el log si difieren (va al final)',
     ];
 
     /**
@@ -93,6 +97,10 @@ final class IndicatorRefresher
                 }
                 continue;
             }
+            if ($name === 'ofertas_validas' || $name === 'cuadre_vera') {
+                $steps[] = [$name, null, null];
+                continue;
+            }
             if ($name === 'resumen') {
                 foreach (SummaryFacts::SCOPES as $scope) {
                     $steps[] = ['resumen', null, $scope];
@@ -145,7 +153,9 @@ final class IndicatorRefresher
             'seniority_evolution' => self::artisan('seniority:backfill-all', ['year' => $year]),
             'companies_evolution' => self::artisan('companies:backfill-all', ['year' => $year, '--month' => $period]),
             'careers_evolution' => self::artisan('careers:backfill-all', ['year' => $year, '--semester' => $period]),
+            'ofertas_validas' => ValidOffers::refresh(),
             'resumen' => SummaryFacts::refresh($period),
+            'cuadre_vera' => VeraCheck::run(),
             'market_status' => self::warmMarketStatus($year, $period),
         };
 

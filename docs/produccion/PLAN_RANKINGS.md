@@ -974,6 +974,18 @@ de prod y se archiva en `docs/produccion/pases/AAAA-MM-DD.md` al enviarse.
 - `roles:ai-details` (a mano) y `--auto` en `jobs:run-all` (máximo 10 por corrida, solo si los datos cambiaron mucho).
 - Estado: 3 ejemplos generados en local; los 90 restantes (≈ 0,27 USD) esperan aprobación.
 
+### Ofertas válidas y VERA (2026-12-17)
+
+- **Fuente única:** `valid_ti_offers` (`ValidOffers`, paso `ofertas_validas`, el primero de `indicators:refresh-all`): `ti_status = ti`
+  sin `duplicate_of_id`, con rol, nivel y semestre; `valid_ti_associations` tiene sus entidades con los filtros de `IndicatorScope`.
+  La usan las tarjetas del dashboard y las vistas `vera_*`. En local, lo pendiente toma el resultado de staging, como Hallazgos por rol.
+- **VERA** solo ejecuta un SELECT sobre las vistas y los catálogos (`VeraSql`); prompt en `vera_sql_v2.txt`; el chat sin consulta no da cifras.
+- `vera:use-valid-views` (`--dry-run`, `--rollback`): 169 consultas y 12 widgets migrados; 51 antiguas (48 de `*_metrics`) quedan
+  "revisar": no se ejecutan ni se sugieren. `vera:check` (paso `cuadre_vera`, al final): 4 de 5 cifras cuadran.
+- **Pendiente de decisión:** rankings, empresas, geo, modalidad, nivel, carreras y PE cuentan también dudosas y sin clasificar. Se unifica con
+  `IndicatorScope::$confirmedOnly = true` y recalculando; medido: los lenguajes quedan idénticos a VERA.
+- Rutas `/api/ai/*` con sesión; las que ejecutan SQL, solo administradores.
+
 ## 3. Estado actual (2026-11-16: plan completo)
 
 ### Lenguajes — hecho y probado

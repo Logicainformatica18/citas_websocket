@@ -4,6 +4,7 @@ namespace App\Services\Indicators\Facts;
 
 use App\Services\Indicators\IndicatorFacts;
 use App\Services\Indicators\IndicatorScope;
+use App\Services\JobRoles\ValidOffers;
 use App\Services\Requirements\RequirementSample;
 use App\Support\CountryNames;
 use App\Support\CurrentSemester;
@@ -13,9 +14,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Totalizador de /dashboard. Cuenta con el MISMO criterio que los indicadores (IndicatorScope: sin ofertas no TI, sin
- * cursos de academias, sin duplicados) y, donde ya existe el indicador, toma su cifra: Empresas = CompanyFacts, Roles =
- * RoleFacts. Se calcula en indicators:refresh-all (paso "resumen", el último) y la página solo lee dashboard_summaries.
+ * Totalizador de /dashboard. Cuenta SOLO las ofertas confirmadas como TI (valid_ti_offers: ti_status = ti, sin
+ * duplicate_of_id; sin cursos de academias, que se marcan no_ti), como Hallazgos por rol y VERA. Las dudosas y las que
+ * faltan clasificar no cuentan: se informan aparte (offers.waiting). Se calcula en indicators:refresh-all (paso "resumen", el último) y la página solo lee dashboard_summaries.
  *
  * Alcances: 'actual' = semestre en curso por fecha de publicación; 'total' = todo el histórico.
  */
@@ -69,6 +70,11 @@ final class SummaryFacts
 
     public static function build(string $scope): array
     {
+        return IndicatorScope::withConfirmedOnly(fn () => self::compute($scope));
+    }
+
+    private static function compute(string $scope): array
+    {
         if (! in_array($scope, self::SCOPES, true)) {
             throw new \InvalidArgumentException("Alcance desconocido: {$scope}");
         }
@@ -84,7 +90,7 @@ final class SummaryFacts
             'label' => $current ? CurrentSemester::label($period) . ' ' . $year : 'Todo el histórico',
             'calculated_at' => CurrentSemester::now()->format('d/m/Y H:i'),
             ...self::offers($range),
-            'companies' => self::companies($range, $year, $period),
+            'companies' => self::companies($range),
             'trends' => self::trends($current ? [$year, $period] : null),
             ...$roles,
         ];
@@ -95,20 +101,24 @@ final class SummaryFacts
     {
         $q = IndicatorScope::offers(DB::table('job_offers as jo'), 'jo')
             ->selectRaw('jo.source, jo.country, COUNT(*) AS n, SUM(CHAR_LENGTH(COALESCE(jo.description, "")) >= ?) AS full_text,
-                SUM(jo.ti_status IN ("pendiente", "en_proceso")) AS pending, MAX(COALESCE(jo.created_at, jo.published_at)) AS last_at', [OfferText::FULL_MIN_CHARS])
+                MAX(COALESCE(jo.created_at, jo.published_at)) AS last_at', [OfferText::FULL_MIN_CHARS])
             ->groupBy('jo.source', 'jo.country');
         if ($range) {
             $q->whereBetween('jo.published_at', $range);
         }
 
-        $total = $full = $pending = $unknown = 0;
+        // Dudosas o sin clasificar: no cuentan hasta que se confirmen
+        $waiting = DB::table('job_offers as jo')->where('jo.ti_status', '<>', 'no_ti')->whereNull('jo.duplicate_of_id')
+            ->when($range, fn ($w) => $w->whereBetween('jo.published_at', $range))
+            ->whereRaw('NOT EXISTS (SELECT 1 FROM ' . ValidOffers::TABLE . ' v WHERE v.job_offer_id = jo.id)')->count();
+
+        $total = $full = $unknown = 0;
         $sources = $countries = [];
         $scopes = ['pe' => 0, 'latam' => 0, 'resto' => 0];
         foreach ($q->get() as $r) {
             $n = (int) $r->n;
             $total += $n;
             $full += (int) $r->full_text;
-            $pending += (int) $r->pending;
             $s = $sources[$r->source] ?? ['n' => 0, 'full' => 0, 'last' => null];
             $sources[$r->source] = ['n' => $s['n'] + $n, 'full' => $s['full'] + (int) $r->full_text, 'last' => max($s['last'], $r->last_at)];
             $name = CountryNames::canonical($r->country);
@@ -130,7 +140,7 @@ final class SummaryFacts
         $countryRows = self::ranked($countries, $total);
 
         return [
-            'offers' => ['total' => $total, 'full_pct' => self::pct($full, $total), 'pending_pct' => self::pct($pending, $total),
+            'offers' => ['total' => $total, 'full_pct' => self::pct($full, $total), 'waiting' => $waiting,
                 'last_at' => self::date($sources ? max(array_column($sources, 'last')) : null)],
             'sources' => ['total' => count($rows), 'active' => count(array_filter($rows, fn ($r) => $r['active'])), 'rows' => $rows],
             'countries' => ['total' => count($countries), 'unknown' => $unknown, 'unknown_pct' => self::pct($unknown, $total),
@@ -144,10 +154,10 @@ final class SummaryFacts
         ];
     }
 
-    /** Mismo criterio y agrupación que el indicador de Empresas (UPPER(TRIM(empresa)), con región conocida). */
-    private static function companies(?array $range, int $year, string $period): array
+    /** Empresas distintas (UPPER(TRIM(empresa))) de las vacantes válidas, también las de región desconocida. */
+    private static function companies(?array $range): array
     {
-        $rows = $range ? CompanyFacts::ranking($year, $period, null, null) : CompanyFacts::rankingAll();
+        $rows = CompanyFacts::rankingLive($range);
         $total = DB::query()->fromSub(clone $rows, 'c')->selectRaw('COUNT(*) AS companies, SUM(total_vacancies) AS offers')->first();
 
         return ['total' => (int) $total->companies, 'offers' => (int) $total->offers,

@@ -46,7 +46,7 @@ class SQLDashboardController extends Controller
                 if (!$sql) continue;
 
                 try {
-                    $results = DB::select($sql);
+                    $results = \App\Services\Vera\VeraSql::run($sql);
 
                     $sqlT->last_test_output = json_encode($results);
                     $sqlT->test_status      = 'ok';

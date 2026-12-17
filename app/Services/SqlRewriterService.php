@@ -15,7 +15,7 @@ class SqlRewriterService
             $tables = array_filter(array_merge($matches[1], $matches[2]));
         }
 
-        $jobDomainTables = ['job_offers', 'language_metrics', 'technology_metrics', 'methodology_metrics'];
+        $jobDomainTables = ['vera_job_offers', 'job_offers', 'language_metrics', 'technology_metrics', 'methodology_metrics'];
         $shouldFilter = count(array_intersect($tables, $jobDomainTables)) > 0;
 
         // 2️⃣ Si no pertenece al dominio laboral → no modificar
@@ -43,7 +43,7 @@ class SqlRewriterService
         $whereClause = !empty($wheres) ? ' WHERE ' . implode(' AND ', $wheres) : '';
 
         $isMetrics = preg_match('/language_metrics|technology_metrics|methodology_metrics/i', $sql);
-        $hasJobOffers = preg_match('/\bjob_offers\b/i', $sql);
+        $hasJobOffers = preg_match('/\b(vera_)?job_offers\b/i', $sql);
 
         $rewritten = $sql;
 
@@ -135,7 +135,7 @@ class SqlRewriterService
     private static function executeSafe(string $sql): array
     {
         try {
-            $rows = DB::select($sql);
+            $rows = \App\Services\Vera\VeraSql::run($sql);
             return [
                 'error' => false,
                 'final_sql' => $sql,

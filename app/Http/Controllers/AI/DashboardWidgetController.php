@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Dashboard;
 use Illuminate\Support\Facades\Log;
+use App\Services\Vera\VeraSql;
 class DashboardWidgetController extends Controller
 {
 public function index(int $dashboard)
@@ -80,6 +81,8 @@ public function index(int $dashboard)
  */
 private function runWidgetSql(string $query): array
 {
+    $query = VeraSql::check($query);   // solo lectura, sobre las vistas vera_* y los catálogos permitidos
+
     // Solo se aceptan las dos variables conocidas y un entero positivo, porque
     // el valor se interpola en la sentencia SET.
     $nuevos = collect(config('dashboard_widgets.sql_session', []))
@@ -159,7 +162,11 @@ public function refresh(int $dashboardId, int $widgetId)
     }
 
     // 4️⃣ Ejecutar SQL
-    $rows = $this->runWidgetSql($query);
+    try {
+        $rows = $this->runWidgetSql($query);
+    } catch (\InvalidArgumentException $e) {
+        return response()->json(['error' => 'Este gráfico usa una consulta antigua: ' . $e->getMessage()], 422);
+    }
 
     $cleanRows = collect($rows)->map(function ($row) {
         $out = [];

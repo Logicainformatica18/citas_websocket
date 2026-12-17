@@ -24,13 +24,13 @@ final class CompanyFacts
         return $period === 's1' ? ["{$year}-01-01", "{$year}-06-30"] : ["{$year}-07-01", "{$year}-12-31"];
     }
 
-    /** $range null = todo el histórico. */
-    private static function base(?array $range, string $alias = 'jo'): Builder
+    /** $range null = todo el histórico. $knownRegion false = también las ofertas sin región conocida. */
+    private static function base(?array $range, string $alias = 'jo', bool $knownRegion = true): Builder
     {
         return IndicatorScope::offers(DB::table("job_offers as {$alias}"), $alias)
             ->whereNotNull("{$alias}.company")
             ->when($range, fn ($q) => $q->whereBetween("{$alias}.published_at", $range))
-            ->whereRaw(GeoFacts::regionSql("{$alias}.region") . " <> 'Desconocido'");
+            ->when($knownRegion, fn ($q) => $q->whereRaw(GeoFacts::regionSql("{$alias}.region") . " <> 'Desconocido'"));
     }
 
     public static function refresh(int $year, string $period): array
@@ -72,10 +72,10 @@ final class CompanyFacts
             ->orderBy('company_normalized');
     }
 
-    /** Igual que ranking(), de todo el histórico y en vivo (lenta: solo para precálculos). */
-    public static function rankingAll(): Builder
+    /** Igual que ranking(), en vivo (lenta: solo para precálculos) y con todas las regiones. $range null = todo el histórico. */
+    public static function rankingLive(?array $range): Builder
     {
-        return self::base(null)
+        return self::base($range, 'jo', false)
             ->selectRaw('UPPER(TRIM(jo.company)) AS company_normalized, ' . GeoFacts::rep('jo.company') . ' AS company, COUNT(*) AS total_vacancies')
             ->groupBy('company_normalized')
             ->orderByDesc('total_vacancies')
