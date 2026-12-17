@@ -34,6 +34,8 @@ class DashboardController extends Controller
         'dashboards'      => $dashboards,
         'activeDashboard' => $dashboard,
         'widgets'         => $widgets,
+        // Totalizador (precalculado): solo en el dashboard principal
+        'summary'         => $dashboard->is_default ? \App\Services\Indicators\Facts\SummaryFacts::read() : null,
     ]);
 }
 
@@ -133,6 +135,8 @@ public function show(string $slug)
         'dashboards'      => $dashboards,
         'activeDashboard' => $dashboard,
         'widgets'         => $widgets,
+        // Totalizador (precalculado): solo en el dashboard principal
+        'summary'         => $dashboard->is_default ? \App\Services\Indicators\Facts\SummaryFacts::read() : null,
     ]);
 }
 

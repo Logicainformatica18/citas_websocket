@@ -951,6 +951,18 @@ de prod y se archiva en `docs/produccion/pases/AAAA-MM-DD.md` al enviarse.
 - (Despliegue) Las migraciones `2026_11_17_000001/2` (funciones del puesto en `job_offers`) son posteriores a
   `DESPLIEGUE_RANKINGS_PRODUCCION.sql` y van en el GLPI final; no tienen SQL equivalente (requieren `ALTER`).
 
+### VERA: reporte de coherencia (2026-12-15) y resumen general en /dashboard (2026-12-17)
+
+- **VERA:** solo reporte, `nuevos_indicadores/07_vera_coherencia.md`. Sus SQL no aplican ningún filtro de los indicadores;
+  propuesta de vistas `vera_*` pendiente de aprobación. No se cambió ninguna consulta.
+- **Resumen general:** 10 tarjetas con desglose en el dashboard principal (vacantes, tendencias, empresas, países, fuentes,
+  roles, carreras, oportunidades emergentes, Perú y LatAm, fecha). `SummaryFacts` (paso `resumen`, el último de
+  `indicators:refresh-all`) guarda dos filas en `dashboard_summaries`: semestre en curso y todo el histórico. La página no consulta
+  `job_offers`.
+- Criterio: `IndicatorScope`. Empresas sale de `CompanyFacts` y roles de `RoleFacts`, así coinciden con sus indicadores.
+  `App\Support\CountryNames` junta las grafías de un país solo al contar.
+- Recalcular: `indicators:refresh-all --only=resumen` (≈ 15-25 s).
+
 ## 3. Estado actual (2026-11-16: plan completo)
 
 ### Lenguajes — hecho y probado

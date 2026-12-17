@@ -11,6 +11,7 @@ use App\Services\Indicators\Facts\ModalityFacts;
 use App\Services\Indicators\Facts\RequirementFacts;
 use App\Services\Indicators\Facts\RoleFacts;
 use App\Services\Indicators\Facts\SeniorityFacts;
+use App\Services\Indicators\Facts\SummaryFacts;
 
 /**
  * Recálculo de los precálculos de los indicadores de análisis, en PASOS cortos (< 60 s cada uno):
@@ -37,6 +38,7 @@ final class IndicatorRefresher
         'companies_evolution' => 'companies:backfill-all del año en curso, por mes',
         'careers_evolution' => 'careers:backfill-all del año en curso, por semestre',
         'market_status' => 'Datos Generales: conteos cacheados por semestre',
+        'resumen' => 'Totalizador de /dashboard: semestre en curso y total (va al final: usa empresas y roles)',
     ];
 
     /**
@@ -91,6 +93,12 @@ final class IndicatorRefresher
                 }
                 continue;
             }
+            if ($name === 'resumen') {
+                foreach (SummaryFacts::SCOPES as $scope) {
+                    $steps[] = ['resumen', null, $scope];
+                }
+                continue;
+            }
             if ($name === 'city_demand') {
                 foreach (CityDemandFacts::years() as $year) {
                     $steps[] = ['city_demand', $year, CityDemandFacts::PERIOD];
@@ -137,6 +145,7 @@ final class IndicatorRefresher
             'seniority_evolution' => self::artisan('seniority:backfill-all', ['year' => $year]),
             'companies_evolution' => self::artisan('companies:backfill-all', ['year' => $year, '--month' => $period]),
             'careers_evolution' => self::artisan('careers:backfill-all', ['year' => $year, '--semester' => $period]),
+            'resumen' => SummaryFacts::refresh($period),
             'market_status' => self::warmMarketStatus($year, $period),
         };
 

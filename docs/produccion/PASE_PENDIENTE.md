@@ -7,12 +7,13 @@ agrega una migración, comando o paso; al enviarse, su contenido pasa a `docs/pr
 
 ## GLPI (copiar desde aquí)
 
-**Asunto:** Observatorio: indicador "Requisitos y funciones", exclusión de cursos presentados como oferta y más ofertas de Perú
+**Asunto:** Observatorio: indicador "Requisitos y funciones", resumen general en el dashboard, exclusión de cursos presentados como oferta y más ofertas de Perú
 
 **Descripción:** Se agrega el indicador "Requisitos y funciones" (qué piden las ofertas TI) con su historial y su
 catálogo agrupado (los sinónimos se cuentan juntos y las funciones van por familia de roles). Se dejan
 fuera de los indicadores los cursos de academias que se publican como si fueran empleos, y se traen más ofertas TI de
-Perú y descripciones completas de reed. No se borra información.
+Perú y descripciones completas de reed. El dashboard principal muestra un resumen general (vacantes, tendencias, empresas,
+países, fuentes, roles y carreras) con su desglose. No se borra información.
 
 ### EN EL SERVIDOR WEB (desde la carpeta del proyecto)
 
@@ -21,14 +22,15 @@ Perú y descripciones completas de reed. No se borra información.
    ```sh
    git pull origin observer
    ```
-3. Migraciones (una por una; solo crean tablas nuevas. La última ajusta una columna de la primera y no hace nada si
-   ya está bien):
+3. Migraciones (una por una; crean tablas nuevas, y `000002_widen…` ajusta una columna de la primera; no hacen nada si ya
+   están aplicadas):
    ```sh
    php artisan migrate --path=database/migrations/2026_12_09_000001_create_requirement_catalog_tables.php --force
    php artisan migrate --path=database/migrations/2026_12_09_000002_create_job_offer_extraction_tables.php --force
    php artisan migrate --path=database/migrations/2026_12_09_000003_create_requirement_indicator_period.php --force
    php artisan migrate --path=database/migrations/2026_12_14_000001_create_company_exclusions.php --force
    php artisan migrate --path=database/migrations/2026_12_14_000002_widen_requirement_items_type.php --force
+   php artisan migrate --path=database/migrations/2026_12_17_000001_create_dashboard_summaries.php --force
    ```
 4. Compilar la interfaz:
    ```sh
@@ -85,7 +87,8 @@ Perú y descripciones completas de reed. No se borra información.
     ```sh
     nohup php artisan indicators:refresh-all > storage/logs/refresh_all_<fecha>.log 2>&1 &
     ```
-    Esperar a "Listo: … pasos" en el log.
+    Esperar a "Listo: … pasos" en el log. Los dos últimos pasos ("resumen actual" y "resumen total") llenan el resumen
+    general de `/dashboard`; hasta entonces el dashboard se ve como antes, sin las tarjetas.
 15. Reactivar el cron. Desde este pase, `jobs:run-all` incluye `requirements:extract --daily` y
     `requirements:catalog --sync` (sin IA: suma las frases nuevas al catálogo). El primero recoge los lotes del
     día anterior (incluidos los del paso 12) y envía las ofertas nuevas con texto completo, como mucho 300 por corrida
@@ -143,7 +146,11 @@ SELECT class, COUNT(*) variantes, SUM(item_id IS NULL) sin_elemento FROM require
 SELECT COUNT(*) filas, SUM(item_id IS NOT NULL) con_elemento FROM requirement_indicator_period;   -- más del 80 % con elemento
 ```
 
-En la web: Indicadores → Roles y competencias → "Requisitos y funciones" carga con datos; "Python" abre el panel con
+```sql
+SELECT scope, year, period, calculated_at FROM dashboard_summaries;                   -- 2 filas: actual y total
+```
+
+En la web: `/dashboard` muestra "Resumen general" con 10 tarjetas y cada una abre su desglose. Indicadores → Roles y competencias → "Requisitos y funciones" carga con datos; "Python" abre el panel con
 ofertas de ejemplo, la pestaña Funciones muestra funciones agrupadas y "Descargar Excel" funciona.
 
 ## Detalle

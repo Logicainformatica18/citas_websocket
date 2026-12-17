@@ -7,6 +7,7 @@ import { DashboardProvider, useDashboard } from "@/pages/dashboards/DashboardCon
 
 import DashboardHeader from "./components/DashboardHeader";
 import DashboardLovableWidgets from "./components/DashboardLovableWidgets";
+import SummaryCards, { type Summary } from "./components/SummaryCards";
 import AiChatView from "@/pages/dashboards/components/AiChat/AiChatView";
 import HelpIcon from "@/components/ui/HelpIcon";
 
@@ -23,6 +24,8 @@ interface DashboardLovableProps {
     dashboards: Dashboard[];
     activeDashboard: Dashboard;
     widgets: any[];
+    /** Totalizador precalculado; null en los demás dashboards o si aún no se calculó. */
+    summary?: Summary | null;
 }
 
 /* =========================================================
@@ -52,6 +55,7 @@ export default function DashboardLovable({
     dashboards,
     activeDashboard,
     widgets,
+    summary,
 }: DashboardLovableProps) {
     const [isChatOpen] = useState(true);
     const widgetsRef = useRef<{ addSection: () => void }>(null);
@@ -104,9 +108,10 @@ export default function DashboardLovable({
                         {/* =========================
                 COLUMNA IZQUIERDA
             ========================= */}
-                        <section className="flex-1 min-w-0 flex flex-col lg:h-full">
+                        {/* Desde lg se desplaza la columna completa: con el resumen, la cabecera fija dejaba poco alto a los gráficos */}
+                        <section className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-2">
                             {/* HEADER */}
-                            <div className="mb-6 shrink-0">
+                            <div className="mb-6">
                                 <DashboardHeader
                                     dashboards={dashboards}
                                     activeDashboard={activeDashboard}        // 🔥 OBJETO
@@ -117,8 +122,10 @@ export default function DashboardLovable({
 
                             </div>
 
-                            {/* SCROLL SOLO DE WIDGETS */}
-                            <div className="lg:flex-1 lg:overflow-y-auto lg:pr-2">
+                            {summary && <SummaryCards summary={summary} />}
+
+                            {/* WIDGETS */}
+                            <div>
                                 <DashboardLovableWidgets
                                     key={activeDashboard.id}   // 🔥 ESTO ES LA CLAVE
                                     ref={widgetsRef}
