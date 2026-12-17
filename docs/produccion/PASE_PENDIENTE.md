@@ -5,6 +5,29 @@ agrega una migración, comando o paso; al enviarse, su contenido pasa a `docs/pr
 
 ---
 
+## URGENTE: puede ir hoy, antes del pase (1 minuto)
+
+**Asunto:** Observatorio: cerrar rutas que ejecutan consultas SQL sin iniciar sesión
+
+Producción tiene abiertas `/api/ai/training/start`, `/test` y `/finalize` (ejecutan SQL) y `/api/ai/chat`, `/suggestions`,
+`/voice/*` y `/file/analyze` (gastan crédito de IA). Se reemplaza un solo archivo; sin migraciones ni compilación:
+
+```sh
+git fetch origin observer
+git checkout 451005e -- routes/api.php
+php artisan route:clear
+```
+
+Comprobar, sin sesión; debe responder **401**:
+```sh
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Accept: application/json" https://<dominio>/api/ai/training/test
+```
+
+Si se aplicó, antes del `git pull` del pase completo (paso 2) hay que soltar ese archivo:
+`git checkout HEAD -- routes/api.php`.
+
+---
+
 ## GLPI (copiar desde aquí)
 
 **Asunto:** Observatorio: indicador "Requisitos y funciones", resumen general en el dashboard, detalle de cada rol con IA, exclusión de cursos presentados como oferta y más ofertas de Perú
