@@ -148,6 +148,7 @@ export function RoleDetailSheet({
                             <a
                                 href={exportUrl}
                                 download
+                                title={(detail.q ? `Títulos con “${detail.q}”` : "Todos los títulos") + (isNoRole ? "" : " y habilidades del rol")}
                                 className="ml-auto inline-flex items-center gap-2 rounded-xl border border-sky-200 bg-white px-3 py-2 text-sm font-semibold text-sky-700 shadow-sm hover:bg-sky-50 dark:border-sky-800 dark:bg-slate-900 dark:text-sky-300"
                             >
                                 <Download className="h-4 w-4" />

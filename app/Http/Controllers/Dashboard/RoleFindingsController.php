@@ -111,7 +111,10 @@ class RoleFindingsController extends Controller
         return $role;
     }
 
-    /** Excel con los títulos agrupados en un rol (o sin rol) del semestre, por portal y país. */
+    /**
+     * Excel de un rol (o sin rol) del semestre: hoja "Títulos" por portal y país, con la búsqueda del panel (?rq=), y hoja
+     * "Habilidades" con su % de las ofertas del rol (de todo el rol: no dependen de la búsqueda).
+     */
     public function export(Request $request)
     {
         $year = CurrentSemester::year($request);
@@ -119,13 +122,16 @@ class RoleFindingsController extends Controller
         $role = RoleAssignments::available() ? RoleDetail::resolve($request->get('role')) : null;
         abort_if($role === null, 404);
 
-        $path = StreamingXlsxWriter::write(
-            ['Título', 'Ofertas del título', 'Portal', 'País', 'Ofertas'],
-            RoleDetail::exportRows($year, $period, (int) $role->id),
-            Str::limit($role->name, 28, '')
-        );
+        $id = (int) $role->id;
+        $q = trim(Str::limit((string) $request->get('rq', ''), 100, ''));
+        $sheets = ['Títulos' => [['Título', 'Ofertas del título', 'Portal', 'País', 'Ofertas'], RoleDetail::exportRows($year, $period, $id, $q)]];
+        if ($id !== RoleFacts::NO_ROLE) {
+            $sheets['Habilidades'] = [['Tipo', 'Habilidad', 'Ofertas que la mencionan', '% de las ofertas del rol'], RoleDetail::exportSkills($year, $period, $id)];
+        }
+        $path = StreamingXlsxWriter::writeSheets($sheets);
+        $suffix = $q !== '' ? '_' . (Str::limit(Str::slug($q), 40, '') ?: 'busqueda') : '';
 
-        return response()->download($path, "hallazgos_rol_{$role->slug}_{$year}-{$period}.xlsx")->deleteFileAfterSend();
+        return response()->download($path, "hallazgos_rol_{$role->slug}_{$year}-{$period}{$suffix}.xlsx")->deleteFileAfterSend();
     }
 
     /** Roles activos del catálogo con su carrera, familia y estado (las ofertas del semestre las pone la página). */

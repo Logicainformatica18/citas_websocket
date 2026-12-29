@@ -181,7 +181,7 @@ export default function RoleFindingsPage() {
         const c = catalog.find((x) => x.slug === activeRole);
         return c ? { name: c.name, family: c.family, kind: c.kind, career: c.career, career2: c.career2, offers: 0 } : null;
     }, [activeRole, data.roles, catalog, unassigned]);
-    const exportUrl = activeRole ? `${URL_ROLES}/export?year=${meta.year}&period=${meta.period}&role=${encodeURIComponent(activeRole)}` : null;
+    const exportUrl = activeRole ? `${URL_ROLES}/export?year=${meta.year}&period=${meta.period}&role=${encodeURIComponent(activeRole)}${detail?.q ? `&rq=${encodeURIComponent(detail.q)}` : ""}` : null;
 
     const roles = data.roles;
     const withCareer = roles.filter((r) => r.kind === "carrera");
@@ -464,7 +464,11 @@ export default function RoleFindingsPage() {
                 ))}
 
                 <p className="text-xs text-slate-500">
-                    Cómo se calcula: cada título de oferta TI recibe un rol del catálogo y un nivel (IA, revisado por el área usuaria). El nivel es el más pedido
+                    <span className="font-semibold">
+                        {status?.catalog_approved ? "Catálogo de roles revisado por el área usuaria." : "Catálogo de roles en revisión por I+D."}
+                    </span>{" "}
+                    Cómo se calcula: la IA asigna a cada título de oferta TI un rol del catálogo y un nivel; si el título es muy general (“Senior Engineer”), usa
+                    la descripción de la oferta y, si no la tiene, queda sin rol. El nivel es el más pedido
                     entre los avisos distintos (título y empresa) cuyo título lo indica: un aviso republicado muchas veces cuenta una sola vez. Las habilidades
                     son los lenguajes, tecnologías, metodologías y certificaciones que más ofertas del rol mencionan (mínimo {data.skill_min_offers} ofertas);
                     las metodologías, solo si el texto de la oferta las nombra. La variación compara la participación del rol (sus ofertas entre las ofertas

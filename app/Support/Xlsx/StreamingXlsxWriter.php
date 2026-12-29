@@ -5,7 +5,7 @@ namespace App\Support\Xlsx;
 use ZipStream\ZipStream;
 
 /**
- * Escribe un .xlsx de una sola hoja fila por fila, con memoria constante.
+ * Escribe un .xlsx fila por fila, con memoria constante: una hoja (write) o varias (writeSheets).
  *
  * PhpSpreadsheet (y por tanto Maatwebsite\Excel) mantiene todas las celdas en memoria:
  * con ~20 000 filas x 17 columnas agota los 128 MB. Aquí cada fila se escribe en un
@@ -43,6 +43,34 @@ class StreamingXlsxWriter
         return $path;
     }
 
+    /**
+     * Varias hojas en un archivo.
+     *
+     * @param  array<string, array{0: array<int, string>, 1: iterable<array<int|string, scalar|null>>}>  $sheets  nombre => [encabezados, filas]
+     */
+    public static function writeSheets(array $sheets): string
+    {
+        $streams = [];
+        foreach ($sheets as $name => [$headings, $rows]) {
+            $sheet = tmpfile();
+            fwrite($sheet, self::sheetStart() . self::row(1, $headings, false));
+            $r = 2;
+            foreach ($rows as $row) {
+                fwrite($sheet, self::row($r++, array_values($row), false));
+            }
+            fwrite($sheet, self::sheetEnd());
+            rewind($sheet);
+            $streams[$name] = $sheet;
+        }
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        self::packageSheets($streams, $path);
+        foreach ($streams as $sheet) {
+            fclose($sheet);
+        }
+
+        return $path;
+    }
+
     /*
      * Escritura por partes (export en cola con Jobs encadenados): cada Job agrega filas a un archivo
      * con sheetStart() + rowXml()… y el último cierra con sheetEnd() y llama a package().
@@ -68,15 +96,32 @@ class StreamingXlsxWriter
     /** Empaqueta el XML de la hoja (stream abierto y al inicio) como .xlsx en $outPath. */
     public static function package($sheetStream, string $outPath, string $sheetName = 'Hoja1'): void
     {
+        self::packageSheets([$sheetName => $sheetStream], $outPath);
+    }
+
+    /** @param array<string, resource> $streams nombre de la hoja => XML de la hoja */
+    private static function packageSheets(array $streams, string $outPath): void
+    {
+        $types = $sheets = $rels = '';
+        $n = 0;
+        foreach (array_keys($streams) as $name) {
+            $n++;
+            $types .= sprintf(self::SHEET_TYPE, $n);
+            $sheets .= sprintf('<sheet name="%s" sheetId="%d" r:id="rId%d"/>', self::xml(mb_substr((string) $name, 0, 31)), $n, $n);
+            $rels .= sprintf(self::SHEET_REL, $n, $n);
+        }
+        $rels .= sprintf(self::STYLES_REL, $n + 1);
         $out = fopen($outPath, 'wb');
 
         $zip = new ZipStream(outputStream: $out, sendHttpHeaders: false, defaultEnableZeroHeader: false);
-        $zip->addFile('[Content_Types].xml', self::CONTENT_TYPES);
+        $zip->addFile('[Content_Types].xml', sprintf(self::CONTENT_TYPES, $types));
         $zip->addFile('_rels/.rels', self::ROOT_RELS);
-        $zip->addFile('xl/workbook.xml', sprintf(self::WORKBOOK, self::xml(mb_substr($sheetName, 0, 31))));
-        $zip->addFile('xl/_rels/workbook.xml.rels', self::WORKBOOK_RELS);
+        $zip->addFile('xl/workbook.xml', sprintf(self::WORKBOOK, $sheets));
+        $zip->addFile('xl/_rels/workbook.xml.rels', sprintf(self::WORKBOOK_RELS, $rels));
         $zip->addFile('xl/styles.xml', self::STYLES);
-        $zip->addFileFromStream('xl/worksheets/sheet1.xml', $sheetStream);
+        foreach (array_values($streams) as $i => $stream) {
+            $zip->addFileFromStream('xl/worksheets/sheet' . ($i + 1) . '.xml', $stream);
+        }
         $zip->finish();
 
         fclose($out);
@@ -129,7 +174,7 @@ class StreamingXlsxWriter
         . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         . '<Default Extension="xml" ContentType="application/xml"/>'
         . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-        . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        . '%s'
         . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
         . '</Types>';
 
@@ -140,12 +185,17 @@ class StreamingXlsxWriter
 
     private const WORKBOOK = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        . '<sheets><sheet name="%s" sheetId="1" r:id="rId1"/></sheets></workbook>';
+        . '<sheets>%s</sheets></workbook>';
+
+    private const SHEET_TYPE = '<Override PartName="/xl/worksheets/sheet%d.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+
+    private const SHEET_REL = '<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet%d.xml"/>';
+
+    private const STYLES_REL = '<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
 
     private const WORKBOOK_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        . '%s'
         . '</Relationships>';
 
     private const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'

@@ -111,6 +111,28 @@ class RoleDetailTest extends TestCase
         $this->assertSame('DevOps Engineer 30', $rows[2][0]);
     }
 
+    public function test_el_excel_respeta_la_busqueda_e_incluye_las_habilidades(): void
+    {
+        Schema::create(\App\Services\JobRoles\RoleAssignments::TABLE, fn (Blueprint $t) => $t->string('title_key'));   // la página exige que exista
+        $response = (new \App\Http\Controllers\Dashboard\RoleFindingsController)->export(new \Illuminate\Http\Request(
+            ['year' => 2026, 'period' => 's2', 'role' => 'ingeniero-devops', 'rq' => 'engineer 2']));
+        $this->assertStringContainsString('hallazgos_rol_ingeniero-devops_2026-s2_engineer-2.xlsx', $response->headers->get('content-disposition'));
+        $book = \PhpOffice\PhpSpreadsheet\IOFactory::createReader('Xlsx')->load($response->getFile()->getPathname());
+        @unlink($response->getFile()->getPathname());
+
+        $this->assertSame(['Títulos', 'Habilidades'], $book->getSheetNames());
+        $titles = $book->getSheetByName('Títulos')->toArray();
+        $this->assertCount(1 + 11, $titles);                              // los mismos 11 que muestra el panel
+        $this->assertSame('DevOps Engineer 29', $titles[1][0]);
+        $skills = $book->getSheetByName('Habilidades')->toArray(null, true, false);
+        $this->assertSame(['Tipo', 'Habilidad', 'Ofertas que la mencionan', '% de las ofertas del rol'], $skills[0]);
+        $this->assertEquals([['Tecnología', 'Kubernetes', 100, 19.4], ['Tecnología', 'Docker', 50, 9.7]], array_slice($skills, 1));
+
+        // Sin búsqueda, todos; "sin rol" no tiene habilidades
+        $this->assertSame(32, iterator_count(RoleDetail::exportRows(2026, 's2', 3)));
+        $this->assertSame([], RoleDetail::exportSkills(2026, 's2', RoleFacts::NO_ROLE));
+    }
+
     public function test_sin_precalculo_avisa(): void
     {
         $d = RoleDetail::get(2025, 's1', RoleDetail::resolve('ingeniero-devops'));

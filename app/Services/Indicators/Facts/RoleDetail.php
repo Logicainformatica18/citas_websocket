@@ -22,6 +22,8 @@ final class RoleDetail
     /** Países que se muestran en la distribución (el resto suma "Otros"). */
     private const TOP_COUNTRIES = 12;
 
+    private const SKILL_LABELS = ['language' => 'Lenguaje', 'technology' => 'Tecnología', 'methodology' => 'Metodología', 'certification' => 'Certificación'];
+
     /** Rol activo por slug (o el pseudo-rol "sin rol"); null si no existe. */
     public static function resolve(?string $slug): ?object
     {
@@ -63,9 +65,7 @@ final class RoleDetail
 
         $offers = (int) self::base($year, $period, $id)->sum('n');
         $filtered = self::base($year, $period, $id);
-        if ($q !== '') {
-            $filtered->where('company', 'like', '%' . addcslashes($q, '%_\\') . '%');
-        }
+        self::search($filtered, 'company', $q);
         $total = (int) (clone $filtered)->distinct()->count('company');
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min(max(1, $page), $pages);
@@ -107,10 +107,9 @@ final class RoleDetail
         $level = null;
         if ($id !== RoleFacts::NO_ROLE) {
             $facts = IndicatorFacts::rows(RoleFacts::INDICATOR, $year, $period)->where('role_id', $id)
-                ->whereIn('source', ['habilidad', 'nivel'])->get(['source', 'seniority', 'company', 'n']);
-            $skills = RoleFacts::groupSkills($facts->where('source', 'habilidad')
-                ->map(fn ($r) => ['type' => (string) $r->seniority, 'name' => (string) $r->company, 'n' => (int) $r->n])->values()->all(), $offers);
-            $level = RoleFacts::topLevel($facts->where('source', 'nivel')->pluck('n', 'seniority')->map(fn ($n) => (int) $n)->all());
+                ->where('source', 'nivel')->get(['seniority', 'n']);
+            $skills = self::skills($year, $period, $id, $offers);
+            $level = RoleFacts::topLevel($facts->pluck('n', 'seniority')->map(fn ($n) => (int) $n)->all());
         }
 
         return $out + [
@@ -128,16 +127,47 @@ final class RoleDetail
         ];
     }
 
-    /** Filas para el Excel: título, ofertas del título, portal, país, ofertas (de mayor a menor). */
-    public static function exportRows(int $year, string $period, int $roleId): \Generator
+    /** Filas para el Excel: título, ofertas del título, portal, país, ofertas (de mayor a menor). $q: búsqueda del panel. */
+    public static function exportRows(int $year, string $period, int $roleId, string $q = ''): \Generator
     {
         $totals = self::base($year, $period, $roleId)->selectRaw('company, SUM(n) AS total')->groupBy('company');
-        $q = self::base($year, $period, $roleId, 'f')
+        $rows = self::base($year, $period, $roleId, 'f')
             ->joinSub($totals, 't', 't.company', '=', 'f.company')
             ->orderByDesc('t.total')->orderBy('f.company')->orderByDesc('f.n')
             ->select(['f.company', 't.total', 'f.region', 'f.country', 'f.n']);
-        foreach ($q->cursor() as $r) {
+        self::search($rows, 'f.company', $q);
+        foreach ($rows->cursor() as $r) {
             yield [$r->company, (int) $r->total, $r->region ?? '', $r->country ?? '', (int) $r->n];
+        }
+    }
+
+    /** Habilidades para el Excel: tipo, habilidad, ofertas, % de las ofertas del rol (las mismas del panel). */
+    public static function exportSkills(int $year, string $period, int $roleId): array
+    {
+        $offers = (int) self::base($year, $period, $roleId)->sum('n');
+        $grouped = self::skills($year, $period, $roleId, $offers);
+        $out = [];
+        foreach (self::SKILL_LABELS as $type => $label) {
+            foreach ($grouped[$type] ?? [] as $s) {
+                $out[] = [$label, $s['name'], $s['n'], $s['pct']];
+            }
+        }
+
+        return $out;
+    }
+
+    private static function skills(int $year, string $period, int $roleId, int $offers): array
+    {
+        return RoleFacts::groupSkills(IndicatorFacts::rows(RoleFacts::INDICATOR, $year, $period)->where('role_id', $roleId)
+            ->where('source', 'habilidad')->get(['seniority', 'company', 'n'])
+            ->map(fn ($r) => ['type' => (string) $r->seniority, 'name' => (string) $r->company, 'n' => (int) $r->n])->all(), $offers);
+    }
+
+    /** Búsqueda del panel por título (también en el Excel). */
+    private static function search(Builder $query, string $column, string $q): void
+    {
+        if ($q !== '') {
+            $query->where($column, 'like', '%' . addcslashes($q, '%_\\') . '%');
         }
     }
 
