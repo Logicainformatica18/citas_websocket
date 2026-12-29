@@ -15,6 +15,7 @@ export const PAGES = [
     { path: '/dashboard/indicators/pe-alignment', name: 'alineamiento-pe', group: 'indicadores' },
     { path: '/dashboard/indicators/course-alignment', name: 'alineamiento-cursos', group: 'indicadores' },
     { path: '/dashboard/indicators/roles', name: 'hallazgos-rol', group: 'roles', main: true },
+    { path: '/dashboard/indicators/requirements', name: 'requisitos', group: 'roles', main: true },
     { path: '/sources', name: 'fuentes', group: 'admin' },
     { path: '/silabos', name: 'silabos', group: 'admin' },
     { path: '/careers', name: 'carreras', group: 'admin' },

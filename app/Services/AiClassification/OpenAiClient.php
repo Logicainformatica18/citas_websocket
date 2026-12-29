@@ -39,6 +39,48 @@ class OpenAiClient
         return self::parseCompletion($resp->json());
     }
 
+    /**
+     * Varias peticiones a la vez. Devuelve, en el mismo orden, el resultado de cada una o el error (Throwable).
+     *
+     * @param  list<string>  $users
+     * @return list<array{content: string, rows: array<int, array>, in: int, cached: int, out: int}|\Throwable>
+     */
+    public function chatMany(string $model, string $system, array $users, int $concurrency = 6): array
+    {
+        $key = config('services.openai.key') ?: throw new RuntimeException('OPENAI_API_KEY no configurada');
+        $out = [];
+        foreach (array_chunk($users, $concurrency) as $chunk) {
+            $responses = Http::pool(fn ($pool) => array_map(fn ($u) => $pool->withToken($key)
+                ->timeout((int) config('ai_classification.http_timeout', 90))->retry(2, 2000, throw: false)
+                ->post(self::BASE . '/chat/completions', self::body($model, $system, $u)), $chunk));
+            foreach (array_keys($chunk) as $i) {
+                $r = $responses[$i];
+                $out[] = $r instanceof \Throwable ? $r : ($r->successful() ? self::parseCompletion($r->json())
+                    : new RuntimeException('Error de OpenAI (' . $r->status() . '): ' . mb_substr($r->body(), 0, 300)));
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Vectores de significado (embeddings) de varios textos.
+     *
+     * @param  list<string>  $texts
+     * @return array{vectors: list<list<float>>, in: int}
+     */
+    public function embed(string $model, array $texts, int $dimensions): array
+    {
+        $resp = $this->http()->timeout(90)->retry(2, 2000, throw: false)
+            ->post(self::BASE . '/embeddings', ['model' => $model, 'input' => $texts, 'dimensions' => $dimensions]);
+        if (! $resp->successful()) {
+            throw new RuntimeException('Error de OpenAI (' . $resp->status() . '): ' . mb_substr($resp->body(), 0, 400));
+        }
+
+        return ['vectors' => array_map(fn ($d) => array_map(fn ($x) => round($x, 5), $d['embedding']), $resp->json('data')),
+            'in' => (int) $resp->json('usage.total_tokens')];
+    }
+
     /** Filas de la respuesta ({"r":[…]}) y tokens de un chat completion (directo o línea de la Batch API). */
     public static function parseCompletion(array $json): array
     {

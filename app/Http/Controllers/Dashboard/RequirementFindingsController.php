@@ -16,7 +16,8 @@ use Inertia\Inertia;
 /**
  * Indicador "Requisitos y funciones" (05_requisitos_funciones_propuesta.md §4). Lee el precálculo
  * requirement_indicator_period (RequirementFacts, indicators:refresh-all). Filtros en la URL: año, semestre, carrera,
- * rol (slug) y ámbito (todos, pe, latam, resto). Con carrera y sin rol, suma los roles de la carrera (principal).
+ * rol (slug) y ámbito (todos, pe, latam, resto). Con carrera y sin rol, suma los roles de la carrera (principal o
+ * secundaria): los mismos que ofrece la lista de roles y que muestra Hallazgos por rol.
  */
 class RequirementFindingsController extends Controller
 {
@@ -45,7 +46,8 @@ class RequirementFindingsController extends Controller
                 'period' => $period,
                 'periodo_label' => CurrentSemester::LABELS[$period] . ' ' . $year,
                 'updated_at' => IndicatorFacts::updatedAt(RequirementFacts::INDICATOR, $year, $period),
-                'catalog_approved' => DB::table('requirement_items')->where('status', 'aprobado')->exists(),
+                // Aprobado solo cuando no queda ninguno por revisar
+                'catalog_reviewed' => DB::table('requirement_items')->where('status', 'aprobado')->count(),
                 'catalog' => DB::table('requirement_items')->where('status', '<>', 'descartado')->count(),
                 'thresholds' => ['min' => RequirementFacts::MIN_SAMPLE, 'small' => RequirementFacts::SMALL_SAMPLE, 'variation' => RequirementFacts::MIN_VARIATION],
             ],
@@ -93,10 +95,11 @@ class RequirementFindingsController extends Controller
         $r = RequirementCatalogExcel::import($request->file('file')->getRealPath(), ! $apply, $request->user()?->name);
         if ($apply) {
             RequirementCatalog::forgetItems();
+            \App\Services\Indicators\IndicatorRefresher::queue([RequirementFacts::INDICATOR]);
         }
 
         return response()->json($r + ['applied' => $apply,
-            'message' => $apply ? 'Catálogo actualizado. El indicador cambia con el próximo recálculo (indicators:refresh-all --only=requisitos).' : null]);
+            'message' => $apply ? 'Catálogo actualizado. El indicador se está recalculando: verás los cambios en unos minutos.' : null]);
     }
 
     /** Año, semestre, ámbito, roles y descripción del filtro (mismas reglas que index). */
@@ -106,19 +109,20 @@ class RequirementFindingsController extends Controller
         $period = CurrentSemester::period($request);
         $scope = in_array($request->get('scope'), RequirementFacts::SCOPES, true) ? (string) $request->get('scope') : 'todos';
         $career = $request->filled('career') ? (int) $request->get('career') : null;
-        $roles = DB::table('job_roles')->where('active', true)->get(['id', 'slug', 'name', 'career_id'])
-            ->map(fn ($r) => ['id' => (int) $r->id, 'slug' => $r->slug, 'name' => $r->name, 'career_id' => $r->career_id ? (int) $r->career_id : null])->all();
+        $roles = DB::table('job_roles')->where('active', true)->get(['id', 'slug', 'name', 'career_id', 'career2_id'])
+            ->map(fn ($r) => ['id' => (int) $r->id, 'slug' => $r->slug, 'name' => $r->name, 'career_id' => $r->career_id ? (int) $r->career_id : null,
+                'career2_id' => $r->career2_id ? (int) $r->career2_id : null])->all();
         [$role, $roleIds] = self::roleFilter($roles, (string) $request->get('role'), $career);
         $subject = $role ? $role['name'] : ($career ? 'Roles de ' . DB::table('careers')->where('id', $career)->value('name') : 'Todos los roles TI');
 
         return [$year, $period, $scope, $roleIds, $subject];
     }
 
-    /** Rol elegido (por slug) y roles que cuentan: el rol, los de la carrera (principal) o [] = todos. */
+    /** Rol elegido (por slug) y roles que cuentan: el rol, los de la carrera (principal o secundaria) o [] = todos. */
     private static function roleFilter(array $roles, string $slug, ?int $career): array
     {
         $role = $slug !== '' ? collect($roles)->firstWhere('slug', $slug) : null;
-        $roleIds = $role ? [$role['id']] : ($career ? array_column(array_filter($roles, fn ($r) => $r['career_id'] === $career), 'id') : []);
+        $roleIds = $role ? [$role['id']] : ($career ? array_column(array_filter($roles, fn ($r) => $r['career_id'] === $career || $r['career2_id'] === $career), 'id') : []);
         if (! $role && $career && ! $roleIds) {
             $roleIds = [-1];   // carrera sin roles: nada
         }

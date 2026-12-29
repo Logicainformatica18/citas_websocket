@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { Download, ExternalLink, FileUp, Loader2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { type Coverage, CoverageEvidence, StatusChip } from "./OpportunityTabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export type PanelTarget = { class: "requisito" | "funcion"; item_id: number | null; type: string | null; key: string };
@@ -28,6 +29,7 @@ type Detail = {
     type: string | null;
     family: string | null;
     status: string | null;
+    coverage: Coverage | null;
     aliases: number;
     total: number;
     required: number;
@@ -122,6 +124,15 @@ export function RequirementSheet({
                             <Counts title="Portales" items={d.by_source} />
                             <Counts title="Países" items={d.by_country} />
                         </div>
+
+                        {d.coverage && (
+                            <div>
+                                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#0A2540] dark:text-slate-100">
+                                    Cobertura en ISIL <StatusChip status={d.coverage.status} />
+                                </h3>
+                                <CoverageEvidence c={d.coverage} />
+                            </div>
+                        )}
 
                         {d.variants.length > 0 && (
                             <div>

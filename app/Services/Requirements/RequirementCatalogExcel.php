@@ -27,6 +27,7 @@ final class RequirementCatalogExcel
 
     public static function export(?string $path = null): string
     {
+        self::memory();
         $path ??= storage_path('app/requirements/catalog/catalogo_requisitos_' . now()->format('Ymd_His') . '.xlsx');
         @mkdir(dirname($path), 0775, true);
         $book = new Spreadsheet;
@@ -96,6 +97,15 @@ final class RequirementCatalogExcel
         return $path;
     }
 
+    /** Con ≈ 30 000 filas el Excel necesita unos 320 MB: más que los 128 MB habituales de PHP. Nunca baja un límite mayor. */
+    private static function memory(): void
+    {
+        $limit = ini_get('memory_limit');
+        if ($limit !== '-1' && ini_parse_quantity($limit) < 1024 ** 3) {
+            ini_set('memory_limit', '1024M');
+        }
+    }
+
     /** Escribe una hoja: encabezado, filas, anchos, columnas editables en blanco (el resto gris) y lista de estados. */
     private static function sheet(Worksheet $s, array $head, array $rows, array $widths, array $editable): void
     {
@@ -132,6 +142,7 @@ final class RequirementCatalogExcel
         if (! is_file($path)) {
             throw new RuntimeException("No existe el archivo {$path}");
         }
+        self::memory();
         $reader = IOFactory::createReaderForFile($path);
         $reader->setReadDataOnly(true);
         $book = $reader->load($path);

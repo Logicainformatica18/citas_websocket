@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, BookOpen, ChevronRight, Download, Info, Minus } from "lucide-react";
 import HelpIcon from "@/components/ui/HelpIcon";
 import { PERIOD_LABEL, PERIOD_OPTIONS, type Period, useCurrentSemester, yearOptions } from "@/lib/semester";
+import { type CoverageData, LevelsTab, type LevelsData, MatrixTab, NoMatchTab } from "./OpportunityTabs";
 import { CatalogDialog, type PanelTarget, RequirementSheet } from "./RequirementPanel";
 
 type Scope = "todos" | "pe" | "latam" | "resto";
@@ -23,7 +24,7 @@ type Props = {
         period: Period;
         periodo_label: string;
         updated_at: string | null;
-        catalog_approved: boolean;
+        catalog_reviewed: number;
         catalog: number;
         thresholds: { min: number; small: number; variation: number };
     };
@@ -47,6 +48,8 @@ type Props = {
         education: Item[];
         education_area: Item[];
         languages: Item[];
+        coverage: CoverageData;
+        levels: LevelsData;
     };
     roles: RoleOption[];
     careers: { id: number; name: string }[];
@@ -89,7 +92,7 @@ const AREA: Record<string, string> = {
 };
 const LEVEL: Record<string, string> = { sin_nivel: "sin nivel", basico: "básico", intermedio: "intermedio", avanzado: "avanzado", nativo: "nativo" };
 
-type Tab = "tecnicos" | "blandas" | "idiomas" | "perfil" | "funciones";
+type Tab = "tecnicos" | "blandas" | "idiomas" | "perfil" | "funciones" | "sin_match" | "matriz" | "niveles";
 const TECH_TYPES = ["tecnologia", "conocimiento", "certificacion"];
 
 export default function RequirementFindingsPage() {
@@ -111,6 +114,7 @@ export default function RequirementFindingsPage() {
     }, [meta.year, meta.period, filters.scope, filters.career, filters.role]);
     const exportUrl = `${URL}/export?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()}`;
     const open = (cls: "requisito" | "funcion") => (r: Requirement) => setPanel({ class: cls, item_id: r.item_id, type: cls === "funcion" ? null : r.type, key: r.key });
+    const openItem = (t: PanelTarget) => setPanel({ class: t.class, item_id: t.item_id, type: t.class === "funcion" ? null : t.type, key: t.key });
 
     type Query = { year: number; period: Period; scope: Scope; career: number | null; role: string | null };
     const go = (over: Partial<Query>) => {
@@ -325,10 +329,11 @@ export default function RequirementFindingsPage() {
                         Cada requisito o función se muestra con la frase más frecuente; frases parecidas pueden aparecer por separado.
                     </Notice>
                 ) : (
-                    !meta.catalog_approved && (
+                    meta.catalog_reviewed < meta.catalog && (
                         <Notice tone="slate" title="Catálogo agrupado por IA, en revisión por I+D">
                             Las variantes de un mismo requisito («Go» y «Golang», «APIs REST» y «REST APIs») se cuentan juntas y las funciones se agrupan por
-                            familia de roles. Los nombres pueden cambiar cuando I+D apruebe el catálogo.
+                            familia de roles. Los nombres pueden cambiar mientras I+D revisa el catálogo: {nf.format(meta.catalog_reviewed)} de{" "}
+                            {nf.format(meta.catalog)} elementos aprobados.
                         </Notice>
                     )
                 )}
@@ -347,6 +352,9 @@ export default function RequirementFindingsPage() {
                             ["idiomas", "Idiomas"],
                             ["perfil", "Experiencia y formación"],
                             ["funciones", "Funciones"],
+                            ["sin_match", "Sin match ISIL"],
+                            ["matriz", "Matriz de oportunidad"],
+                            ["niveles", "Perfil por nivel"],
                         ] as [Tab, string][]
                     ).map(([k, label]) => (
                         <button
@@ -358,11 +366,6 @@ export default function RequirementFindingsPage() {
                         >
                             {label}
                         </button>
-                    ))}
-                    {["Sin match ISIL", "Matriz de oportunidad", "Perfil por nivel"].map((label) => (
-                        <span key={label} title="Próximamente: depende del vínculo con las competencias" className="hidden cursor-not-allowed rounded-xl px-4 py-2 text-sm text-slate-400 lg:inline">
-                            {label} <span className="text-[10px] uppercase">próximamente</span>
-                        </span>
                     ))}
                 </div>
 
@@ -418,6 +421,12 @@ export default function RequirementFindingsPage() {
                         <Block title="Área de formación" items={data.education_area} label={(k) => AREA[k] ?? k} note="% de todas las ofertas con texto; el resto no pide formación" />
                         <Block title="Sector o dominio y otros" items={data.domain} label={(k) => k} note="Experiencia en un sector (banca, salud…) u otros requisitos" />
                     </section>
+                ) : tab === "sin_match" ? (
+                    <NoMatchTab data={data.coverage} careerId={filters.career} dim={dim} onOpen={openItem} />
+                ) : tab === "matriz" ? (
+                    <MatrixTab data={data.coverage} careerId={filters.career} dim={dim} onOpen={openItem} />
+                ) : tab === "niveles" ? (
+                    <LevelsTab data={data.levels} onOpen={openItem} />
                 ) : (
                     <section className="space-y-2">
                         <p className="text-sm text-slate-500">

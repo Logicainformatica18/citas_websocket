@@ -94,6 +94,7 @@ final class RequirementDetail
             'type' => $item->type ?? $type,
             'family' => $item->family ?? null,
             'status' => $item->status ?? null,
+            'coverage' => $item ? (RequirementCoverage::of([(int) $item->id])[(int) $item->id] ?? null) : null,
             'aliases' => $item ? (int) DB::table(RequirementCatalog::ALIASES)->where('item_id', $item->id)->count() : count($hashes),
             'total' => $total,
             'required' => count(array_filter($rows, fn ($r) => $r['required'])),
@@ -199,6 +200,24 @@ final class RequirementDetail
             }
         }
         self::table($p, ['Grupo', 'Valor', 'Ofertas', '% del total', '% obligatorio', '% deseable'], $data);
+
+        $status = ['cubierto' => 'Cubierto', 'parcial' => 'Parcial', 'no_cubierto' => 'No cubierto'];
+        self::table($book->createSheet()->setTitle('Cobertura ISIL'),
+            ['#', 'Tipo', 'Nombre', 'Ofertas', '% del total', 'Cobertura', 'Curso (el más cercano si no está cubierto)', 'Carreras', 'Competencia', 'Evidencia del sílabo', 'Motivo'],
+            array_map(fn ($i, $c) => [$i + 1, $c['class'] === 'funcion' ? 'Función' : ($types[$c['type']] ?? $c['type']), $c['key'], $c['n'], $c['pct'], $status[$c['status']],
+                $c['course'], implode(', ', array_column($c['careers'], 'name')), $c['competency'], $c['evidence'], $c['reason']], array_keys($d['coverage']['items']), $d['coverage']['items']));
+
+        $groups = ['technical' => 'Requisito técnico', 'soft' => 'Habilidad blanda', 'languages' => 'Idioma', 'functions' => 'Función'];
+        $data = [];
+        foreach ($d['levels']['levels'] as $l) {
+            $data[] = [$l['name'], 'Ofertas del nivel', $l['small'] ? 'Muestra pequeña' : '', $l['n'], $l['pct']];
+            foreach ($groups as $g => $label) {
+                foreach ($l[$g] as $r) {
+                    $data[] = [$l['name'], $label, $r['key'], $r['n'], $r['pct']];
+                }
+            }
+        }
+        self::table($book->createSheet()->setTitle('Perfil por nivel'), ['Nivel', 'Grupo', 'Nombre', 'Ofertas', '% del nivel'], $data);
 
         $book->setActiveSheetIndex(0);
         $dir = storage_path('app/requirements/exports');

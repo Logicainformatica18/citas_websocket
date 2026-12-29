@@ -7,17 +7,22 @@ agrega una migración, comando o paso; al enviarse, su contenido pasa a `docs/pr
 
 ## GLPI (copiar desde aquí)
 
-**Asunto:** Observatorio: Hallazgos por rol, reclasificación al cambiar el catálogo, rol de los títulos generales y Excel con habilidades
+**Asunto:** Observatorio: Hallazgos por rol, reclasificación al cambiar el catálogo, rol de los títulos generales y 3 pestañas nuevas en Requisitos y funciones
 
 **Descripción:** Al guardar cambios del catálogo de roles, la IA vuelve a clasificar solo los títulos afectados. Las ofertas con
 título muy general ("Senior Engineer") reciben su rol a partir de la descripción. El Excel de cada rol incluye las habilidades y
-respeta la búsqueda. El pie de la página indica si el catálogo está en revisión por I+D. No se borra información.
+respeta la búsqueda. El pie de la página indica si el catálogo está en revisión por I+D. Requisitos y funciones suma las pestañas
+Sin match ISIL, Matriz de oportunidad y Perfil por nivel, y corrige el aviso "en revisión", el filtro por carrera, el rol de las
+ofertas ya leídas y la descarga del Excel del catálogo con 128 MB. No se borra información.
+
+**Archivo adjunto (Drive):** `cobertura_isil_20261229_143414.jsonl.gz` (105 KB). Copiarlo a `storage/app/requirements/`.
 
 1. Pausar el cron (`schedule:run` / `jobs:run-all`) y el worker de la cola `default`.
-2. Código, migración (una tabla nueva, vacía), interfaz y cachés:
+2. Código, migraciones (3 tablas nuevas, vacías), interfaz y cachés:
    ```sh
    git pull origin observer
    php artisan migrate --path=database/migrations/2026_12_29_000001_create_job_role_offer_assignments.php --force
+   php artisan migrate --path=database/migrations/2026_12_29_000002_create_requirement_coverage_tables.php --force
    npm run build
    php artisan optimize:clear
    php artisan queue:restart
@@ -38,11 +43,18 @@ respeta la búsqueda. El pie de la página indica si el catálogo está en revis
    php artisan roles:reclassify --dry-run
    ```
    Si hay títulos, `php artisan roles:reclassify` los encola (el costo sale en la simulación).
-7. Recalcular:
+7. Cobertura ISIL de los requisitos y funciones (sin IA y sin costo: carga lo ya evaluado). Primero la simulación:
+   ```sh
+   php artisan requirements:coverage --load=storage/app/requirements/cobertura_isil_20261229_143414.jsonl.gz --dry-run
+   php artisan requirements:coverage --load=storage/app/requirements/cobertura_isil_20261229_143414.jsonl.gz
+   ```
+   Esperado: 1 042 cargados. "sin_elemento" son elementos que el catálogo de producción no tiene y "sin_curso", cursos que no existen
+   allí; si entre ambos pasan de 100, avisar antes de seguir.
+8. Recalcular (incluye el perfil por nivel):
    ```sh
    nohup php artisan indicators:refresh-all --only=ofertas_validas --only=roles --only=requisitos --only=resumen > storage/logs/refresh_roles_<fecha>.log 2>&1 &
    ```
-8. Reactivar el cron. `jobs:run-all` incluye además `roles:reclassify` (sin pendientes no hace nada) y `roles:classify` revisa
+9. Reactivar el cron. `jobs:run-all` incluye además `roles:reclassify` (sin pendientes no hace nada) y `roles:classify` revisa
    hasta 300 ofertas con título general por corrida (≈ 0,04 USD como máximo).
 
 **Sin cambios en .env. No ejecutar config:cache, route:cache ni optimize.**
@@ -50,7 +62,12 @@ respeta la búsqueda. El pie de la página indica si el catálogo está en revis
 Verificación:
 ```sql
 SELECT COUNT(*) revisadas, SUM(job_role_id IS NOT NULL) con_rol FROM job_role_offer_assignments;   -- en local 1 356 y 1 314
+SELECT status, COUNT(*) FROM requirement_item_coverage GROUP BY status;   -- en local: cubierto 191, parcial 609, no_cubierto 242
+SELECT level, n FROM requirement_level_period WHERE year=2026 AND period='s2' AND role_id=0 AND scope='todos' AND class='base';   -- 4 niveles
 ```
+En la web: Requisitos y funciones → las pestañas Sin match ISIL, Matriz de oportunidad y Perfil por nivel muestran datos y ya no
+dice "próximamente"; "Catálogo (I+D)" → descargar el Excel funciona.
+
 En la web: Hallazgos por rol → un rol → buscar un título → "Descargar Excel" trae solo esos títulos y la hoja "Habilidades". El pie
 dice "Catálogo de roles en revisión por I+D". Al cargar el Excel del catálogo se ve cuántos títulos se reclasificarán y su costo;
 al terminar, el log dice "[ROLES] Reclasificación terminada".
@@ -62,8 +79,9 @@ al terminar, el log dice "[ROLES] Reclasificación terminada".
 - **Detalle de los roles:** Indicadores → Hallazgos por rol → "Ver detalle" → "Editar": I+D revisa y corrige los textos. Lo
   corregido no se pierde al regenerar.
 - **Catálogo de requisitos y funciones:** Indicadores → Requisitos y funciones → "Catálogo (I+D)": descargar el Excel,
-  pasarlo a I+D, subirlo revisado ("Ver cambios" y luego "Aplicar cambios") y recalcular con
-  `indicators:refresh-all --only=requisitos`.
+  pasarlo a I+D, subirlo revisado ("Ver cambios" y luego "Aplicar cambios"). El
+  indicador se recalcula solo en la cola; tarda unos minutos.
+- **Cobertura ISIL:** revisar con I+D los resultados más pedidos en la hoja "Cobertura ISIL" del Excel del indicador.
 - **Prompt de clasificación de ofertas:** Clasificación con IA → Ofertas → Editar instrucciones: pegar el texto de
   `database/data/ai_prompts/ofertas_v3_formacion.txt` (regla de cursos y trainee), probar con el botón de prueba y
   activar. Antes del paso 11 si se quiere que lo nuevo ya use la regla.

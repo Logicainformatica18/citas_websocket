@@ -87,8 +87,11 @@ La base `observatorio_2` de otra PC **no tiene** la recolección ni las extracci
 7. **Pendientes menores:**
    - ~~revisar la página en el navegador~~ hecho: `docs/responsive/capturas/requisitos/`;
    - responsive del rol en hoja inferior;
-   - pestañas "Sin match ISIL", "Matriz de oportunidad" y "Perfil por nivel" (dependen del vínculo con las
-     competencias, `requirement_item_competency`);
+   - ~~pestañas "Sin match ISIL", "Matriz de oportunidad" y "Perfil por nivel"~~ **hecho (2026-12-29):** `RequirementCoverage`
+     (`requirements:coverage`, tabla `requirement_item_coverage`) y `RequirementLevels` (`requirement_level_period`). 1 042
+     elementos, 0,6315 USD reales. La tabla registra menos (0,6001) porque no sumaba las peticiones fallidas ni las pruebas;
+     ya corregido para las fallidas. Quedan 18 pendientes (≈ 0,011 USD). No hay evaluación diaria: `--estimate` y luego a mano,
+     subiendo `--max-usd`. Reglas en `guard()`, `review()` y `anchor()`; `--recheck` las repasa sin IA;
    - duplicados de la misma fuente (decisión pendiente con I+D);
    - país mal guardado en Arbeitnow ("El Salvador" o "Latinoamérica" en avisos alemanes o remotos).
 

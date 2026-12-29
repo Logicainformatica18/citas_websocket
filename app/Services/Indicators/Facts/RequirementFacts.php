@@ -5,6 +5,8 @@ namespace App\Services\Indicators\Facts;
 use App\Services\Indicators\IndicatorFacts;
 use App\Services\JobRoles\RoleAssignments;
 use App\Services\JobRoles\TiTitles;
+use App\Services\Requirements\RequirementCoverage;
+use App\Services\Requirements\RequirementLevels;
 use App\Services\Requirements\RequirementSample;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -61,6 +63,16 @@ final class RequirementFacts
             $offers[(int) $e->job_offer_id] = [(int) ($e->role_id ?? 0), RequirementSample::scope($e->country), $e];
         }
 
+        // Rol vigente de cada oferta (I+D pudo fusionar o descartar el que tenía al leerse) y nivel del puesto
+        $levels = [];        // id => junior | semi_senior | senior | no_indica
+        $levelBase = [];     // "rol|ámbito|nivel" => n
+        $levelAcc = [];      // "rol|ámbito|nivel|clase|tipo" => [clave => n]
+        foreach (RequirementLevels::roles(array_keys($offers)) as $id => [$role, $titleLevel]) {
+            $offers[$id][0] = $role ?? 0;
+            $years = $offers[$id][2]->years_min;
+            $levels[$id] = RequirementLevels::of($years === null ? null : (int) $years, $titleLevel);
+        }
+
         $acc = [];        // "role|scope|class|type|key" => [req, des]
         $labels = [];     // alias_hash => [texto => n]
         $base = [];       // "role|scope" => n
@@ -73,10 +85,11 @@ final class RequirementFacts
                 }
             }
         };
-        foreach ($offers as [$role, $scope, $e]) {
+        foreach ($offers as $id => [$role, $scope, $e]) {
             foreach (array_unique([$role, 0]) as $r) {
                 foreach (array_unique([$scope, 'todos']) as $s) {
                     $base["{$r}|{$s}"] = ($base["{$r}|{$s}"] ?? 0) + 1;
+                    $levelBase["{$r}|{$s}|{$levels[$id]}"] = ($levelBase["{$r}|{$s}|{$levels[$id]}"] ?? 0) + 1;
                 }
             }
             $add($role, $scope, 'base', 'lang', (string) ($e->lang ?: 'otro'), true);
@@ -114,6 +127,14 @@ final class RequirementFacts
                 }
                 $required = $q->required === null ? true : (bool) $q->required;
                 $add($role, $scope, $q->class === 'funcion' ? 'funcion' : 'requisito', $type, $key, $required);
+                if ($q->class === 'funcion' || in_array($type, [...self::TECH_TYPES, 'blando', 'idioma'], true)) {
+                    foreach (array_unique([$role, 0]) as $r) {
+                        foreach (array_unique([$scope, 'todos']) as $s) {
+                            $g = "{$r}|{$s}|{$levels[$q->job_offer_id]}|{$q->class}|" . ($type ?? '');
+                            $levelAcc[$g][$key] = ($levelAcc[$g][$key] ?? 0) + 1;
+                        }
+                    }
+                }
                 if ($q->type === 'idioma') {
                     $add($role, $scope, 'idioma', 'nivel', $q->text . ' · ' . ($q->level ?: 'sin_nivel'), $required);
                 }
@@ -169,6 +190,11 @@ final class RequirementFacts
             foreach (array_chunk($rows, 1000) as $c) {
                 DB::table(self::TABLE)->insert($c);
             }
+        });
+        RequirementLevels::save($year, $period, $levelBase, $levelAcc, function (string $key) use ($itemNames, $name) {
+            $id = str_starts_with($key, 'i') ? (int) substr($key, 1) : null;
+
+            return [$id, $id ? ($itemNames[$id] ?? $key) : ($name[$key] ?? $key)];
         });
         IndicatorFacts::logRun(self::INDICATOR, $year, $period, count($rows), $t, $now);
 
@@ -320,7 +346,37 @@ final class RequirementFacts
             'education' => $list($order($cur['nivel'], ['tecnico', 'universitario', 'posgrado', 'no indica']), 10),
             'education_area' => $list($sort($cur['area']), 10),
             'languages' => $list($sort($cur['idioma']), 15),
+            'coverage' => self::coverage(array_merge($rank('requisito', self::TECH_TYPES, PHP_INT_MAX), $rank('funcion', null, PHP_INT_MAX))),
+            'levels' => RequirementLevels::page($year, $period, $scope, $roleIds),
         ];
+    }
+
+    /** Demanda mínima para aparecer en la matriz: por debajo, un requisito es demasiado raro para decidir. */
+    private const MATRIX_MIN = 1.0;
+
+    /**
+     * Requisitos técnicos y funciones del filtro con su cobertura de ISIL (pestañas "Sin match ISIL" y "Matriz de
+     * oportunidad"). "pending": los de alta demanda que aún no se evalúan (la página lo avisa).
+     */
+    private static function coverage(array $rows): array
+    {
+        $rows = array_values(array_filter($rows, fn ($r) => $r['item_id'] && $r['pct'] >= self::MATRIX_MIN && $r['req'] + $r['des'] >= 2));
+        $of = RequirementCoverage::of(array_column($rows, 'item_id'));
+        $languages = RequirementCoverage::languageKeys();
+        $items = [];
+        $pending = 0;
+        foreach ($rows as $r) {
+            if (! isset($of[$r['item_id']])) {
+                $pending += $r['pct'] >= RequirementCoverage::DEMAND && ! isset($languages[\App\Services\Requirements\RequirementCatalog::key($r['key'])]) ? 1 : 0;
+
+                continue;
+            }
+            $items[] = ['key' => $r['key'], 'class' => $r['type'] === '' ? 'funcion' : 'requisito', 'type' => $r['type'], 'item_id' => $r['item_id'],
+                'n' => $r['req'] + $r['des'], 'pct' => $r['pct']] + $of[$r['item_id']];
+        }
+        usort($items, fn ($a, $b) => $b['n'] <=> $a['n']);
+
+        return ['available' => RequirementCoverage::available(), 'threshold' => RequirementCoverage::DEMAND, 'pending' => $pending, 'items' => $items];
     }
 
     /**

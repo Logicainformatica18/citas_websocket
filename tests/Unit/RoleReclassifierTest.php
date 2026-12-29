@@ -250,4 +250,23 @@ class RoleReclassifierTest extends TestCase
         $this->assertSame(1, (int) DB::table(RoleOfferAssigner::TABLE)->where('job_offer_id', 1)->value('job_role_id'));
         $this->assertStringContainsString('Aplica a: 1.', end($this->sent)['user']);
     }
+
+    /** Requisitos y funciones: las ofertas ya leídas siguen al rol vigente cuando I+D fusiona o descarta uno. */
+    public function test_ofertas_leidas_siguen_al_rol_vigente(): void
+    {
+        Schema::create('job_offer_extractions', function (Blueprint $t) {
+            $t->unsignedBigInteger('job_offer_id');
+            $t->unsignedBigInteger('role_id')->nullable();
+        });
+        foreach ([1 => ['API Developer', 2], 2 => ['Sin asignar', 2], 3 => ['Otro sin asignar', 1], 4 => ['DevOps Engineer', 3]] as $id => [$title, $role]) {
+            DB::table('job_offers')->insert(['id' => $id, 'title' => $title, 'title_key' => TitleKey::key($title)]);
+            DB::table('job_offer_extractions')->insert(['job_offer_id' => $id, 'role_id' => $role]);
+        }
+        DB::table('job_roles')->where('id', 2)->update(['active' => false]);   // fusionado con el 1
+        DB::table(RoleAssignments::TABLE)->where('title_key', TitleKey::key('API Developer'))->update(['job_role_id' => 1]);
+
+        $roles = \App\Services\Requirements\RequirementLevels::roles([1, 2, 3, 4]);
+        $this->assertSame([1 => 1, 2 => null, 3 => 1, 4 => 3], array_map(fn ($r) => $r[0], $roles));
+        $this->assertSame([1, null, 1, 3], DB::table('job_offer_extractions')->orderBy('job_offer_id')->pluck('role_id')->all());
+    }
 }
