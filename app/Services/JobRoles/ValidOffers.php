@@ -48,7 +48,7 @@ final class ValidOffers
                 if (! TiTitles::isTi((int) $o->id, $o->ti_status, $key)) {
                     continue;
                 }
-                $role = RoleAssignments::match($map, $key, $o->title);
+                $role = RoleAssignments::match($map, $key, $o->title, (int) $o->id);
                 $rows[] = ['job_offer_id' => (int) $o->id, 'job_role_id' => $role[0] ?? null, 'level' => $role[1] ?? null,
                     'semester' => $o->published_at ? substr($o->published_at, 0, 4) . ((int) substr($o->published_at, 5, 2) <= 6 ? '-s1' : '-s2') : null];
                 $withRole += $role === null ? 0 : 1;

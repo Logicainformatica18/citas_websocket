@@ -68,7 +68,7 @@ class RequirementSample
                     if (! TiTitles::isTi((int) $r['id'], $r['ti_status'], $key)) {
                         continue;
                     }
-                    $m = RoleAssignments::match($map, $key, $r['title']);
+                    $m = RoleAssignments::match($map, $key, $r['title'], (int) $r['id']);
                     if ($m === null) {
                         continue;
                     }

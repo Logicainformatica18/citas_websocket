@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\JobRoles\AssignmentEstimate;
 use App\Services\JobRoles\RoleCatalog;
 use App\Services\JobRoles\RoleCatalogExcel;
+use App\Services\JobRoles\RoleReclassifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -45,7 +46,9 @@ class JobRoleCatalogController extends Controller
         $token = Str::random(32);
         Cache::put("job_roles:upload:{$token}", ['user' => $request->user()->id, 'rows' => $rows], now()->addMinutes(30));
 
-        return response()->json(['token' => $token] + self::summary(RoleCatalog::diff($rows)));
+        $diff = RoleCatalog::diff($rows);
+
+        return response()->json(['token' => $token, 'reclasificar' => RoleReclassifier::planFor($diff)] + self::summary($diff));
     }
 
     /** Aplica los cambios de un Excel ya revisado (se vuelve a comparar con el catálogo actual). */
@@ -63,7 +66,18 @@ class JobRoleCatalogController extends Controller
         $res = RoleCatalog::apply($diff, 'excel', (string) ($request->user()->name ?? $request->user()->email ?? 'usuario'));
         Cache::forget("job_roles:upload:{$data['token']}");
 
-        return response()->json(['message' => "Listo: {$res['creados']} roles nuevos y {$res['actualizados']} actualizados."] + $res);
+        return response()->json(['message' => "Listo: {$res['creados']} roles nuevos y {$res['actualizados']} actualizados." . self::reclassifyText($res['reclasificar'])] + $res);
+    }
+
+    private static function reclassifyText(array $r): string
+    {
+        $n = $r['titulos'] + $r['ofertas'];
+        if ($n === 0) {
+            return '';
+        }
+
+        return $r['encolado'] ? " La IA está reclasificando {$n} títulos afectados; las cifras se actualizan solas al terminar."
+            : " Hay {$n} títulos por reclasificar, pero {$r['motivo']}: se hará en la próxima carga diaria con la IA encendida.";
     }
 
     private static function summary(array $diff): array

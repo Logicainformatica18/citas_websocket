@@ -86,6 +86,8 @@ final class RoleAssignments
      * Cada valor es una cadena "rol|nivel" o "rol|nivel|variante" (no un arreglo): con ≈ 90 000 títulos ocupa la
      * cuarta parte de memoria. Se lee en bloques de 5 000 por title_key. Usar match() para leerlo.
      *
+     * Las ofertas con título genérico van aparte, por oferta: "#id" => "rol|nivel" (RoleOfferAssigner).
+     *
      * @return array<string, string>
      */
     public static function map(): array
@@ -101,13 +103,24 @@ final class RoleAssignments
             $map[$r->title_key] = (int) $r->job_role_id . '|' . $r->level
                 . ($variant !== TitleKey::normalize((string) $r->title) ? '|' . $variant : '');
         }
+        if (RoleOfferAssigner::available() && self::scope() === 'todo') {
+            foreach (DB::table(RoleOfferAssigner::TABLE . ' as a')->join('job_roles as r', 'r.id', '=', 'a.job_role_id')
+                ->where('r.active', true)->get(['a.job_offer_id', 'a.job_role_id', 'a.level']) as $r) {
+                $map['#' . $r->job_offer_id] = (int) $r->job_role_id . '|' . $r->level;
+            }
+        }
 
         return $map;
     }
 
     /** Rol y nivel de una oferta según map(), o null (sin rol o de otra variante del título). */
-    public static function match(array $map, string $key, ?string $title): ?array
+    public static function match(array $map, string $key, ?string $title, ?int $offerId = null): ?array
     {
+        if ($offerId !== null && isset($map["#{$offerId}"])) {   // título genérico, decidido con la descripción
+            [$role, $level] = explode('|', $map["#{$offerId}"]);
+
+            return [(int) $role, $level];
+        }
         if (! isset($map[$key])) {
             return null;
         }

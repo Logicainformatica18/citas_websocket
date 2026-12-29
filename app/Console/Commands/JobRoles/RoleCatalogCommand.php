@@ -5,11 +5,13 @@ namespace App\Console\Commands\JobRoles;
 use App\Services\JobRoles\AssignmentEstimate;
 use App\Services\JobRoles\RoleCatalog;
 use App\Services\JobRoles\RoleCatalogExcel;
+use App\Services\JobRoles\RoleReclassifier;
 use Illuminate\Console\Command;
 
 /**
  * Catálogo de roles (PLAN_RANKINGS.md, Bloque 12) por consola: resumen, Excel de revisión (exportar / importar con
- * vista previa) y costo estimado de asignar roles con IA. No llama a la IA.
+ * vista previa) y costo estimado de asignar roles con IA. Solo --apply usa la IA: encola la
+ * reclasificación de los títulos afectados.
  *
  *   php artisan roles:catalog                       resumen
  *   php artisan roles:catalog --export=roles.xlsx   Excel para revisar
@@ -50,9 +52,13 @@ class RoleCatalogCommand extends Command
             foreach ($diff['nuevos'] as $n) {
                 $this->line("  nuevo: {$n['name']}");
             }
+            $plan = RoleReclassifier::planFor($diff);
+            $this->line(sprintf('Reclasificación con IA de lo afectado: %d títulos y %d ofertas, ≈ %.3f USD', $plan['titulos'], $plan['ofertas'], $plan['usd']));
             if ($this->option('apply')) {
                 $res = RoleCatalog::apply($diff, 'consola', (string) $this->option('user'));
                 $this->info("Aplicado: {$res['creados']} creados, {$res['actualizados']} actualizados.");
+                $r = $res['reclasificar'];
+                $this->line($r['encolado'] ? 'Reclasificación encolada en la cola default.' : 'Reclasificación: nada encolado' . ($r['motivo'] ? " ({$r['motivo']})" : '') . '.');
             } elseif ($diff['nuevos'] || $diff['cambios']) {
                 $this->comment('Nada aplicado: agrega --apply para guardar los cambios.');
             }

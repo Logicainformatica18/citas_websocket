@@ -431,3 +431,25 @@ carrera, familia, estado y ofertas del semestre (0 si no tiene); clic en uno abr
 - **Memoria:** `RoleAssignments::map()` guarda una cadena por título (antes un arreglo) y lee en bloques; el paso
   `roles` sube `memory_limit` a 512 MB si es menor (pico 142 MB; con 128 MB no alcanzaba ni antes de este cambio).
 - **Recalcular:** `php artisan indicators:refresh-all --only=roles` (6 semestres en ≈ 50 s).
+
+## 12. Reclasificación al cambiar el catálogo y títulos genéricos (2026-12-29)
+
+**`roles:reclassify`** (`RoleReclassifier`, `ReclassifyRolesJob`): se encola solo al aplicar cambios del catálogo (Excel o
+consola) y una petición a la IA por Job, en la cola default. `--dry-run` cuenta y estima; `--sync` corre sin cola.
+
+| Cambio de I+D | Qué se envía a la IA |
+|---|---|
+| Descartar o fusionar un rol | Sus títulos, con el comentario de I+D ("se une con…") |
+| Crear, reactivar o redefinir (qué hace, ejemplos) | Los "sin rol" asignados antes del cambio; solo pueden pasar a esos roles |
+| Renombrar, aprobar o cambiar de carrera | Nada: los títulos se guardan por id del rol. `--role=slug` fuerza la revisión |
+
+- Lo pendiente se deduce de los datos (rol inactivo, o `assigned_at` anterior al cambio en `job_role_changes`): lo que falla o
+  queda con la IA apagada lo recoge `jobs:run-all`, y repetir no vuelve a gastar.
+- Reactivar un rol no devuelve los títulos que ya pasaron a otro: para eso está el respaldo de `roles:export-assignments`.
+- Prueba con IA real en una transacción revertida: fusionar "Analista NOC" con "Administrador / Analista de Redes" movió sus 106
+  títulos (88 al rol indicado, 13 a "Ingeniero de Redes", 4 a otros, 1 sin rol); crear "Desarrollador Cuantitativo" recuperó 70 de 86
+  títulos cuantitativos y ninguno de 250 al azar. Los demás títulos no cambiaron. 442 títulos, 0,025 USD.
+
+**Títulos genéricos** (`RoleOfferAssigner`, tabla `job_role_offer_assignments`): "Senior Engineer" no dice la función, así que el
+rol se decide por oferta con la descripción (2 000 caracteres). Va en `roles:classify` (`--max-offers`). Local: 1 813 ofertas; 457
+sin descripción quedan sin rol; de 1 356 enviadas, 1 314 recibieron rol (96,9 %). Costo real: 0,17 USD.

@@ -16,8 +16,8 @@ use RuntimeException;
  * (roles:classify-history).
  *
  *   plan()     títulos TI (TiTitles: sin no_ti ni dudosas) sin asignación "ia" ni lote en curso. Los títulos genéricos
- *              ("Senior Engineer", TitleKey::isGeneric) no van: su rol depende de la descripción (pasada por oferta,
- *              siguiente fase).
+ *              ("Senior Engineer", TitleKey::isGeneric) no van: su rol depende de la descripción y lo decide
+ *              RoleOfferAssigner por oferta (generic_offers).
  *   submit()   arma los lotes (50 títulos por petición) y los envía. Exige el catálogo aprobado.
  *   collect()  consulta los lotes enviados y guarda los resultados de los terminados (applyOutput()).
  */
@@ -32,7 +32,7 @@ class RoleHistoryAssigner
     public function __construct(private ?OpenAiClient $ai = null) {}
 
     /**
-     * @return array{titles: array<string, string>, generic: int, offers: int, assigned: int, in_flight: int}
+     * @return array{titles: array<string, string>, generic: int, generic_offers: list<int>, offers: int, assigned: int, in_flight: int}
      *         titles: title_key => título (el primero que se ve) de lo pendiente
      */
     public function plan(?int $limit = null): array
@@ -49,22 +49,27 @@ class RoleHistoryAssigner
         TiTitles::usesStaging();
         $titles = [];
         $generic = [];
+        $genericOffers = [];
+        $dup = \Illuminate\Support\Facades\Schema::hasColumn('job_offers', 'duplicate_of_id') ? 'duplicate_of_id' : 'NULL AS duplicate_of_id';
         $offers = 0;
         $pdo = DB::connection()->getPdo();
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
         try {
-            $st = $pdo->query("SELECT id, title, title_key, ti_status FROM job_offers WHERE ti_status NOT IN ('no_ti', 'dudosa') ORDER BY id");
+            $st = $pdo->query("SELECT id, title, title_key, ti_status, {$dup} FROM job_offers WHERE ti_status NOT IN ('no_ti', 'dudosa') ORDER BY id");
             while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
                 $key = TiTitles::key($r['title_key'], $r['title']);
                 if ($key === '' || ! TiTitles::isTi((int) $r['id'], $r['ti_status'], $key)) {
                     continue;
                 }
                 $offers++;
-                if (isset($done[$key]) || isset($inFlight[$key]) || isset($titles[$key]) || isset($generic[$key])) {
+                if (isset($done[$key]) || isset($inFlight[$key]) || isset($titles[$key])) {
                     continue;
                 }
-                if (TitleKey::isGeneric((string) $r['title'])) {
+                if (isset($generic[$key]) || TitleKey::isGeneric((string) $r['title'])) {
                     $generic[$key] = true;
+                    if ($r['duplicate_of_id'] === null) {
+                        $genericOffers[] = (int) $r['id'];
+                    }
                     continue;
                 }
                 // Sin el texto entre paréntesis o corchetes: la clave lo ignora y el rol vale para todas sus variantes
@@ -80,7 +85,7 @@ class RoleHistoryAssigner
             $titles = array_slice($titles, 0, $limit, true);
         }
 
-        return ['titles' => $titles, 'generic' => count($generic), 'offers' => $offers, 'assigned' => count($done), 'in_flight' => count($inFlight)];
+        return ['titles' => $titles, 'generic' => count($generic), 'generic_offers' => $genericOffers, 'offers' => $offers, 'assigned' => count($done), 'in_flight' => count($inFlight)];
     }
 
     /** Costo estimado del plan (mismo cálculo que AssignmentEstimate). */
@@ -284,7 +289,7 @@ class RoleHistoryAssigner
     }
 
     /** Filas de job_role_title_assignments a partir de la respuesta ({"i","r","n","c","o"} por título). */
-    private function rowsFor(array $resRows, array $items, array $numbers, string $model, ?int $batchId): array
+    public function rowsFor(array $resRows, array $items, array $numbers, string $model, ?int $batchId): array
     {
         $rows = [];
         foreach ($resRows as $x) {
@@ -306,7 +311,7 @@ class RoleHistoryAssigner
         return $rows;
     }
 
-    private static function upsert(array $rows): void
+    public static function upsert(array $rows): void
     {
         if ($rows) {
             DB::table(RoleAssignments::TABLE)->upsert($rows, ['title_key'],

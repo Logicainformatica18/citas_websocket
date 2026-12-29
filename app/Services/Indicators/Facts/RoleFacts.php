@@ -126,7 +126,7 @@ final class RoleFacts
                     continue;
                 }
                 $ti++;
-                $match = RoleAssignments::match($map, $key, $r['title']);
+                $match = RoleAssignments::match($map, $key, $r['title'], (int) $r['id']);
 
                 $shown = trim((string) preg_replace('/\s+/u', ' ', (string) $r['title']));
                 $lower = mb_strtolower($shown);

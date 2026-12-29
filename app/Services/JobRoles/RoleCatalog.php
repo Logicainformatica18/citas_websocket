@@ -152,7 +152,10 @@ class RoleCatalog
         return $out;
     }
 
-    /** Aplica un diff ya revisado (sin errores) en una transacción y deja el historial. */
+    /**
+     * Aplica un diff ya revisado (sin errores) en una transacción y deja el historial. Después encola la reclasificación
+     * de los títulos afectados (RoleReclassifier); "reclasificar" trae cuántos son y su costo estimado.
+     */
     public static function apply(array $diff, string $source, string $user): array
     {
         if ($diff['errores'] !== []) {
@@ -188,7 +191,7 @@ class RoleCatalog
             }
         });
 
-        return ['creados' => $created, 'actualizados' => $updated];
+        return ['creados' => $created, 'actualizados' => $updated, 'reclasificar' => RoleReclassifier::dispatch()];
     }
 
     private static function validate(array $r, array $careers): array

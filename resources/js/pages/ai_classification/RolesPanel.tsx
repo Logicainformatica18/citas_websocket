@@ -1,5 +1,6 @@
 // Pestaña "Catálogo de roles" (Bloque 12): los roles que pide el mercado TI, con su carrera ISIL. El área usuaria
-// los revisa en Excel (descargar → revisar → cargar → ver cambios → aplicar). Aquí todavía no se asigna nada con IA.
+// los revisa en Excel (descargar → revisar → cargar → ver cambios → aplicar). Al aplicar,
+// se reclasifican con IA solo los títulos afectados (cola default).
 import axios from "axios";
 import Swal from "sweetalert2";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,6 +16,7 @@ type Row = {
 };
 type Preview = {
     token: string; sin_cambios: number;
+    reclasificar: { titulos: number; ofertas: number; usd: number };
     nuevos: { row: number; name: string; career: string; kind: string }[];
     cambios: { id: number; row: number; name: string; changes: { field: string; old: string; new: string }[] }[];
     errores: { row: number; name: string; errors: string[] }[];
@@ -96,9 +98,9 @@ export default function RolesPanel() {
     return (
         <div className="space-y-6">
             <Intro>
-                Estos son los roles que pide el mercado de TI, cada uno con la carrera ISIL que mejor lo forma. Sobre esta lista la IA
-                asignará un rol a cada oferta para el indicador <b>"Hallazgos por rol"</b>. Es una propuesta: revísala en Excel y vuelve a
-                cargarla. Todavía no se ha asignado ningún rol a las ofertas.
+                Estos son los roles que pide el mercado de TI, cada uno con la carrera ISIL que mejor lo forma. Con esta lista la IA
+                asigna un rol a cada oferta para el indicador <b>"Hallazgos por rol"</b>. Revísala en Excel y vuelve a cargarla: al
+                guardar, la IA reclasifica solo los títulos de los roles que cambiaron.
             </Intro>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -155,6 +157,12 @@ export default function RolesPanel() {
                             ))}
                             {preview.nuevos.map((n) => <p key={n.row}><b className={strong}>Nuevo: {n.name}</b> <span className={muted}>({n.kind}; {n.career})</span></p>)}
                         </div>
+                        {preview.reclasificar.titulos + preview.reclasificar.ofertas > 0 && (
+                            <p className={`text-sm ${muted}`}>
+                                Al aplicar, la IA reclasificará <b className={strong}>{fmt(preview.reclasificar.titulos + preview.reclasificar.ofertas)} títulos</b>{" "}
+                                afectados (costo estimado: {preview.reclasificar.usd.toLocaleString("es-PE", { maximumFractionDigits: 3 })} USD).
+                            </p>
+                        )}
                         <div className="flex gap-3">
                             <button className={btnPrimary} disabled={busy || preview.errores.length > 0 || (!preview.cambios.length && !preview.nuevos.length)} onClick={apply}>
                                 <CheckCircle2 className="h-4 w-4" />Aplicar cambios

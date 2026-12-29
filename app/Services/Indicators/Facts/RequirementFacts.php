@@ -213,7 +213,7 @@ final class RequirementFacts
             $st->execute([$from, $to]);
             while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
                 $key = TiTitles::key($r['title_key'], $r['title']);
-                if (! TiTitles::isTi((int) $r['id'], $r['ti_status'], $key) || ($m = RoleAssignments::match($map, $key, $r['title'])) === null) {
+                if (! TiTitles::isTi((int) $r['id'], $r['ti_status'], $key) || ($m = RoleAssignments::match($map, $key, $r['title'], (int) $r['id'])) === null) {
                     continue;
                 }
                 $v = $m[0] . '|' . ($r['vacancy_key'] ?: 'id' . $r['id']);
